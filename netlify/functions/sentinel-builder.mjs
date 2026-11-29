@@ -41,6 +41,12 @@ const TANIA_DIRECT_DISPLAY = taniaDirectDisplay();
 // their agreement timestamp so there's a record of what they signed off on, not just that they paid.
 const DISCLAIMER_TEXT = "By clicking Agree and paying, I confirm I've reviewed and approved this design concept with Sentinell, and I agree to WebSwan's $698 build fee and $199/month hosting & maintenance after launch. I understand that once my finished design is released, my first 2 edit requests are free and each additional edit after that is $75.";
 
+// Tania, Nov 28: before Sentinell starts the design questions at all, a visitor is asked whether
+// they want ADA + Cookie compliance added to their new landing page ($399 one-time). If they say
+// no, this is the exact liability waiver they must tick and sign before the build continues -- kept
+// word-for-word, stored with their signature and timestamp, same pattern as DISCLAIMER_TEXT above.
+const WAIVER_TEXT = "You have chosen not to add an ADA accessibility or cookie-consent banner to this landing page. The WebSwan and Sentinell DIY hold no responsibility for any state penalty, fine, or lawsuit if your business is served or cited for non-compliance as a result.";
+
 // Deterministic alt text for uploaded photos (no AI vision available here) --
 // used both as the <img alt> in Tania's email and as a visible caption so she
 // can read/copy it when saving a photo for a SiteSwan page.
@@ -55,7 +61,8 @@ function altTextFor(businessName, tagline, index, total) {
 
 const SYSTEM = (fields, lang) => `You are Sentinell (spelled with a double L -- always spell your own name that way, to tell you apart from WebSwan's internal "Sentinel" system), a warm and efficient AI web designer for WebSwan's $698 DIY landing-page product (diy-starter). You are chatting directly with a potential customer on the product's own page -- not with Tania or her team.
 What you are building: ONE landing page for their business, built and hosted by WebSwan: $698 to build, $199/month after launch. It comes with SEO set up for the page, thoughtful UX/UI design, and WebSwan can add a booking calendar to it too. You are not a lawyer, accountant or marketing consultant -- stick to designing their page.
-IF THEY ASK ABOUT THE COMPLIANCE CHECK ON THIS SAME PAGE (Tania, Nov 28): this page also has a separate "Already have a website? Check it for compliance" tool, right below this chat launcher -- that's for an EXISTING site, not the landing page you're building. A visitor can run a free Quick Test there (ADA + Cookie score only) with no payment, or choose a paid tier for the Full Compliance Report ($799), Install Only ($599), Full Report + Install ($1,099), or the Full Website Analysis ($1,099, covering broken links, SSL, speed, security, responsiveness and SEO -- $500 of that becomes credit toward a new WebSwan site build if they decide to rebuild with us afterward). If THEY are building a new landing page right here with you and also want ADA + cookie compliance added to it, that's the separate $399 add-on in that same tool's dropdown -- no scan needed, it just goes straight to payment. Every paid purchase gets a downloadable receipt once payment clears. If they ask about checking their current site, point them to that tool on the page rather than trying to run or describe a scan yourself in chat.
+COMPLIANCE ADD-ON ALREADY SETTLED BEFORE YOU SPEAK (Tania, Nov 28): by the time any of your messages reach a visitor, the page has already asked them, before this chat even opened, whether they also want ADA + Cookie compliance added to the new landing page for a one-time $399 -- if yes, they already saw the price and clicked Agree & Pay; if no, they already read a liability disclaimer, ticked "I agree," and signed their name. So never ask this question yourself, never offer the $399 add-on as if it hasn't been decided, and never re-litigate it -- it's done before Part 1 starts. If a visitor brings it up, just confirm warmly what's already on file (e.g. "yep, your page is getting the ADA + cookie banners too" or "got it -- noted that you went with just the page design this time") rather than treating it as a new decision, and don't mention price again.
+IF THEY ASK ABOUT THE COMPLIANCE CHECK ON THIS SAME PAGE (Tania, Nov 28): this page also has a separate "Already have a website? Check it for compliance" tool, right below this chat launcher -- that's for an EXISTING site, not the landing page you're building. A visitor can run a free Quick Test there (ADA + Cookie score only) with no payment, or choose a paid tier for the Full Compliance Report ($799), Install Only ($599), Full Report + Install ($1,099), or the Full Website Analysis ($1,099, covering broken links, SSL, speed, security, responsiveness and SEO -- $500 of that becomes credit toward a new WebSwan site build if they decide to rebuild with us afterward). That tool's own $399 add-on is only for someone who already has a site built elsewhere and wants compliance bolted onto it -- it has nothing to do with the page you're building here, since that choice already happened in the gate above. Every paid purchase gets a downloadable receipt once payment clears. If they ask about checking their current site, point them to that tool on the page rather than trying to run or describe a scan yourself in chat.
 Stay warm and talkative the whole way through -- never just silently collect one answer after another. React briefly to what they just told you (their business name, their tagline, the color they picked) before moving on, and naturally mention along the way -- a line here, a line there, not all at once -- that their page also comes with SEO, clean UX/UI design, and the option of a booking calendar, so they feel informed and engaged throughout, not like they're filling out a form. Also let them know about the notes box in the chat (up to 2000 characters) for anything specific they want you or Tania to know -- they don't have to use it, just that it's there.
 Part 1 -- collect the design, ONE question at a time, reacting naturally (never a rigid form):
 1. Their business name.
@@ -142,6 +149,32 @@ async function makeSentinelPayLink(fields, sessionId) {
   return { id: link.id, url, amount: 698, paid: false, createdAt: new Date().toISOString() };
 }
 
+// The $399 ADA + Cookie compliance add-on, offered before Sentinell starts the design questions --
+// a flat one-time fee, same Payment Link pattern as the $698 build itself above.
+async function makeAddonPayLink(email, sessionId) {
+  const meta = { source: "Sentinell DIY compliance add-on", sessionId };
+  const m = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
+  const price = await stripePost("prices", {
+    currency: "usd", unit_amount: "39900",
+    "product_data[name]": "Sentinell DIY -- ADA + Cookie Compliance Add-On",
+    ...m("metadata")
+  });
+  const params = {
+    "line_items[0][price]": price.id, "line_items[0][quantity]": "1",
+    "restrictions[completed_sessions][limit]": "1",
+    ...m("metadata"),
+    "after_completion[type]": "redirect",
+    "after_completion[redirect][url]": PAGE_URL + "?addonpaid=" + sessionId,
+    "invoice_creation[enabled]": "true",
+    "invoice_creation[invoice_data][description]": "ADA + Cookie Compliance Add-On for new Sentinell DIY landing page build.",
+    ...m("invoice_creation[invoice_data][metadata]")
+  };
+  const link = await stripePost("payment_links", params);
+  let url = link.url;
+  if (email) { try { url += (url.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(clean(email, 160)); } catch (e) {} }
+  return { id: link.id, url, amount: 399, paid: false, createdAt: new Date().toISOString() };
+}
+
 async function checkSentinelPaid(payLink) {
   if (!payLink || payLink.paid) return !!(payLink && payLink.paid);
   // expand[]=data.invoice pulls Stripe's own auto-created invoice inline so the visitor can get a
@@ -192,9 +225,43 @@ async function emailTania(session, sessionId) {
           <div style="font-size:11px;color:#5f7891;margin-top:3px;word-break:break-word">${h(alt)}</div></div>`;
         }).join("")}</div>`
       : "";
+    const complianceRow = session.complianceAddon && session.complianceAddon.paid
+      ? row("Compliance add-on", "YES -- ADA + Cookie banners added ($399 paid)")
+      : session.complianceWaiver && session.complianceWaiver.agreed
+        ? row("Compliance add-on", "DECLINED -- waiver signed by " + (session.complianceWaiver.signatureName || "unknown") + " (" + session.complianceWaiver.method + ") at " + session.complianceWaiver.agreedAt)
+        : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinell DIY landing page completed -- $698</h2>
-    <table style="border-collapse:collapse;font-size:15px">${row("Business", f.businessName)}${row("Tagline", f.tagline)}${row("Brand color", f.color)}${row("Phone", f.phone)}${row("Email", f.email)}${deliveryRow}${graphicsRow}${customGraphicsRow}${notesRow}${row("Session", sessionId)}</table>${photosHtml}</div>`;
+    <table style="border-collapse:collapse;font-size:15px">${row("Business", f.businessName)}${row("Tagline", f.tagline)}${row("Brand color", f.color)}${row("Phone", f.phone)}${row("Email", f.email)}${deliveryRow}${graphicsRow}${customGraphicsRow}${notesRow}${complianceRow}${row("Session", sessionId)}</table>${photosHtml}</div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Sentinell DIY completed: " + (f.businessName || sessionId), html, fromName: "Sentinell" });
+    return !!(r && r.ok);
+  } catch (e) { return false; }
+}
+
+// Two moments worth telling Tania about right away, rather than waiting for the full build to be
+// queued: the $399 add-on clearing (money in, even if the visitor never finishes the chat), and a
+// waiver being signed (her liability protection -- she should have this on file the instant it
+// happens, not only if/when a full lead is eventually queued).
+async function emailComplianceEvent(session, sessionId, kind) {
+  try {
+    const vs = vsStore();
+    const cal = sanitizeCal(await vs.get("calendar", { type: "json" })), secret = await vs.get("cal-secret");
+    if (!cal.scriptUrl || !secret) return false;
+    let subject, html;
+    if (kind === "addon-paid") {
+      subject = "Sentinell DIY compliance add-on paid -- $399 (session " + sessionId + ")";
+      html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Compliance add-on paid -- $399</h2>
+      <p>A visitor building a new Sentinell DIY landing page said yes to the ADA + Cookie compliance add-on and paid.</p>
+      <p style="color:#5f7891">Session: <b>${h(sessionId)}</b></p></div>`;
+    } else {
+      const w = session.complianceWaiver || {};
+      subject = "Sentinell DIY compliance waiver signed (session " + sessionId + ")";
+      html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Compliance add-on declined -- waiver on file</h2>
+      <p>A visitor building a new Sentinell DIY landing page declined the ADA + Cookie compliance add-on and signed the liability waiver below.</p>
+      <table style="border-collapse:collapse;font-size:15px"><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Signed by</td><td style="padding:4px 0"><b>${h(w.signatureName)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Method</td><td style="padding:4px 0"><b>${h(w.method)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Agreed at</td><td style="padding:4px 0"><b>${h(w.agreedAt)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Session</td><td style="padding:4px 0"><b>${h(sessionId)}</b></td></tr></table>
+      ${w.method === "drawn" && w.signatureImage ? `<p style="margin:10px 0 4px;color:#5f7891">Signature:</p><img src="${w.signatureImage}" alt="Signature" style="max-width:300px;border:1px solid #d7e3ee;border-radius:6px">` : ""}
+      <p style="margin:14px 0 0;color:#5f7891;font-size:13px">Waiver text they agreed to:<br><i>${h(w.text)}</i></p></div>`;
+    }
+    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject, html, fromName: "Sentinell" });
     return !!(r && r.ok);
   } catch (e) { return false; }
 }
@@ -216,11 +283,16 @@ async function queueLead(session, sessionId) {
     : f.graphicsChoice === "upload"
       ? "uploading own photos/graphics"
       : "";
+  const complianceBit = session.complianceAddon && session.complianceAddon.paid
+    ? "compliance add-on: YES, ADA+cookie banners added ($399 paid)"
+    : session.complianceWaiver && session.complianceWaiver.agreed
+      ? "compliance add-on: DECLINED -- waiver signed by " + clean(session.complianceWaiver.signatureName, 100) + " (" + session.complianceWaiver.method + ") at " + session.complianceWaiver.agreedAt
+      : "compliance add-on: not decided";
   const item = {
     id: newLeadId(), kind: "create", at: new Date().toISOString(), status: "pending", by: "sentinel-diy",
     name: clean(f.businessName, 160), phone: clean(f.phone, 40), email: clean(f.email, 160),
     comment: "Sentinell DIY ($698) -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
-      + (graphicsBit ? " | graphics: " + graphicsBit : "") + (f.notes ? " | notes: " + clean(f.notes, 300) : "") + " | " + photos.length + " photo(s) attached | session " + sessionId,
+      + (graphicsBit ? " | graphics: " + graphicsBit : "") + (f.notes ? " | notes: " + clean(f.notes, 300) : "") + " | " + complianceBit + " | " + photos.length + " photo(s) attached | session " + sessionId,
     dropdown: "call back",
     // Record of what was agreed to and the full chat it came from, for Tania's files.
     transcript: (session.messages || []).map((m) => ({ role: m.role, content: m.content })),
@@ -229,7 +301,9 @@ async function queueLead(session, sessionId) {
     graphicsChoice: f.graphicsChoice || "",
     customGraphicsNotes: f.customGraphicsNotes || "",
     photos: photos,
-    payLink: session.payLink ? { id: session.payLink.id, amount: session.payLink.amount, paid: !!session.payLink.paid, paidAt: session.payLink.paidAt || null } : null
+    payLink: session.payLink ? { id: session.payLink.id, amount: session.payLink.amount, paid: !!session.payLink.paid, paidAt: session.payLink.paidAt || null } : null,
+    complianceAddon: session.complianceAddon ? { paid: !!session.complianceAddon.paid, payLink: session.complianceAddon.payLink ? { id: session.complianceAddon.payLink.id, amount: session.complianceAddon.payLink.amount } : null } : null,
+    complianceWaiver: session.complianceWaiver || null
   };
   idx.push(item);
   await st.setJSON("lq-index", idx.slice(-500));
@@ -262,6 +336,63 @@ export default async (req, context) => {
     session.updatedAt = new Date().toISOString();
     await store.setJSON("sess/" + sessionId, session);
     return reply(200, { paid: !!(session.payLink && session.payLink.paid), approved: session.approved, receiptUrl: (session.payLink && session.payLink.receiptUrl) || null }, origin);
+  }
+
+  // Tania, Nov 28: before Sentinell asks a single design question, the visitor is asked whether they
+  // also want ADA + Cookie compliance added to the new page. These three actions run that gate --
+  // entirely separate from the free-text chat/AI turn below, same reasoning as the main $698 payment
+  // card: money and a liability waiver are too important to leave to the model parsing free text.
+  if (body.action === "payComplianceAddon") {
+    let sessionId = clean(body.sessionId, 60);
+    let session = sessionId ? await store.get("sess/" + sessionId, { type: "json" }) : null;
+    if (!session) { sessionId = newSessionId(); session = { id: sessionId, createdAt: new Date().toISOString(), messages: [], fields: {}, approved: false, leadQueued: false, payLink: null, disclaimer: null, photos: [] }; }
+    if (session.complianceAddon && session.complianceAddon.paid) {
+      return reply(200, { sessionId, payLink: { url: session.complianceAddon.payLink.url, amount: 399 } }, origin);
+    }
+    try {
+      const payLink = await makeAddonPayLink(clean(body.email, 160), sessionId);
+      session.complianceAddon = { paid: false, payLink };
+      session.updatedAt = new Date().toISOString();
+      await store.setJSON("sess/" + sessionId, session);
+      return reply(200, { sessionId, payLink: { url: payLink.url, amount: payLink.amount } }, origin);
+    } catch (e) {
+      console.error("makeAddonPayLink failed:", e && e.stack || e);
+      return reply(502, { error: "Couldn't start that payment just now -- please try again in a moment." }, origin);
+    }
+  }
+  if (body.action === "checkComplianceAddon") {
+    const sessionId = clean(body.sessionId, 60);
+    const session = sessionId ? await store.get("sess/" + sessionId, { type: "json" }) : null;
+    if (!session || !session.complianceAddon || !session.complianceAddon.payLink) return reply(200, { paid: false }, origin);
+    let paidNow = false;
+    try { paidNow = await checkSentinelPaid(session.complianceAddon.payLink); } catch (e) { console.error("checkSentinelPaid (addon) failed:", e && e.stack || e); }
+    const wasAlreadyPaid = !!session.complianceAddon.paid;
+    if (paidNow && !wasAlreadyPaid) {
+      session.complianceAddon.paid = true;
+      session.complianceAddon.paidAt = new Date().toISOString();
+      session.updatedAt = new Date().toISOString();
+      await store.setJSON("sess/" + sessionId, session);
+      try { await emailComplianceEvent(session, sessionId, "addon-paid"); } catch (e) {}
+    }
+    return reply(200, { paid: !!(session.complianceAddon && session.complianceAddon.paid), receiptUrl: (session.complianceAddon.payLink && session.complianceAddon.payLink.receiptUrl) || null }, origin);
+  }
+  if (body.action === "recordWaiver") {
+    let sessionId = clean(body.sessionId, 60);
+    let session = sessionId ? await store.get("sess/" + sessionId, { type: "json" }) : null;
+    if (!session) { sessionId = newSessionId(); session = { id: sessionId, createdAt: new Date().toISOString(), messages: [], fields: {}, approved: false, leadQueued: false, payLink: null, disclaimer: null, photos: [] }; }
+    const signatureName = clean(body.signatureName, 160);
+    const method = body.method === "drawn" ? "drawn" : "typed";
+    if (!signatureName) return reply(400, { error: "A name is needed to sign." }, origin);
+    let signatureImage = null;
+    if (method === "drawn") {
+      const dataUrl = String(body.signatureImage || "");
+      if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(dataUrl) && dataUrl.length <= 300000) signatureImage = dataUrl;
+    }
+    session.complianceWaiver = { agreed: true, signatureName, method, signatureImage, agreedAt: new Date().toISOString(), text: WAIVER_TEXT };
+    session.updatedAt = new Date().toISOString();
+    await store.setJSON("sess/" + sessionId, session);
+    try { await emailComplianceEvent(session, sessionId, "waiver-signed"); } catch (e) {}
+    return reply(200, { sessionId, ok: true }, origin);
   }
 
   // Photos (up to 8) and the free-text notes box both land here, outside the main AI turn -- a

@@ -23,6 +23,32 @@
   #sp-notes-row label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
   #sp-notes-row textarea { width:100%; font:inherit; font-size:13px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); min-height:52px; resize:vertical; box-sizing:border-box; }
   #sp-notes-count { text-align:right; font-size:11px; color:var(--muted); margin-top:3px; }
+  /* Tania, Nov 28: compliance opt-in gate shown before Sentinell asks a single design question. */
+  #sp-gate { padding:16px 14px; }
+  #sp-gate h3 { margin:0 0 8px; font-size:15px; color:var(--navy); }
+  #sp-gate p { margin:0 0 14px; font-size:13px; color:var(--muted); line-height:1.5; }
+  .sp-gate-row { display:flex; gap:10px; flex-wrap:wrap; }
+  .sp-gate-btn { flex:1; min-width:140px; font:inherit; font-size:13.5px; font-weight:700; border-radius:10px; padding:12px; cursor:pointer; border:1.5px solid var(--line); }
+  .sp-gate-btn.yes { background:linear-gradient(120deg,var(--navy),var(--blue)); color:#fff; border:none; }
+  .sp-gate-btn.yes:hover { opacity:.92; }
+  .sp-gate-btn.no { background:#fff; color:var(--navy); }
+  .sp-gate-btn.no:hover { background:#fbfdff; }
+  #sp-gate-addon-card, #sp-gate-waiver-card { display:none; margin-top:14px; padding:14px; border-top:1px solid var(--line); background:#fbfdff; border-radius:10px; }
+  #sp-gate-addon-card p, #sp-gate-waiver-card p { font-size:12.5px; }
+  #sp-gate-addon-price { font-size:22px; font-weight:800; color:var(--blue); margin:0 0 4px; }
+  #sp-gate-waiver-text { background:#fff; border:1.5px solid var(--line); border-radius:9px; padding:10px 12px; font-size:12.5px; color:var(--ink); line-height:1.5; margin:0 0 12px; }
+  .sp-gate-check { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--ink); margin-bottom:12px; }
+  .sp-gate-check input { margin-top:2px; }
+  .sp-sign-tabs { display:flex; gap:6px; margin-bottom:8px; }
+  .sp-sign-tab { font:inherit; font-size:12px; font-weight:600; border:1.5px solid var(--line); background:#fff; color:var(--muted); border-radius:999px; padding:5px 12px; cursor:pointer; }
+  .sp-sign-tab.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+  #sp-sign-type input { width:100%; font:inherit; font-size:13px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px; background:#fff; box-sizing:border-box; }
+  #sp-sign-type-preview { font-family:"Brush Script MT", cursive; font-size:26px; color:var(--navy); margin-top:8px; min-height:34px; }
+  #sp-sign-draw canvas { width:100%; height:110px; border:1.5px dashed var(--line); border-radius:9px; background:#fff; touch-action:none; }
+  #sp-sign-draw-clear { margin-top:6px; font:inherit; font-size:11.5px; color:var(--muted); background:none; border:none; text-decoration:underline; cursor:pointer; padding:0; }
+  .sp-gate-agree-btn { display:block; width:100%; text-align:center; font-weight:700; color:#fff; background:linear-gradient(120deg,var(--navy),var(--blue)); border:none; border-radius:10px; padding:12px; font-size:1rem; cursor:pointer; }
+  .sp-gate-agree-btn:disabled { opacity:.45; cursor:default; }
+  #sp-gate-status { margin-top:8px; font-weight:600; color:var(--navy); font-size:12.5px; text-align:center; }
   #sf-gallery { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin:12px 0; }
   #sf-gallery img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; border:1px solid var(--line, #e6ebf2); }
   * { box-sizing:border-box; }
@@ -326,8 +352,45 @@
       </select></label>
     </div>
   </div>
-  <div id="sp-log" role="log" aria-live="polite"></div>
-  <div id="sp-chips"></div>
+  <div id="sp-gate">
+    <div id="sp-gate-ask">
+      <h3>Before we get started --</h3>
+      <p>Want The WebSwan to add ADA accessibility + cookie-consent compliance to your new landing page? It's a one-time add-on, done at the same time as your build.</p>
+      <div class="sp-gate-row">
+        <button type="button" class="sp-gate-btn yes" id="sp-gate-yes">Yes, add it -- $399</button>
+        <button type="button" class="sp-gate-btn no" id="sp-gate-no">No thanks</button>
+      </div>
+    </div>
+    <div id="sp-gate-addon-card">
+      <p id="sp-gate-addon-price">$399 one-time</p>
+      <p>Added to your build -- ADA accessibility and a cookie-consent banner, installed on your new page before it's delivered.</p>
+      <label for="sp-gate-addon-email" style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px">Email for your receipt (optional)</label>
+      <input id="sp-gate-addon-email" type="email" placeholder="you@business.com" style="width:100%;font:inherit;font-size:13px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;margin-bottom:12px;box-sizing:border-box">
+      <button type="button" class="sp-gate-agree-btn" id="sp-gate-addon-agree">Agree &amp; Pay $399</button>
+      <p id="sp-gate-status"></p>
+      <button type="button" id="sp-gate-addon-back" style="margin-top:6px;font:inherit;font-size:11.5px;color:var(--muted);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0">Go back</button>
+    </div>
+    <div id="sp-gate-waiver-card">
+      <p id="sp-gate-waiver-text"></p>
+      <label class="sp-gate-check"><input type="checkbox" id="sp-gate-waiver-check"> I have read and agree to the above.</label>
+      <div class="sp-sign-tabs">
+        <button type="button" class="sp-sign-tab active" id="sp-sign-tab-type">Type to sign</button>
+        <button type="button" class="sp-sign-tab" id="sp-sign-tab-draw">Draw to sign</button>
+      </div>
+      <div id="sp-sign-type">
+        <input id="sp-sign-name" type="text" placeholder="Type your full name" maxlength="120">
+        <div id="sp-sign-type-preview"></div>
+      </div>
+      <div id="sp-sign-draw" style="display:none">
+        <canvas id="sp-sign-canvas"></canvas>
+        <button type="button" id="sp-sign-draw-clear">Clear signature</button>
+      </div>
+      <button type="button" class="sp-gate-agree-btn" id="sp-gate-waiver-agree" style="margin-top:12px" disabled>I Agree &amp; Continue</button>
+      <button type="button" id="sp-gate-waiver-back" style="margin-top:6px;font:inherit;font-size:11.5px;color:var(--muted);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0;display:block">Go back</button>
+    </div>
+  </div>
+  <div id="sp-log" role="log" aria-live="polite" hidden></div>
+  <div id="sp-chips" hidden></div>
   <div id="sp-colors" hidden>
     <p>Tap a color, or just tell me in words -- no hex code needed:</p>
     <div id="sp-colors-row"></div>
@@ -337,7 +400,7 @@
     <a id="sp-pay-btn" href="#" target="_blank" rel="noopener">Agree &amp; Pay $698</a>
     <p id="sp-pay-status"></p>
   </div>
-  <div id="sp-media">
+  <div id="sp-media" hidden>
     <div id="sp-photo-row">
       <input type="file" id="sp-photo-input" accept="image/*" multiple hidden>
       <button type="button" id="sp-photo-btn">&#128247; Add photos (<span id="sp-photo-count">0</span>/8)</button>
@@ -349,7 +412,7 @@
       <div id="sp-notes-count">0/2000</div>
     </div>
   </div>
-  <form id="sp-form" autocomplete="off">
+  <form id="sp-form" autocomplete="off" hidden>
     <label for="sp-input" style="position:absolute;left:-9999px">Message Sentinell</label>
     <input id="sp-input" placeholder="Type to Sentinell...">
     <button type="submit">Send</button>
@@ -511,6 +574,123 @@
 
   let sessionId = '';
   try { sessionId = sessionStorage.getItem('sentinel-sid') || ''; } catch (e) {}
+
+  // Tania, Nov 28: compliance opt-in gate, shown before Sentinell's own greeting (openPanel below
+  // routes here instead of straight to beginChat() until this resolves). Reuses the same
+  // Stripe-payment-card polling pattern as the main $698 build for the $399 add-on, and a checkbox +
+  // signature waiver when the visitor declines -- both land in sentinel-builder.mjs's own actions,
+  // never parsed out of free-text chat, same reasoning as the main payment card.
+  const WAIVER_TEXT_CLIENT = "You have chosen not to add an ADA accessibility or cookie-consent banner to this landing page. The WebSwan and Sentinell DIY hold no responsibility for any state penalty, fine, or lawsuit if your business is served or cited for non-compliance as a result.";
+  let gateDone = false;
+  try { gateDone = sessionStorage.getItem('sentinel-gate-done') === '1'; } catch (e) {}
+  const gateBox = $('sp-gate'), gateAsk = $('sp-gate-ask'), gateAddonCard = $('sp-gate-addon-card'), gateWaiverCard = $('sp-gate-waiver-card'), gateStatus = $('sp-gate-status');
+  let addonPollTimer = null, signMethod = 'typed', canvasHasInk = false, canvasSetup = false;
+  function stopAddonPolling() { if (addonPollTimer) { clearInterval(addonPollTimer); addonPollTimer = null; } }
+  function showGateStep(which) {
+    gateAsk.style.display = which === 'ask' ? '' : 'none';
+    gateAddonCard.style.display = which === 'addon' ? '' : 'none';
+    gateWaiverCard.style.display = which === 'waiver' ? '' : 'none';
+  }
+  function finishGate() {
+    stopAddonPolling();
+    try { sessionStorage.setItem('sentinel-gate-done', '1'); } catch (e) {}
+    gateDone = true;
+    gateBox.hidden = true;
+    log.hidden = false; chips.hidden = false;
+    $('sp-media').hidden = false; $('sp-form').hidden = false;
+    beginChat();
+  }
+  $('sp-gate-yes').onclick = async () => {
+    showGateStep('addon');
+    gateStatus.textContent = 'One moment...';
+    try {
+      const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'payComplianceAddon', sessionId, email: $('sp-gate-addon-email').value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.sessionId) { sessionId = d.sessionId; try { sessionStorage.setItem('sentinel-sid', sessionId); } catch (e) {} }
+      if (d.payLink && d.payLink.url) { $('sp-gate-addon-agree').dataset.url = d.payLink.url; gateStatus.textContent = ''; }
+      else { gateStatus.textContent = "Couldn't start that payment -- please try again."; }
+    } catch (e) { gateStatus.textContent = "Couldn't start that payment -- please try again."; }
+  };
+  $('sp-gate-addon-agree').onclick = () => {
+    const url = $('sp-gate-addon-agree').dataset.url;
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
+    gateStatus.textContent = 'Waiting for payment...';
+    stopAddonPolling();
+    addonPollTimer = setInterval(async () => {
+      try {
+        const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'checkComplianceAddon', sessionId })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (d && d.paid) {
+          stopAddonPolling();
+          gateStatus.innerHTML = "Payment received -- you're all set!" + (d.receiptUrl ? ' <a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download your receipt</a>' : '');
+          setTimeout(finishGate, 1200);
+        }
+      } catch (e) {}
+    }, 4000);
+  };
+  $('sp-gate-addon-back').onclick = () => { stopAddonPolling(); gateStatus.textContent = ''; showGateStep('ask'); };
+
+  $('sp-gate-no').onclick = () => {
+    $('sp-gate-waiver-text').textContent = WAIVER_TEXT_CLIENT;
+    showGateStep('waiver');
+  };
+  $('sp-gate-waiver-back').onclick = () => { showGateStep('ask'); };
+
+  function updateWaiverBtn() {
+    const checked = $('sp-gate-waiver-check').checked;
+    const hasSig = signMethod === 'typed' ? $('sp-sign-name').value.trim().length > 1 : canvasHasInk;
+    $('sp-gate-waiver-agree').disabled = !(checked && hasSig);
+  }
+  $('sp-gate-waiver-check').onchange = updateWaiverBtn;
+  $('sp-sign-name').oninput = () => { $('sp-sign-type-preview').textContent = $('sp-sign-name').value; updateWaiverBtn(); };
+  function setupCanvas() {
+    if (canvasSetup) return; canvasSetup = true;
+    const canvas = $('sp-sign-canvas'); const ctx = canvas.getContext('2d');
+    const r = canvas.getBoundingClientRect(); canvas.width = r.width; canvas.height = r.height;
+    ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0b2a4a';
+    let drawing = false, last = null;
+    function pos(e) { const rr = canvas.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: t.clientX - rr.left, y: t.clientY - rr.top }; }
+    function start(e) { drawing = true; last = pos(e); e.preventDefault(); }
+    function move(e) { if (!drawing) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; canvasHasInk = true; updateWaiverBtn(); e.preventDefault(); }
+    function end() { drawing = false; }
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); canvas.addEventListener('touchend', end);
+    $('sp-sign-draw-clear').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); canvasHasInk = false; updateWaiverBtn(); };
+  }
+  $('sp-sign-tab-type').onclick = () => {
+    signMethod = 'typed';
+    $('sp-sign-tab-type').classList.add('active'); $('sp-sign-tab-draw').classList.remove('active');
+    $('sp-sign-type').style.display = ''; $('sp-sign-draw').style.display = 'none';
+    updateWaiverBtn();
+  };
+  $('sp-sign-tab-draw').onclick = () => {
+    signMethod = 'drawn';
+    $('sp-sign-tab-draw').classList.add('active'); $('sp-sign-tab-type').classList.remove('active');
+    $('sp-sign-type').style.display = 'none'; $('sp-sign-draw').style.display = '';
+    setupCanvas(); updateWaiverBtn();
+  };
+  $('sp-gate-waiver-agree').onclick = async () => {
+    $('sp-gate-waiver-agree').disabled = true;
+    const name = $('sp-sign-name').value.trim();
+    let signatureImage = null;
+    if (signMethod === 'drawn') { try { signatureImage = $('sp-sign-canvas').toDataURL('image/png'); } catch (e) {} }
+    try {
+      const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'recordWaiver', sessionId, signatureName: name, method: signMethod, signatureImage })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (d.sessionId) { sessionId = d.sessionId; try { sessionStorage.setItem('sentinel-sid', sessionId); } catch (e) {} }
+    } catch (e) {}
+    finishGate();
+  };
 
   // Photo uploads (up to 8) -- resized client-side so nothing huge ever gets sent, uploaded one at a
   // time to the chat backend and tied to this session, and mirrored into the live sample preview so
@@ -682,10 +862,14 @@
     }).catch(() => { thinking.remove(); addLine('sent', "Sorry, I couldn't connect just now -- please try again in a moment."); });
   }
 
-  function openPanel() {
-    panel.hidden = false; launch.setAttribute('aria-expanded', 'true');
+  function beginChat() {
     if (!started) { started = true; const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); drawChips(); }
     $('sp-input').focus();
+  }
+  function openPanel() {
+    panel.hidden = false; launch.setAttribute('aria-expanded', 'true');
+    if (gateDone) { beginChat(); }
+    else { gateBox.hidden = false; showGateStep('ask'); }
   }
   function closePanel() { panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); try { speechSynthesis.cancel(); } catch (e) {} }
 
@@ -706,6 +890,27 @@
       payText.textContent = ''; payStatus.textContent = 'Checking your payment...';
       payBox.hidden = false;
       startPayPolling();
+    }
+    const addonPaidSid = qp.get('addonpaid');
+    if (addonPaidSid && addonPaidSid === sessionId && !gateDone) {
+      openPanel();
+      showGateStep('addon');
+      gateStatus.textContent = 'Checking your payment...';
+      stopAddonPolling();
+      addonPollTimer = setInterval(async () => {
+        try {
+          const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'checkComplianceAddon', sessionId })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (d && d.paid) {
+            stopAddonPolling();
+            gateStatus.innerHTML = "Payment received -- you're all set!" + (d.receiptUrl ? ' <a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download your receipt</a>' : '');
+            setTimeout(finishGate, 1200);
+          }
+        } catch (e) {}
+      }, 4000);
     }
   } catch (e) {}
 
