@@ -33,9 +33,8 @@
   .sp-gate-btn.yes:hover { opacity:.92; }
   .sp-gate-btn.no { background:#fff; color:var(--navy); }
   .sp-gate-btn.no:hover { background:#fbfdff; }
-  #sp-gate-addon-card, #sp-gate-waiver-card { display:none; margin-top:14px; padding:14px; border-top:1px solid var(--line); background:#fbfdff; border-radius:10px; }
-  #sp-gate-addon-card p, #sp-gate-waiver-card p { font-size:12.5px; }
-  #sp-gate-addon-price { font-size:22px; font-weight:800; color:var(--blue); margin:0 0 4px; }
+  #sp-gate-waiver-card { display:none; margin-top:14px; padding:14px; border-top:1px solid var(--line); background:#fbfdff; border-radius:10px; }
+  #sp-gate-waiver-card p { font-size:12.5px; }
   #sp-gate-waiver-text { background:#fff; border:1.5px solid var(--line); border-radius:9px; padding:10px 12px; font-size:12.5px; color:var(--ink); line-height:1.5; margin:0 0 12px; }
   .sp-gate-check { display:flex; align-items:flex-start; gap:8px; font-size:12.5px; color:var(--ink); margin-bottom:12px; }
   .sp-gate-check input { margin-top:2px; }
@@ -238,6 +237,42 @@
     window.swanTrack('visit');
   })();
 </script>
+<script type="module">
+  // Tania, Nov 29: a discreet founder sign-in so when she's testing Sentinell herself, the backend
+  // recognizes her as the founder (not a client) and skips the real Stripe charge -- same Firebase
+  // project and OWNERS list every other WebSwan admin page already uses.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+  const app = initializeApp({ apiKey: "AIzaSyBxuPZnF8rSZPkmoeqNR_9PQtFUJNKU3JM", authDomain: "webswan-gigoia-task.firebaseapp.com", projectId: "webswan-gigoia-task", appId: "1:970866236717:web:63ddb5c2557d083b8bc7a4" });
+  const auth = getAuth(app);
+  const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com"];
+  window._founderAuth = {
+    signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
+    signOut: () => signOut(auth),
+    token: async () => auth.currentUser ? auth.currentUser.getIdToken() : null
+  };
+  onAuthStateChanged(auth, (u) => {
+    const ok = !!u && OWNERS.includes((u.email || "").toLowerCase());
+    window.__isFounder = ok;
+    window.dispatchEvent(new CustomEvent("founderauth", { detail: { user: u, ok } }));
+  });
+  window.addEventListener("founderauth", (ev) => {
+    const link = document.getElementById('sp-founder-link'), badge = document.getElementById('sp-founder-badge');
+    if (!link || !badge) return;
+    if (ev.detail.ok) { link.hidden = true; badge.hidden = false; }
+    else { link.hidden = false; badge.hidden = true; }
+  });
+  function wireFounderUi() {
+    const link = document.getElementById('sp-founder-link'), badge = document.getElementById('sp-founder-badge');
+    if (link) link.onclick = (e) => { e.preventDefault(); window._founderAuth.signIn().catch(() => {}); };
+    if (badge) badge.onclick = () => { window._founderAuth.signOut().catch(() => {}); };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireFounderUi); else wireFounderUi();
+</script>
+<div id="sp-founder" style="position:fixed;left:8px;bottom:6px;z-index:9999;font-family:Inter,Arial,sans-serif;font-size:11px">
+  <a href="#" id="sp-founder-link" style="color:#9fb3c4;text-decoration:underline">Founder sign-in</a>
+  <span id="sp-founder-badge" hidden style="color:#0b8a4a;font-weight:700;cursor:pointer" title="Click to sign out">&#128273; Founder test mode -- no charges</span>
+</div>
 <header class="site">
   <div><b>WebSwan DIY Starter Page</b></div>
   <a class="home" href="https://thewebswan.com">&larr; thewebswan.com</a>
@@ -382,20 +417,12 @@
   <div id="sp-gate">
     <div id="sp-gate-ask">
       <h3>Before we get started --</h3>
-      <p>Want The WebSwan to add ADA accessibility + cookie-consent compliance to your new landing page? It's a one-time add-on, done at the same time as your build.</p>
+      <p>Want The WebSwan to add ADA accessibility + cookie-consent compliance to your new landing page? It's a one-time $399 add-on, billed together with your project when you're ready to move forward -- nothing to pay right now.</p>
       <div class="sp-gate-row">
         <button type="button" class="sp-gate-btn yes" id="sp-gate-yes">Yes, add it -- $399</button>
         <button type="button" class="sp-gate-btn no" id="sp-gate-no">No thanks</button>
       </div>
-    </div>
-    <div id="sp-gate-addon-card">
-      <p id="sp-gate-addon-price">$399 one-time</p>
-      <p>Added to your build -- ADA accessibility and a cookie-consent banner, installed on your new page before it's delivered.</p>
-      <label for="sp-gate-addon-email" style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px">Email for your receipt (optional)</label>
-      <input id="sp-gate-addon-email" type="email" placeholder="you@business.com" style="width:100%;font:inherit;font-size:13px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;margin-bottom:12px;box-sizing:border-box">
-      <button type="button" class="sp-gate-agree-btn" id="sp-gate-addon-agree">Agree &amp; Pay $399</button>
       <p id="sp-gate-status"></p>
-      <button type="button" id="sp-gate-addon-back" style="margin-top:6px;font:inherit;font-size:11.5px;color:var(--muted);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0">Go back</button>
     </div>
     <div id="sp-gate-waiver-card">
       <p id="sp-gate-waiver-text"></p>
@@ -459,6 +486,7 @@
     if (!payBox || !payLink) return;
     payText.textContent = disclaimerText || '';
     payBtn.href = payLink.url;
+    payBtn.textContent = 'Agree & Pay $' + payLink.amount; // $698 alone, or $1,097 with compliance bundled in
     payStatus.textContent = '';
     payBox.hidden = false;
     startPayPolling();
@@ -602,24 +630,38 @@
   let sessionId = '';
   try { sessionId = sessionStorage.getItem('sentinel-sid') || ''; } catch (e) {}
 
-  // Tania, Nov 28: compliance opt-in gate, shown before Sentinell's own greeting (openPanel below
-  // routes here instead of straight to beginChat() until this resolves). Reuses the same
-  // Stripe-payment-card polling pattern as the main $698 build for the $399 add-on, and a checkbox +
-  // signature waiver when the visitor declines -- both land in sentinel-builder.mjs's own actions,
-  // never parsed out of free-text chat, same reasoning as the main payment card.
+  // Tania, Nov 29: when she's signed in with her own Google account (the small "Founder sign-in"
+  // link near the bottom of the page), every request to sentinel-builder carries her Firebase ID
+  // token so the backend recognizes her as the founder, not a client -- that's what skips the real
+  // Stripe charge when she's testing the full build flow herself.
+  async function authHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    try {
+      if (window.__isFounder && window._founderAuth) {
+        const t = await window._founderAuth.token();
+        if (t) headers['Authorization'] = 'Bearer ' + t;
+      }
+    } catch (e) {}
+    return headers;
+  }
+
+  // Tania, Nov 29: compliance opt-in gate, shown before Sentinell's own greeting (openPanel below
+  // routes here instead of straight to beginChat() until this resolves). Saying yes just records
+  // the choice -- it's billed together with the final $698 (or $1,097 with this added) project
+  // payment, not charged separately here, so there's no Stripe step in this gate at all anymore.
+  // Saying no still goes straight to the checkbox + signature waiver below, since that's a liability
+  // record to keep regardless of money. Both land in sentinel-builder.mjs's own actions, never parsed
+  // out of free-text chat, same reasoning as the main payment card.
   const WAIVER_TEXT_CLIENT = "You have chosen not to add an ADA accessibility or cookie-consent banner to this landing page. The WebSwan and Sentinell DIY hold no responsibility for any state penalty, fine, or lawsuit if your business is served or cited for non-compliance as a result.";
   let gateDone = false;
   try { gateDone = sessionStorage.getItem('sentinel-gate-done') === '1'; } catch (e) {}
-  const gateBox = $('sp-gate'), gateAsk = $('sp-gate-ask'), gateAddonCard = $('sp-gate-addon-card'), gateWaiverCard = $('sp-gate-waiver-card'), gateStatus = $('sp-gate-status');
-  let addonPollTimer = null, signMethod = 'typed', canvasHasInk = false, canvasSetup = false;
-  function stopAddonPolling() { if (addonPollTimer) { clearInterval(addonPollTimer); addonPollTimer = null; } }
+  const gateBox = $('sp-gate'), gateAsk = $('sp-gate-ask'), gateWaiverCard = $('sp-gate-waiver-card'), gateStatus = $('sp-gate-status');
+  let signMethod = 'typed', canvasHasInk = false, canvasSetup = false;
   function showGateStep(which) {
     gateAsk.style.display = which === 'ask' ? '' : 'none';
-    gateAddonCard.style.display = which === 'addon' ? 'block' : 'none';
     gateWaiverCard.style.display = which === 'waiver' ? 'block' : 'none';
   }
   function finishGate() {
-    stopAddonPolling();
     try { sessionStorage.setItem('sentinel-gate-done', '1'); } catch (e) {}
     gateDone = true;
     gateBox.hidden = true;
@@ -628,41 +670,19 @@
     beginChat();
   }
   $('sp-gate-yes').onclick = async () => {
-    showGateStep('addon');
+    const yesBtn = $('sp-gate-yes'), noBtn = $('sp-gate-no');
+    yesBtn.disabled = true; noBtn.disabled = true;
     gateStatus.textContent = 'One moment...';
     try {
+      const headers = await authHeaders();
       const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'payComplianceAddon', sessionId, email: $('sp-gate-addon-email').value })
+        method: 'POST', headers, body: JSON.stringify({ action: 'chooseCompliance', sessionId })
       });
       const d = await r.json().catch(() => ({}));
       if (d.sessionId) { sessionId = d.sessionId; try { sessionStorage.setItem('sentinel-sid', sessionId); } catch (e) {} }
-      if (d.payLink && d.payLink.url) { $('sp-gate-addon-agree').dataset.url = d.payLink.url; gateStatus.textContent = ''; }
-      else { gateStatus.textContent = "Couldn't start that payment -- please try again."; }
-    } catch (e) { gateStatus.textContent = "Couldn't start that payment -- please try again."; }
+    } catch (e) {}
+    finishGate();
   };
-  $('sp-gate-addon-agree').onclick = () => {
-    const url = $('sp-gate-addon-agree').dataset.url;
-    if (!url) return;
-    window.open(url, '_blank', 'noopener');
-    gateStatus.textContent = 'Waiting for payment...';
-    stopAddonPolling();
-    addonPollTimer = setInterval(async () => {
-      try {
-        const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'checkComplianceAddon', sessionId })
-        });
-        const d = await r.json().catch(() => ({}));
-        if (d && d.paid) {
-          stopAddonPolling();
-          gateStatus.innerHTML = "Payment received -- you're all set!" + (d.receiptUrl ? ' <a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download your receipt</a>' : '');
-          setTimeout(finishGate, 1200);
-        }
-      } catch (e) {}
-    }, 4000);
-  };
-  $('sp-gate-addon-back').onclick = () => { stopAddonPolling(); gateStatus.textContent = ''; showGateStep('ask'); };
 
   $('sp-gate-no').onclick = () => {
     $('sp-gate-waiver-text').textContent = WAIVER_TEXT_CLIENT;
@@ -857,7 +877,7 @@
   function hideColorSwatches() { if (colorsBox) { colorsBox.hidden = true; colorsShown = false; } }
   const COLOR_ASK = /\b(color|colour|couleur|koul|color de marca)\b/i;
 
-  function sendMsg(text) {
+  async function sendMsg(text) {
     if (!text.trim()) return;
     if (SAMPLE_ASK.test(text)) expandSample();
     if (colorsShown) hideColorSwatches();
@@ -866,9 +886,9 @@
     const thinking = document.createElement('div');
     thinking.className = 'ln sent'; thinking.textContent = '...';
     log.appendChild(thinking); log.scrollTop = log.scrollHeight;
+    const headers = await authHeaders();
     fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, message: text, lang })
+      method: 'POST', headers, body: JSON.stringify({ sessionId, message: text, lang })
     }).then(r => r.json()).then(data => {
       thinking.remove();
       if (data.error) { addLine('sent', "Sorry, " + data.error); return; }
@@ -881,6 +901,10 @@
       else if (data.fields && data.fields.color) hideColorSwatches();
       if (data.payLink) {
         showPayCard(data.payLink, data.disclaimerText);
+      } else if (data.founderTest) {
+        hidePayCard();
+        const confirm = "Founder test mode: a real visitor would pay $" + (data.founderAmount || '') + " here, but nothing was charged and no lead was queued. Everything else in this flow is exactly what a real customer sees.";
+        setTimeout(() => { addLine('sent', confirm); say(confirm); }, 600);
       } else if (data.approved) {
         hidePayCard();
         const confirm = "You're all set -- that's with Tania now. Keep an eye out for a confirmation of your appointment, and your finished design will be emailed to you that day. Questions before then? Jonathan's happy to help at (229) 544-6718.";
@@ -917,27 +941,6 @@
       payText.textContent = ''; payStatus.textContent = 'Checking your payment...';
       payBox.hidden = false;
       startPayPolling();
-    }
-    const addonPaidSid = qp.get('addonpaid');
-    if (addonPaidSid && addonPaidSid === sessionId && !gateDone) {
-      openPanel();
-      showGateStep('addon');
-      gateStatus.textContent = 'Checking your payment...';
-      stopAddonPolling();
-      addonPollTimer = setInterval(async () => {
-        try {
-          const r = await fetch('https://webswan-billing.netlify.app/.netlify/functions/sentinel-builder', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'checkComplianceAddon', sessionId })
-          });
-          const d = await r.json().catch(() => ({}));
-          if (d && d.paid) {
-            stopAddonPolling();
-            gateStatus.innerHTML = "Payment received -- you're all set!" + (d.receiptUrl ? ' <a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download your receipt</a>' : '');
-            setTimeout(finishGate, 1200);
-          }
-        } catch (e) {}
-      }, 4000);
     }
   } catch (e) {}
 
