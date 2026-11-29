@@ -924,8 +924,21 @@
   }
   function closePanel() { panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); try { speechSynthesis.cancel(); } catch (e) {} }
 
-  launch.onclick = openPanel;
-  $('sent-cta').onclick = openPanel;
+  // Tania, Nov 29: paused while the Anthropic account is out of credits -- flip to false once she's paid.
+  // Only blocks fresh starts; a paying customer returning from Stripe (below) still gets their panel.
+  var SENTINELL_PAUSED = true;
+  if (SENTINELL_PAUSED) {
+    launch.textContent = 'Sentinell is briefly offline -- back soon';
+    launch.disabled = true;
+    launch.style.opacity = '.6'; launch.style.cursor = 'default';
+    const cta = $('sent-cta');
+    cta.textContent = 'Sentinell is briefly offline -- call us at (415) 877-0687';
+    cta.disabled = true;
+    cta.style.opacity = '.6'; cta.style.cursor = 'default';
+  } else {
+    launch.onclick = openPanel;
+    $('sent-cta').onclick = openPanel;
+  }
   $('sp-close').onclick = closePanel;
   $('sp-voice').onclick = () => { voiceOn = !voiceOn; $('sp-voice').setAttribute('aria-pressed', String(voiceOn)); $('sp-voice').textContent = (voiceOn ? '🔊 Voice on' : '🔇 Voice off'); if (!voiceOn) { try { speechSynthesis.cancel(); } catch (e) {} } };
   $('sp-lang').onchange = () => { lang = $('sp-lang').value; drawChips(); const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); };
