@@ -203,6 +203,10 @@
   #sp-log .ln.me { background:#e9f3fe; margin-left:auto; }
   #sp-log .ln.sent { background:#f4f6f9; }
   #sp-chips { display:flex; flex-wrap:wrap; gap:6px; padding:0 12px 8px; }
+  /* Tania, Nov 28: sp-form/sp-chips set their own `display`, which otherwise beats the plain
+     [hidden] attribute (same ID-vs-attribute specificity) -- these keep the gate's initial
+     hide of them (and sp-log's) actually effective until the gate resolves. */
+  #sp-form[hidden], #sp-chips[hidden], #sp-log[hidden], #sp-media[hidden] { display:none !important; }
   #sp-chips button { font:inherit; font-size:12px; border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 10px; cursor:pointer; }
   #sp-form { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
   #sp-input { flex:1; font:inherit; font-size:13.5px; padding:9px 10px; border:1px solid var(--line); border-radius:9px; }
@@ -588,8 +592,8 @@
   function stopAddonPolling() { if (addonPollTimer) { clearInterval(addonPollTimer); addonPollTimer = null; } }
   function showGateStep(which) {
     gateAsk.style.display = which === 'ask' ? '' : 'none';
-    gateAddonCard.style.display = which === 'addon' ? '' : 'none';
-    gateWaiverCard.style.display = which === 'waiver' ? '' : 'none';
+    gateAddonCard.style.display = which === 'addon' ? 'block' : 'none';
+    gateWaiverCard.style.display = which === 'waiver' ? 'block' : 'none';
   }
   function finishGate() {
     stopAddonPolling();
