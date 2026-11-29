@@ -588,10 +588,25 @@ export default async (req) => {
           const phone = e164(x && x.phone), st = clean(x && x.state, 2).toUpperCase();
           if (!phone || have.has(phone) || !/^[A-Z]{2}$/.test(st)) continue;
           const ag = String((x && x.agent) || "").toLowerCase();
-          q.leads.push({ id: clean(x.id, 60), name: clean(x.name, 120), business: clean(x.business, 160), phone, state: st, agent: AGENTS.includes(ag) ? ag : "", lang: LANGS[x.lang] ? x.lang : "en", mode: x.mode === "floating" ? "floating" : "selling", task: String(x.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500), findings: clean(x.findings, 900), campaign: clean(x.campaign, 120), status: "queued", addedAt: Date.now() });
+          const vert = clean(x && x.vertical, 20).toLowerCase();
+          q.leads.push({ id: clean(x.id, 60), name: clean(x.name, 120), business: clean(x.business, 160), phone, state: st, agent: AGENTS.includes(ag) ? ag : "", lang: LANGS[x.lang] ? x.lang : "en", mode: x.mode === "floating" ? "floating" : "selling", task: String(x.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500), findings: clean(x.findings, 900), campaign: clean(x.campaign, 120), vertical: vert || undefined, status: "queued", addedAt: Date.now() });
           have.add(phone);
         }
         if (q.leads.length > 2000) q.leads = q.leads.slice(-2000);
+      }
+      // Tania, Nov 29: tag already-queued leads with a vertical override, without having to remove and
+      // re-add them (and without colliding with the phone-based dedupe in b.add above). Used to keep
+      // George's pre-existing NY/FL law-firm leads reading his "lawyer" script once his standing-plan
+      // window defaults switched over to the Puerto Rico doctor/SwanDesk verticals on Dec 1.
+      if (b.setVertical && typeof b.setVertical === "object") {
+        const ag = String(b.setVertical.agent || "").toLowerCase();
+        const vert = clean(b.setVertical.vertical, 20).toLowerCase();
+        const ids = Array.isArray(b.setVertical.ids) ? new Set(b.setVertical.ids.map(String)) : null;
+        if (AGENTS.includes(ag) && vert) {
+          for (const l of q.leads) {
+            if (l.status === "queued" && String(l.agent || "").toLowerCase() === ag && (!ids || ids.has(String(l.id)))) l.vertical = vert;
+          }
+        }
       }
       await store.setJSON("queue", q);
     }
