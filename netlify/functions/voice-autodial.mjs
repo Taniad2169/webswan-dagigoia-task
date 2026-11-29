@@ -8,7 +8,7 @@
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
-import { DIALER_PLAN, planActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
+import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
@@ -105,13 +105,20 @@ export default async () => {
   if (ny.hour >= 18 || ny.day === "sat" || ny.day === "sun") return new Response("after 6 PM New York time");
   // Tania, Nov 7: campaigns call Monday to Thursday only (doctors leave early or are off on Fridays). Alek's callbacks still run lead by lead.
   if (ny.day === "fri") return new Response("no campaign calls on Fridays");
-  const PLAN = planActive();               // Tania, Nov 16: this week only Jenna and George dial, in their own windows
+  // Tania, Nov 16: this week only Jenna and George dial, in their own windows (the dated Black Friday plan).
+  // Tania, Nov 29: once that dated plan lapses (after Nov 30), Tue/Wed/Thu fall to the STANDING_PLAN instead --
+  // same shape, same Jenna+George-only rule, just no end date -- so they keep actually dialing instead of this
+  // whole PLAN branch going false and silently falling back to the old single-agent path below (which hard-skips
+  // Jenna outright and gives George the wrong/no script). DATED wins if both would somehow be true on the same day.
+  const DATED = planActive();
+  const ACTIVE_PLAN = DATED ? DIALER_PLAN : (standingPlanDayActive() ? STANDING_PLAN : null);
+  const PLAN = !!ACTIVE_PLAN;
   const s0 = q.settings || {};
-  const s = PLAN ? Object.assign({}, s0, { tz: DIALER_PLAN.tz, agentHours: null }) : s0;
+  const s = PLAN ? Object.assign({}, s0, { tz: ACTIVE_PLAN.tz, agentHours: null }) : s0;
   const tz = s.tz || "America/New_York", now = clock(tz);
   let win = 0;
   if (PLAN) {
-    if (!Object.keys(DIALER_PLAN.agents).some((n) => planWindow(n, now.mins) >= 0)) return new Response("plan: nobody's calling window right now");
+    if (!Object.keys(ACTIVE_PLAN.agents).some((n) => planWindow(n, now.mins, ACTIVE_PLAN) >= 0)) return new Response("plan: nobody's calling window right now");
   } else {
     if (!(s.days || []).includes(now.day)) return new Response("not a dialing day");
     // Up to two dialing windows a day (for example 8-9 AM and 1-2 PM).
@@ -158,13 +165,13 @@ export default async () => {
   try {
     if (PLAN) {
       const gLeads = q.leads.filter((l) => l.status === "queued" && String(l.agent || "").toLowerCase() === "george");
-      const winNow = planWindow("george", now.mins);
+      const winNow = planWindow("george", now.mins, ACTIVE_PLAN);
       const reasons = {}; const bump = (r) => { reasons[r] = (reasons[r] || 0) + 1; };
       for (const lead of gLeads) {
         if (winNow < 0) { bump("not george's plan window right now"); continue; }
         if (lead.notBefore && Date.now() < lead.notBefore) { bump("notBefore (follow-up wait)"); continue; }
         if (allowance <= 0) { bump("no monthly budget allowance left"); continue; }
-        const winCap0 = planCap("george", winNow);
+        const winCap0 = planCap("george", winNow, ACTIVE_PLAN);
         if (winCap0 && (winCounts["plan" + winNow + ":george"] || 0) >= winCap0) { bump("george's window cap already reached (" + winCap0 + ")"); continue; }
         const to0 = e164(lead.phone);
         if (!to0) { bump("invalid/missing phone on the lead"); continue; }
@@ -183,9 +190,9 @@ export default async () => {
   for (const lead of q.leads) {
     if (lead.status !== "queued") continue;
     // This week's plan: only leads one of the plan's callers takes, and only in that caller's own window.
-    const planName = PLAN ? planCallerFor(lead) : "";
-    if (PLAN && (!planName || planWindow(planName, now.mins) < 0)) continue;
-    if (!PLAN && ["alek", "jenna"].includes(String(lead.agent || "").toLowerCase())) continue; // Tania, Nov 11: Alek never auto-dials; she gives him his calls herself
+    const planName = PLAN ? planCallerFor(lead, ACTIVE_PLAN) : "";
+    if (PLAN && (!planName || planWindow(planName, now.mins, ACTIVE_PLAN) < 0)) continue;
+    if (!PLAN && ["alek", "jenna"].includes(String(lead.agent || "").toLowerCase())) continue; // Tania, Nov 11: Alek never auto-dials; she gives him his calls herself. Jenna is plan-only too (DATED or STANDING) -- outside both, she stays manual/floating, same as always.
     // Tania, Nov 21: manual per-agent silence switch from Voice Studio ("a box to tick on or off ... for a day or
     // week"), independent of the weekly plan above -- checked for whichever name would actually place this call.
     if (agentSilencedToday(PLAN ? planName : (lead.agent || s.agent || ""), q.silencedAgents)) continue;
@@ -194,9 +201,9 @@ export default async () => {
     }
     if (lead.notBefore && Date.now() < lead.notBefore) continue; // Eva follow-up: waits 24 hours after her email
     if (allowance <= 0) { q.paused = true; q.pauseReason = "budget"; break; }
-    const ln = PLAN ? planName : line(String(lead.agent || s.agent || "").toLowerCase()), wk = (PLAN ? "plan" + planWindow(planName, now.mins) : win) + ":" + ln;
+    const ln = PLAN ? planName : line(String(lead.agent || s.agent || "").toLowerCase()), wk = (PLAN ? "plan" + planWindow(planName, now.mins, ACTIVE_PLAN) : win) + ":" + ln;
     if ((placedBy[ln] || 0) >= perRun) continue;
-    const winCap = PLAN ? planCap(planName, planWindow(planName, now.mins)) : perWin;
+    const winCap = PLAN ? planCap(planName, planWindow(planName, now.mins, ACTIVE_PLAN), ACTIVE_PLAN) : perWin;
     if (winCap && (winCounts[wk] || 0) >= winCap) continue; // this caller is done for this window
     if (Object.keys(placedBy).length && placed >= perRun * 4) break;
     const to = e164(lead.phone);
@@ -206,7 +213,7 @@ export default async () => {
     const memo = await getLeadMemory(to); // Nov 17: what earlier calls to this number taught us
     if (memo && memo.dnc) { lead.status = "skipped"; lead.note = "Asked not to be called (lead memory)"; continue; }
     if (!leadOpen(lead)) continue; // outside the lead's business hours; stays in the queue
-    const name = PLAN ? planName : String(lead.agent || s.agent || "").toLowerCase(), lang = (PLAN && DIALER_PLAN.agents[planName].forceLang) || (["es", "pt"].includes(lead.lang) ? lead.lang : "en"), aid = agentId(lang === "en" ? name : name + "_" + lang) || (lang === "es" || (name === "alek" && lang === "pt") ? agentId(name) : "");
+    const name = PLAN ? planName : String(lead.agent || s.agent || "").toLowerCase(), lang = (PLAN && ACTIVE_PLAN.agents[planName].forceLang) || (["es", "pt"].includes(lead.lang) ? lead.lang : "en"), aid = agentId(lang === "en" ? name : name + "_" + lang) || (lang === "es" || (name === "alek" && lang === "pt") ? agentId(name) : "");
     // Tania, Nov 23: Monica called a practice on Nov 10, then Jenna called the SAME number again on Nov 18 with the
     // same compliance pitch -- a cold-opener re-pitching a business another cold-opener already worked, from a
     // separate lead record that never checked the number's call history. Checked two ways: by phone number, and by
@@ -237,7 +244,7 @@ export default async () => {
         headers: { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_CREATE, "Content-Type": "application/json" },
         body: JSON.stringify({
           agent_id: aid, from_number_id: pick.id,
-          outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? DIALER_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
+          outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
             dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating ? lead.task : "none")) : floating ? lead.task : "none" } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10
         })

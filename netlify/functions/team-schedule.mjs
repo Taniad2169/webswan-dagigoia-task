@@ -8,7 +8,7 @@ import { AGENTS, addMessages, teamStore } from "../lib/team.mjs";
 import { startJobs } from "./team-daily.mjs";
 import { sweepExpiredScripts } from "./voice-calls.mjs";
 import { ptClock, toMins } from "../lib/team-routines.mjs";
-import { DIALER_PLAN, planActive, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
+import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
 
 const first = (k) => String((AGENTS[k] || {}).name || k).split(" ")[0];
 
@@ -43,8 +43,12 @@ export default async () => {
     // LLM roleplay jobs tied to a calling week that isn't happening this week, so they're paused for the same
     // window as the dialer blackout, not just the calls themselves.
     if (!dialerBlackoutActive() && c.day === "fri" && c.mins >= 15 * 60 && c.mins < 19 * 60 && !done.includes("jr-" + c.date)) { await mark("jr-" + c.date); await startJobs(["jenna_review"]); routines += " review started;"; }
-    if (!dialerBlackoutActive() && planActive() && ["mon", "tue", "wed", "thu"].includes(c.day)) {
-      const wins = ((DIALER_PLAN.agents || {}).jenna || {}).windows || [];
+    // Tania, Nov 29: the huddle used to only fire during the dated Black Friday plan; once that lapses (after
+    // Nov 30) Jenna's calling moves to the Tue/Wed/Thu STANDING_PLAN (see dialer-plan.mjs), so the huddle needs
+    // to follow whichever plan is actually giving her a window today, or it goes silent right along with it.
+    const planToday = planActive() ? DIALER_PLAN : (standingPlanDayActive() ? STANDING_PLAN : null);
+    if (!dialerBlackoutActive() && planToday && ["mon", "tue", "wed", "thu"].includes(c.day)) {
+      const wins = ((planToday.agents || {}).jenna || {}).windows || [];
       for (let i = 0; i < wins.length; i++) {
         const t = toMins(wins[i][0]), key = "hd-" + c.date + "-" + i;
         if (t >= 0 && c.mins >= t - 45 && c.mins < t && !done.includes(key)) { await mark(key); await startJobs(["huddle:" + c.date + "|" + i]); routines += " huddle " + i + " started;"; }

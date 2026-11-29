@@ -106,9 +106,31 @@ function mariskaDayAllowed() {
 // own schedule settings -- q.settings.days/start/end/start2/end2/perWindow, which this file doesn't control):
 // window A 7:00-8:30 = George doctors (Spanish) + Jenna doctor compliance (English); window B 8:30-10:00 =
 // George lawyers + Jenna doctor compliance (English) again. See STANDING_WINDOW_A/B below and georgeFocusToday().
-const STANDING_PLAN_DAYS = new Set(["tue", "wed", "thu"]);
+export const STANDING_PLAN_DAYS = new Set(["tue", "wed", "thu"]); // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
 const STANDING_WINDOW_A = ["07:00", "08:30"], STANDING_WINDOW_B = ["08:30", "10:00"];
 const STANDING_PLAN_WINDOWS = { jenna: [STANDING_WINDOW_A, STANDING_WINDOW_B], george: [STANDING_WINDOW_A, STANDING_WINDOW_B] };
+// Tania, Nov 29: this is the piece that was still missing -- STANDING_PLAN_WINDOWS/georgeFocusToday/jennaFocusToday
+// above already know WHAT script to read and WHEN once the dated DIALER_PLAN lapses Nov 30, but voice-autodial.mjs's
+// actual dialing loop only ever checked planActive() (the DATED plan) to decide whether a plan is running at all --
+// with no dated plan active, it hard-skips every Jenna lead outright (`if (!PLAN && ["alek","jenna"].includes(...))
+// continue`) and falls back to the old single-agent q.settings path for George, so neither of them would actually
+// place one call under the Tue/Wed/Thu standing schedule without this. STANDING_PLAN is shaped exactly like
+// DIALER_PLAN so voice-autodial.mjs can swap in whichever one is actually active (see standingPlanDayActive()
+// below) through the same planCallerFor/planWindow/planCap helpers (now plan-parameterized just below).
+// perWindow 25 per her Nov 29 ask ("25 per campaign per day" -- two windows a day, 25 each, 50/day total).
+export const STANDING_PLAN = {
+  tz: "America/Los_Angeles",
+  agents: {
+    jenna: { windows: [STANDING_WINDOW_A, STANDING_WINDOW_B], perWindow: 25, lang: "en", takes: ["jenna"], campaign: "Doctor compliance outreach (standing)" },
+    george: { windows: [STANDING_WINDOW_A, STANDING_WINDOW_B], perWindow: 25, lang: "any", takes: ["george"], campaign: "Puerto Rico compliance + SwanDesk/WSMN outreach (standing)" }
+  }
+};
+// Day-only gate for the standing plan (window/cap matching still goes through planWindow/planCap/planCallerFor
+// below, called with STANDING_PLAN once a caller knows this returned true and the dated plan isn't active).
+export function standingPlanDayActive() {
+  const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(new Date()).toLowerCase().slice(0, 3);
+  return STANDING_PLAN_DAYS.has(day);
+}
 function standingPlanAllowed(base) {
   const windows = STANDING_PLAN_WINDOWS[base]; if (!windows) return false;
   const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(new Date()).toLowerCase().slice(0, 3);
@@ -130,17 +152,18 @@ export function callerAllowed(agent, silencedAgents) {
   if (STANDING_PLAN_WINDOWS[base]) return standingPlanAllowed(base); // George/Jenna, once the dated plan lapses
   return true; // anyone else (not paused, not plan-gated, not George/Jenna) keeps the old always-on behavior
 }
-// Which plan caller (if any) dials this queued lead.
-export function planCallerFor(lead) {
+// Which plan caller (if any) dials this queued lead. `plan` defaults to the dated DIALER_PLAN (Black-Friday-era
+// callers); voice-autodial.mjs passes STANDING_PLAN explicitly once the dated plan has lapsed (Tania, Nov 29).
+export function planCallerFor(lead, plan = DIALER_PLAN) {
   const owner = String(lead.agent || "").toLowerCase(), lang = ["es", "pt"].includes(lead.lang) ? lead.lang : "en";
-  for (const [name, a] of Object.entries(DIALER_PLAN.agents)) if (a.takes.includes(owner) && (a.lang === "any" || a.lang === lang) && (!a.addedSince || Number(lead.addedAt || 0) >= Date.parse(a.addedSince))) return name;
+  for (const [name, a] of Object.entries(plan.agents)) if (a.takes.includes(owner) && (a.lang === "any" || a.lang === lang) && (!a.addedSince || Number(lead.addedAt || 0) >= Date.parse(a.addedSince))) return name;
   return "";
 }
 // How many calls this agent places in window number i (perWindow can be one number or one per window).
-export function planCap(name, i) { const a = DIALER_PLAN.agents[name]; if (!a) return 0; return Array.isArray(a.perWindow) ? (a.perWindow[i] || 0) : a.perWindow; }
+export function planCap(name, i, plan = DIALER_PLAN) { const a = plan.agents[name]; if (!a) return 0; return Array.isArray(a.perWindow) ? (a.perWindow[i] || 0) : a.perWindow; }
 // Index of the plan window this agent is in right now (-1 = not their time).
-export function planWindow(name, mins) {
-  const a = DIALER_PLAN.agents[name]; if (!a) return -1;
+export function planWindow(name, mins, plan = DIALER_PLAN) {
+  const a = plan.agents[name]; if (!a) return -1;
   const t = (s) => { const m = String(s).match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : -1; };
   return a.windows.findIndex(([x, y]) => mins >= t(x) && mins < t(y));
 }

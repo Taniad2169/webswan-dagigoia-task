@@ -5,7 +5,7 @@
 import { getStore } from "@netlify/blobs";
 import { addMessages } from "../lib/team.mjs";
 import { budgetGate } from "../lib/budget.mjs";
-import { DIALER_PLAN } from "../lib/dialer-plan.mjs";
+import { DIALER_PLAN, STANDING_PLAN, STANDING_PLAN_DAYS, TRAINING_FOCUS } from "../lib/dialer-plan.mjs";
 import { ptHour } from "../lib/team-jobs.mjs";
 
 const liveOn = () => String(process.env.VOICE_CALLING_ENABLED || "").toLowerCase() === "on";
@@ -57,11 +57,17 @@ export default async () => {
     else ok.push("Tomorrow (" + tmrwDayName + ") is a checked dialing day.");
   }
 
-  // Is the temporary dialer plan (this week: only Jenna + George) still active tomorrow?
+  // Is the temporary dialer plan (this week: only Jenna + George) still active tomorrow? If not, does the
+  // Tue/Wed/Thu STANDING_PLAN (Jenna + George, no end date -- see dialer-plan.mjs, Tania Nov 29) cover it instead?
   const tmrwPlanYmd = tmrw.toLocaleDateString("en-CA", { timeZone: DIALER_PLAN.tz });
   const planActiveTomorrow = tmrwPlanYmd >= DIALER_PLAN.start && tmrwPlanYmd <= DIALER_PLAN.end;
-  const activeAgents = planActiveTomorrow ? Object.keys(DIALER_PLAN.agents) : ["monica", "george", "rebecca"];
-  if (planActiveTomorrow) ok.push("The temporary dialer plan (" + activeAgents.join(" + ") + " only) is active through " + DIALER_PLAN.end + ".");
+  const tmrwStandingDay3 = tmrw.toLocaleDateString("en-US", { timeZone: STANDING_PLAN.tz, weekday: "short" }).toLowerCase().slice(0, 3);
+  const standingActiveTomorrow = !planActiveTomorrow && STANDING_PLAN_DAYS.has(tmrwStandingDay3);
+  const trainingFocusActiveTomorrow = tmrwPlanYmd >= TRAINING_FOCUS.start && tmrwPlanYmd <= TRAINING_FOCUS.end;
+  let activeAgents;
+  if (planActiveTomorrow) { activeAgents = Object.keys(DIALER_PLAN.agents); ok.push("The temporary dialer plan (" + activeAgents.join(" + ") + " only) is active through " + DIALER_PLAN.end + "."); }
+  else if (standingActiveTomorrow) { activeAgents = Object.keys(STANDING_PLAN.agents); ok.push("The standing Tue/Wed/Thu dialer plan (" + activeAgents.join(" + ") + " only) covers tomorrow."); }
+  else { activeAgents = (trainingFocusActiveTomorrow ? ["monica", "george", "rebecca"].filter((a) => !TRAINING_FOCUS.paused.includes(a)) : ["monica", "george", "rebecca"]); if (!planActiveTomorrow && !standingActiveTomorrow) issues.push("Tomorrow (" + tmrwDayName + ") isn't covered by the dated plan or the Tue/Wed/Thu standing plan -- Jenna and George won't dial at all."); }
 
   const extraIds = (await store.get("agent-ids", { type: "json" }).catch(() => null)) || {};
   const missingAgents = activeAgents.filter((a) => !agentId(a, extraIds));
