@@ -177,7 +177,7 @@ export default async (req) => {
   // No Firebase Admin credential exists anywhere server-side, so this only QUEUES the action in
   // Netlify Blobs; WorkPilot's own signed-in browser session (sebq-index polling) applies it and
   // reports back via sebastien_actions_ack. Eva's separate queue (evaq-index) is untouched.
-  const SEB_AGENTS = ["jenna", "monica", "george", "rebecca", "alek", "rachel", "sentinel", "eva"];
+  const SEB_AGENTS = ["jenna", "monica", "george", "rebecca", "alek", "rachel", "sentinel", "eva", "mariska"];
   async function queueSebastienAction(kind, f) {
     kind = String(kind || "").toLowerCase();
     f = f || {};
@@ -754,7 +754,7 @@ Never invent a source that is not in the research above. If the research above c
       }
       // Sebastien (Tania, Nov 17): sees ALL of WorkPilot's leads (manual, Voice Studio, telemarketing, prospector) with her notes,
       // and reads the website of any lead she names, so he can say how to approach each one.
-      if (agent === "sebastien" && !b.roleplay && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospects?|pipeline|approach|telemarket\w*|call next|opportunit\w*|huddle|productive|day ?plan|plan (my|today|the) day|what should i do|today'?s? priorit|my priorities today)\b/i.test(text)) {
+      if (agent === "sebastien" && !b.roleplay && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospects?|pipeline|approach|telemarket\w*|call next|opportunit\w*|huddle|productive|day ?plan|plan (my|today|the) day|what should i do|today'?s? priorit|my priorities today|yellow|highlight\w*|studio|profile\w*|social media|script\w*|assign\w*|color[- ]?coded|callback|call.?back)\b/i.test(text)) {
         try {
           const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");
           extra += lb ? "\n\n" + lb + "\nThis IS your WorkPilot access: the leads and Tania's notes above are live. Never say you can't see her leads. For each lead you are asked about, say whether there is something WebSwan can do for them (compliance, site, visibility, AI tools), what the notes already tell you, and exactly how to approach them (opening line, tone for their style, one next step). If a lead has no website or notes, say what is missing instead of guessing."
