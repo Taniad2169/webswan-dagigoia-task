@@ -81,6 +81,43 @@
   .sp-swatch .dot { width:30px; height:30px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.12); transition:transform .15s; }
   .sp-swatch:hover .dot, .sp-swatch:focus-visible .dot { transform:scale(1.15); }
   .sp-swatch span { font-size:10.5px; color:#44505c; max-width:56px; text-align:center; line-height:1.2; }
+  /* ---------- Compliance Check (Tania, Nov 28: second product on this same DIY page -- a
+     self-serve ADA/cookie/HIPAA/bar-rule check for a prospect's EXISTING site, separate from the
+     $698 new-page build above) ---------- */
+  .cc-wrap { max-width:640px; margin:44px auto 10px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:26px 24px; box-shadow:0 10px 30px rgba(16,40,70,.08); }
+  .cc-wrap h2 { margin:0 0 6px; color:var(--navy); font-size:20px; text-align:center; }
+  .cc-wrap p.cc-sub { margin:0 0 18px; color:var(--muted); font-size:14px; text-align:center; }
+  .cc-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .cc-row input[type=url], .cc-row input[type=email] { flex:1; min-width:180px; font:inherit; font-size:14.5px; padding:11px 13px; border:1.5px solid var(--line); border-radius:10px; }
+  #cc-tier { width:100%; font:inherit; font-size:14.5px; padding:11px 13px; border:1.5px solid var(--line); border-radius:10px; background:#fff; margin-bottom:10px; }
+  .cc-go { width:100%; background:var(--blue); color:#fff; font-weight:800; font-size:15px; border:0; border-radius:10px; padding:13px; cursor:pointer; }
+  .cc-go:disabled { opacity:.6; cursor:wait; }
+  .cc-go:hover:not(:disabled) { background:#0f6fd1; }
+  #cc-status { text-align:center; font-size:13px; color:var(--muted); margin-top:10px; min-height:18px; }
+  #cc-result { margin-top:18px; }
+  #cc-result[hidden] { display:none; }
+  .cc-scores { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  .cc-score { text-align:center; min-width:110px; }
+  .cc-score b { display:block; font-size:30px; color:var(--navy); }
+  .cc-score span { color:var(--muted); font-size:12.5px; }
+  .cc-meter { height:8px; background:#e8edf5; border-radius:20px; overflow:hidden; margin-top:6px; width:100px; }
+  .cc-meter i { display:block; height:100%; background:var(--blue); font-style:normal; }
+  .cc-upsell { background:#fbfdff; border:1px dashed var(--line); border-radius:12px; padding:12px 14px; font-size:13px; color:var(--ink); text-align:center; margin-bottom:10px; }
+  .cc-pay { text-align:center; margin:12px 0; }
+  .cc-pay a { display:inline-block; background:linear-gradient(120deg,var(--navy),var(--blue)); color:#fff; font-weight:800; text-decoration:none; padding:12px 24px; border-radius:10px; }
+  .cc-findings { font-size:13.5px; }
+  .cc-finding { border-bottom:1px solid var(--line); padding:9px 0; }
+  .cc-finding b { color:var(--navy); }
+  .cc-finding .cc-tag { display:inline-block; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; margin-left:6px; }
+  .cc-tag.pass { background:#e7f7ed; color:#15803d; }
+  .cc-tag.warn { background:#fff4e0; color:#92610b; }
+  .cc-tag.fail { background:#fde8e8; color:#b42318; }
+  .cc-pdf-btn { display:block; width:100%; margin-top:14px; background:#fff; border:1.5px solid var(--blue); color:var(--blue); font-weight:800; font-size:14px; border-radius:10px; padding:11px; cursor:pointer; }
+  @media print {
+    body > *:not(main) { display:none !important; }
+    main > *:not(.cc-wrap) { display:none !important; }
+    .cc-row, #cc-tier, .cc-go, .cc-upsell, .cc-pay, .cc-pdf-btn, #cc-status { display:none !important; }
+  }
   .how { margin:46px 0; }
   .how h2 { text-align:center; color:var(--navy); font-size:20px; margin:0 0 20px; }
   .how ol { max-width:640px; margin:0 auto; padding:0 0 0 22px; color:var(--ink); font-size:15px; line-height:1.9; }
@@ -136,6 +173,22 @@
     </div>
     <p class="included">Includes your page, logo, SEO-ready content, a booking button linked to your own calendar, a Q&amp;A section and a compliance banner.</p>
     <div class="cta-row"><button class="btn-start" type="button" id="sent-cta">Design My Landing Page with Sentinell</button></div>
+  </section>
+
+  <section class="cc-wrap">
+    <h2>Already have a website? Check it for compliance.</h2>
+    <p class="cc-sub">Sentinell runs the same real scan WebSwan uses for its own clients -- ADA accessibility, cookie/privacy consent, and (where it applies) HIPAA and bar-rule flags.</p>
+    <div class="cc-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
+    <select id="cc-tier">
+      <option value="free">Quick Test -- Free (ADA + Cookie score only)</option>
+      <option value="full">Full Compliance Report -- $799</option>
+      <option value="install">Install Only (we add the ADA + cookie banners to your existing site) -- $599</option>
+      <option value="bundle">Full Report + Install -- $1,099</option>
+    </select>
+    <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
+    <button type="button" class="cc-go" id="cc-go">Check My Site</button>
+    <p id="cc-status" role="status"></p>
+    <div id="cc-result" hidden></div>
   </section>
 
   <section class="sample-wrap">
@@ -583,6 +636,115 @@
   } catch (e) {}
 
   if ('speechSynthesis' in window && speechSynthesis.getVoices().length === 0) speechSynthesis.onvoiceschanged = () => {};
+})();
+</script>
+
+<!-- ===== Compliance Check (Tania, Nov 28: second product on this same DIY page) ===== -->
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const urlEl = $('cc-url'), tierEl = $('cc-tier'), emailRow = $('cc-email-row'), emailEl = $('cc-email'),
+        goBtn = $('cc-go'), statusEl = $('cc-status'), resultEl = $('cc-result');
+  const API = 'https://webswan-billing.netlify.app/.netlify/functions/compliance-check';
+  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)' };
+  let pollTimer = null;
+
+  tierEl.addEventListener('change', () => { emailRow.hidden = tierEl.value === 'free'; });
+
+  function meter(label, score) {
+    const pct = typeof score === 'number' ? score : 0;
+    return '<div class="cc-score"><b>' + (typeof score === 'number' ? score : '--') + '</b><span>' + label + '</span><div class="cc-meter"><i style="width:' + pct + '%"></i></div></div>';
+  }
+
+  function renderFree(report, tierKey) {
+    let html = '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
+    if (tierKey === 'free') {
+      html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
+    }
+    resultEl.innerHTML = html;
+    resultEl.hidden = false;
+  }
+
+  function tagClass(status) { return status === 'pass' ? 'pass' : status === 'fail' ? 'fail' : 'warn'; }
+
+  function renderFull(report) {
+    let html = '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
+    if (report.scores.hipaa && report.scores.hipaa !== 'Not a healthcare site') {
+      html += '<div class="cc-finding"><b>HIPAA: ' + report.scores.hipaa + '</b></div>';
+      (report.hipaa || []).forEach((x) => { html += '<div class="cc-finding">' + x.text + ' <span class="cc-tag ' + (x.level === 'high' ? 'fail' : x.level === 'medium' ? 'warn' : 'pass') + '">' + x.level + '</span></div>'; });
+    }
+    if (report.legal && report.legal.length) {
+      html += '<div class="cc-finding"><b>Bar-rule checks</b></div>';
+      report.legal.forEach((x) => { html += '<div class="cc-finding">' + x.text + '</div>'; });
+    }
+    html += '<div class="cc-findings">' + (report.checks || []).map((c) =>
+      '<div class="cc-finding"><b>' + c.title + '</b><span class="cc-tag ' + tagClass(c.status) + '">' + c.status + '</span><div>' + c.detail + '</div></div>'
+    ).join('') + '</div>';
+    html += '<button type="button" class="cc-pdf-btn" id="cc-pdf">Download / Print PDF</button>';
+    resultEl.innerHTML = html;
+    resultEl.hidden = false;
+    const pdfBtn = $('cc-pdf'); if (pdfBtn) pdfBtn.onclick = () => window.print();
+  }
+
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+  function startPoll(sessionId, tierKey) {
+    stopPoll();
+    pollTimer = setInterval(async () => {
+      try {
+        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'checkPayment', sessionId }) });
+        const d = await r.json().catch(() => ({}));
+        if (d.paid) {
+          stopPoll();
+          const finalTier = d.tier || tierKey;
+          if (finalTier === 'install') {
+            statusEl.textContent = '';
+            resultEl.innerHTML = '<div class="cc-upsell">Payment received -- Tania\'s team will be in touch to get the ADA + cookie banners installed on your site.</div>';
+            resultEl.hidden = false;
+          } else if (d.report) {
+            statusEl.textContent = 'Payment received -- here\'s your full report.';
+            renderFull(d.report);
+          }
+        }
+      } catch (e) {}
+    }, 4000);
+  }
+
+  async function runCheck() {
+    const url = (urlEl.value || '').trim();
+    const tierKey = tierEl.value;
+    const email = (emailEl.value || '').trim();
+    if (!url) { statusEl.textContent = 'Enter a website address first.'; return; }
+    if (tierKey !== 'free' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email for a paid report.'; return; }
+    goBtn.disabled = true; statusEl.textContent = 'Checking ' + url + '...'; resultEl.hidden = true; resultEl.innerHTML = '';
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url, tier: tierKey, email }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; goBtn.disabled = false; return; }
+      if (tierKey === 'free') {
+        statusEl.textContent = '';
+        renderFree(d.report, 'free');
+      } else {
+        statusEl.textContent = 'Your scan is done -- complete payment below to unlock ' + TIER_LABEL[tierKey] + '.';
+        renderFree(d.report, tierKey);
+        const payHtml = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $' + d.payLink.amount.toFixed(0) + ' to Continue</a></div>';
+        resultEl.innerHTML += payHtml;
+        startPoll(d.sessionId, tierKey);
+      }
+    } catch (e) {
+      statusEl.textContent = "Couldn't connect just now -- please try again in a moment.";
+    }
+    goBtn.disabled = false;
+  }
+
+  goBtn.onclick = runCheck;
+  urlEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') runCheck(); });
+
+  // If Stripe just sent them back here after paying for a compliance check, start polling right away.
+  try {
+    const qp = new URLSearchParams(location.search);
+    const ccPaid = qp.get('ccpaid');
+    if (ccPaid) { statusEl.textContent = 'Checking your payment...'; startPoll(ccPaid, tierEl.value); document.querySelector('.cc-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  } catch (e) {}
 })();
 </script>
 
