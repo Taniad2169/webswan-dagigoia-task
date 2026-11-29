@@ -186,13 +186,14 @@
   <section class="cc-wrap">
     <h2>Already have a website? Check it for compliance.</h2>
     <p class="cc-sub">Sentinell runs the same real scan WebSwan uses for its own clients -- ADA accessibility, cookie/privacy consent, and (where it applies) HIPAA and bar-rule flags.</p>
-    <div class="cc-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
+    <div class="cc-row" id="cc-url-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
     <select id="cc-tier">
       <option value="free">Quick Test -- Free (ADA + Cookie score only)</option>
       <option value="full">Full Compliance Report -- $799</option>
       <option value="install">Install Only (we add the ADA + cookie banners to your existing site) -- $599</option>
       <option value="bundle">Full Report + Install -- $1,099</option>
       <option value="analysis">Full Website Analysis -- why you're not ranking (broken links, SSL, speed, security, SEO) -- $1,099</option>
+      <option value="addon399">Building a new page with us? Add ADA + Cookie Compliance -- $399</option>
     </select>
     <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
     <button type="button" class="cc-go" id="cc-go">Check My Site</button>
@@ -325,9 +326,9 @@
         const d = await r.json().catch(() => ({}));
         if (d && d.paid) {
           stopPayPolling();
-          payStatus.textContent = "Payment received -- you're all set!";
+          payStatus.innerHTML = "Payment received -- you're all set!" + (d.receiptUrl ? ' <a href="' + d.receiptUrl + '" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">Download your receipt</a>' : '');
           setTimeout(() => {
-            hidePayCard();
+            if (!d.receiptUrl) hidePayCard(); // keep the card (and the receipt link) on screen when there's one to click
             const msg = "Payment confirmed -- that's with Tania now, and your finished design will be emailed to you within a couple of days. Questions in the meantime? Jonathan's happy to help at (229) 544-6718.";
             addLine('sent', msg); say(msg);
           }, 900);
@@ -652,13 +653,16 @@
 <script>
 (function(){
   const $ = (id) => document.getElementById(id);
-  const urlEl = $('cc-url'), tierEl = $('cc-tier'), emailRow = $('cc-email-row'), emailEl = $('cc-email'),
+  const urlEl = $('cc-url'), urlRow = $('cc-url-row'), tierEl = $('cc-tier'), emailRow = $('cc-email-row'), emailEl = $('cc-email'),
         goBtn = $('cc-go'), statusEl = $('cc-status'), resultEl = $('cc-result');
   const API = 'https://webswan-billing.netlify.app/.netlify/functions/compliance-check';
-  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($1,099)' };
+  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($1,099)', addon399: 'ADA + Cookie Compliance Add-On ($399)' };
   let pollTimer = null;
 
-  tierEl.addEventListener('change', () => { emailRow.hidden = tierEl.value === 'free'; });
+  tierEl.addEventListener('change', () => {
+    emailRow.hidden = tierEl.value === 'free';
+    urlRow.hidden = tierEl.value === 'addon399'; // the $399 add-on isn't a site check, no URL needed
+  });
 
   function reportHeader(siteUrl, title) {
     return '<div class="cc-report-head"><img class="cc-logo" src="img/ws-logo.png" alt="The WebSwan"><div class="cc-head-mid"><b>' + title + '</b><span>' + (siteUrl || '') + ' &middot; The WebSwan</span></div><img class="cc-photo" src="img/tania.jpg" alt="Tania Domingue, Founder"></div>';
@@ -741,13 +745,18 @@
         if (d.paid) {
           stopPoll();
           const finalTier = d.tier || tierKey;
-          if (finalTier === 'install') {
+          const receiptHtml = d.receiptUrl ? '<div class="cc-pay"><a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download Your Receipt</a></div>' : '';
+          if (finalTier === 'install' || finalTier === 'addon399') {
             statusEl.textContent = '';
-            resultEl.innerHTML = '<div class="cc-upsell">Payment received -- Tania\'s team will be in touch to get the ADA + cookie banners installed on your site.</div>';
+            const msg = finalTier === 'addon399'
+              ? "Payment received -- Tania's team will add ADA + cookie compliance to your new page build."
+              : "Payment received -- Tania's team will be in touch to get the ADA + cookie banners installed on your site.";
+            resultEl.innerHTML = '<div class="cc-upsell">' + msg + '</div>' + receiptHtml;
             resultEl.hidden = false;
           } else if (d.report) {
             statusEl.textContent = 'Payment received -- here\'s your full report.';
             if (finalTier === 'analysis') renderAnalysis(d.report); else renderFull(d.report);
+            if (receiptHtml) resultEl.innerHTML += receiptHtml;
           }
         }
       } catch (e) {}
@@ -758,14 +767,20 @@
     const url = (urlEl.value || '').trim();
     const tierKey = tierEl.value;
     const email = (emailEl.value || '').trim();
-    if (!url) { statusEl.textContent = 'Enter a website address first.'; return; }
+    const needsUrl = tierKey !== 'addon399';
+    if (needsUrl && !url) { statusEl.textContent = 'Enter a website address first.'; return; }
     if (tierKey !== 'free' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email for a paid report.'; return; }
-    goBtn.disabled = true; statusEl.textContent = 'Checking ' + url + '...'; resultEl.hidden = true; resultEl.innerHTML = '';
+    goBtn.disabled = true; statusEl.textContent = needsUrl ? ('Checking ' + url + '...') : 'Setting up payment...'; resultEl.hidden = true; resultEl.innerHTML = '';
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url, tier: tierKey, email }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; goBtn.disabled = false; return; }
-      if (tierKey === 'free') {
+      if (tierKey === 'addon399') {
+        statusEl.textContent = 'Complete payment below -- Tania\'s team will add this to your new page build.';
+        resultEl.innerHTML = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $399 to Continue</a></div>';
+        resultEl.hidden = false;
+        startPoll(d.sessionId, tierKey);
+      } else if (tierKey === 'free') {
         statusEl.textContent = '';
         renderFree(d.report, 'free');
       } else {

@@ -144,12 +144,19 @@ async function makeSentinelPayLink(fields, sessionId) {
 
 async function checkSentinelPaid(payLink) {
   if (!payLink || payLink.paid) return !!(payLink && payLink.paid);
-  const d = await stripeGet("checkout/sessions?limit=3&status=complete&payment_link=" + encodeURIComponent(payLink.id));
+  // expand[]=data.invoice pulls Stripe's own auto-created invoice inline so the visitor can get a
+  // downloadable receipt link without a second API call (Tania, Nov 28: "i need them to be able to
+  // download their receipts as well").
+  const d = await stripeGet("checkout/sessions?limit=3&status=complete&payment_link=" + encodeURIComponent(payLink.id) + "&expand[]=data.invoice");
   const s = (d.data || []).find((x) => x.payment_status === "paid");
   if (!s) return false;
   payLink.paid = true;
   payLink.paidAt = new Date((s.created || Date.now() / 1000) * 1000).toISOString();
   payLink.amountPaid = (s.amount_total || 0) / 100;
+  if (s.invoice && typeof s.invoice === "object") {
+    payLink.receiptUrl = s.invoice.hosted_invoice_url || null;
+    payLink.invoicePdf = s.invoice.invoice_pdf || null;
+  }
   return true;
 }
 
@@ -254,7 +261,7 @@ export default async (req, context) => {
     }
     session.updatedAt = new Date().toISOString();
     await store.setJSON("sess/" + sessionId, session);
-    return reply(200, { paid: !!(session.payLink && session.payLink.paid), approved: session.approved }, origin);
+    return reply(200, { paid: !!(session.payLink && session.payLink.paid), approved: session.approved, receiptUrl: (session.payLink && session.payLink.receiptUrl) || null }, origin);
   }
 
   // Photos (up to 8) and the free-text notes box both land here, outside the main AI turn -- a

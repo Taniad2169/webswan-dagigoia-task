@@ -38,7 +38,11 @@ const TIERS = {
   full:     { label: "Full Compliance Report",                cents: 79900,  full: true,  kind: "compliance" },
   install:  { label: "Install Only (ADA + cookie banners)",   cents: 59900,  full: false, kind: "compliance" },
   bundle:   { label: "Full Report + Install",                  cents: 109900, full: true,  kind: "compliance" },
-  analysis: { label: "Full Website Analysis",                  cents: 109900, full: true,  kind: "analysis" }
+  analysis: { label: "Full Website Analysis",                  cents: 109900, full: true,  kind: "analysis" },
+  // Not a scan product -- for a prospect who's ALSO buying a new WebSwan landing page (Sentinell's
+  // own $698 build) and wants ADA + cookie compliance added to that build for one flat extra fee.
+  // No URL check runs for this tier; picking it just pops the $399 payment link directly.
+  addon399: { label: "Add ADA + Cookie Compliance to My New Page",  cents: 39900,  full: false, kind: "addon" }
 };
 
 // -- SSRF-safe fetch, same safety rules as audit-site.mjs (owner tool), since this one is public and
@@ -179,13 +183,19 @@ async function makePayLink(tierKey, url, email, sessionId) {
 }
 async function checkPaid(payLink) {
   if (!payLink || payLink.paid) return !!(payLink && payLink.paid);
-  const d = await stripeGet("checkout/sessions?limit=3&status=complete&payment_link=" + encodeURIComponent(payLink.id));
+  // expand[]=data.invoice pulls the auto-created invoice object inline so we can hand back its
+  // hosted_invoice_url (Stripe's own printable/downloadable receipt page) without a second call.
+  const d = await stripeGet("checkout/sessions?limit=3&status=complete&payment_link=" + encodeURIComponent(payLink.id) + "&expand[]=data.invoice");
   const s = (d.data || []).find((x) => x.payment_status === "paid");
   if (!s) return false;
   payLink.paid = true;
   payLink.paidAt = new Date((s.created || Date.now() / 1000) * 1000).toISOString();
   payLink.amountPaid = (s.amount_total || 0) / 100;
   if (s.customer_details && s.customer_details.email) payLink.payerEmail = s.customer_details.email;
+  if (s.invoice && typeof s.invoice === "object") {
+    payLink.receiptUrl = s.invoice.hosted_invoice_url || null;
+    payLink.invoicePdf = s.invoice.invoice_pdf || null;
+  }
   return true;
 }
 
@@ -230,7 +240,8 @@ export default async (req, context) => {
     return reply(200, {
       paid: !!(session.payLink && session.payLink.paid),
       report: (session.payLink && session.payLink.paid && tier.full) ? session.report : null,
-      tier: session.tier
+      tier: session.tier,
+      receiptUrl: (session.payLink && session.payLink.receiptUrl) || null
     }, origin);
   }
 
@@ -245,14 +256,26 @@ export default async (req, context) => {
   await store.setJSON(hourKey, count + 1);
 
   if (body.action === "scan") {
-    const tierKey = ["free", "full", "install", "bundle", "analysis"].includes(body.tier) ? body.tier : "free";
+    const tierKey = ["free", "full", "install", "bundle", "analysis", "addon399"].includes(body.tier) ? body.tier : "free";
     const tier = TIERS[tierKey];
     const rawUrl = clean(body.url, 300);
     const email = clean(body.email, 160);
-    if (!rawUrl) return reply(400, { error: "Enter a website address first." }, origin);
     // Paid tiers need an email up front (Stripe invoice + so Tania can follow up); the free tier
     // doesn't collect anything.
     if (tier.cents > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "An email address is needed for a paid report." }, origin);
+
+    // The $399 add-on isn't a site check at all -- it's a flat fee tacked onto a new landing-page
+    // build, so no URL and no scan is needed. Pop the payment link straight away.
+    if (tierKey === "addon399") {
+      const sessionId = newSessionId();
+      const session = { id: sessionId, createdAt: new Date().toISOString(), url: "", tier: tierKey, email, report: null, payLink: null, emailed: false };
+      try { session.payLink = await makePayLink(tierKey, "(new landing page build)", email, sessionId); }
+      catch (e) { console.error("makePayLink failed:", e && e.stack || e); return reply(502, { error: "Couldn't set up payment just now -- please try again in a moment." }, origin); }
+      await store.setJSON("sess/" + sessionId, session);
+      return reply(200, { tier: tierKey, sessionId, report: null, payLink: { url: session.payLink.url, amount: session.payLink.amount } }, origin);
+    }
+
+    if (!rawUrl) return reply(400, { error: "Enter a website address first." }, origin);
 
     let report, page;
     try {
