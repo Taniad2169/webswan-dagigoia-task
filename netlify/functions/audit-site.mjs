@@ -66,8 +66,18 @@ async function fetchPage(startUrl) {
   for (let hop = 0; hop < 6; hop++) {
     await safeUrl(url.href);
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
-    try { res = await fetch(url.href, { redirect: "manual", signal: ctrl.signal, headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9" } }); }
-    finally { clearTimeout(t); }
+    try {
+      try {
+        res = await fetch(url.href, { redirect: "manual", signal: ctrl.signal, headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9" } });
+      } catch (e) {
+        // Same transient "fetch failed" seen in compliance-check.mjs's identical fetcher -- Netlify's
+        // outbound fetch occasionally throws on the first hit to a host and reliably works a moment
+        // later, so one quiet retry here avoids a false "site unreachable" in Tania's own audit tool.
+        if (e.name === "AbortError" || ctrl.signal.aborted) throw e;
+        await new Promise((r) => setTimeout(r, 350));
+        res = await fetch(url.href, { redirect: "manual", signal: ctrl.signal, headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9" } });
+      }
+    } finally { clearTimeout(t); }
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { url = new URL(res.headers.get("location"), url); continue; }
     break;
   }
