@@ -89,10 +89,29 @@
   .cc-wrap p.cc-sub { margin:0 0 18px; color:var(--muted); font-size:14px; text-align:center; }
   .cc-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
   .cc-row input[type=url], .cc-row input[type=email] { flex:1; min-width:180px; font:inherit; font-size:14.5px; padding:11px 13px; border:1.5px solid var(--line); border-radius:10px; }
-  #cc-tier { width:100%; font:inherit; font-size:14.5px; padding:11px 13px; border:1.5px solid var(--line); border-radius:10px; background:#fff; margin-bottom:10px; }
   .cc-go { width:100%; background:var(--blue); color:#fff; font-weight:800; font-size:15px; border:0; border-radius:10px; padding:13px; cursor:pointer; }
   .cc-go:disabled { opacity:.6; cursor:wait; }
   .cc-go:hover:not(:disabled) { background:#0f6fd1; }
+  .cc-skip { width:100%; background:#fff; border:1.5px solid var(--line); color:var(--muted); font-weight:700; font-size:14px; border-radius:10px; padding:12px; cursor:pointer; margin-top:8px; }
+  .cc-step { margin-bottom:6px; }
+  .cc-step-label { font-weight:700; color:var(--navy); margin:0 0 10px; text-align:center; }
+  .cc-choice-row { display:flex; gap:12px; flex-wrap:wrap; }
+  .cc-choice-card { flex:1; min-width:220px; text-align:left; background:#fbfdff; border:1.5px solid var(--line); border-radius:12px; padding:16px; cursor:pointer; font:inherit; }
+  .cc-choice-card:hover { border-color:var(--blue); background:#f3f8ff; }
+  .cc-choice-card b { display:block; color:var(--navy); font-size:15.5px; margin-bottom:4px; }
+  .cc-choice-card p { margin:0; font-size:13px; color:var(--muted); }
+  .cc-tag-free { display:inline-block; background:#e7f7ed; color:#15803d; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; margin-bottom:6px; }
+  .cc-tier-card { display:block; background:#fbfdff; border:1.5px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; cursor:pointer; }
+  .cc-tier-card:has(input:checked) { border-color:var(--blue); background:#f3f8ff; }
+  .cc-tier-card input[type=radio] { float:left; margin:4px 10px 0 0; }
+  .cc-tier-card b { display:block; color:var(--navy); font-size:14.5px; }
+  .cc-tier-card p { margin:4px 0 0; font-size:13px; color:var(--muted); }
+  .cc-upsell-card { cursor:default; }
+  .cc-upsell-card:hover { border-color:var(--line); background:#fbfdff; }
+  #cc-summary { background:#fbfdff; border:1px dashed var(--line); border-radius:12px; padding:14px 16px; font-size:13.5px; margin-bottom:12px; }
+  #cc-summary .cc-sum-total { font-weight:800; color:var(--navy); font-size:16px; margin-top:8px; }
+  .cc-addon-link { text-align:center; font-size:12.5px; color:var(--muted); margin:14px 0 0; }
+  .cc-addon-link a { color:var(--blue); font-weight:700; }
   #cc-status { text-align:center; font-size:13px; color:var(--muted); margin-top:10px; min-height:18px; }
   #cc-result { margin-top:18px; }
   #cc-result[hidden] { display:none; }
@@ -186,19 +205,64 @@
   <section class="cc-wrap">
     <h2>Already have a website? Check it for compliance.</h2>
     <p class="cc-sub">Sentinell runs the same real scan WebSwan uses for its own clients -- ADA accessibility, cookie/privacy consent, and (where it applies) HIPAA and bar-rule flags.</p>
-    <div class="cc-row" id="cc-url-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
-    <select id="cc-tier">
-      <option value="free">Quick Test -- Free (ADA + Cookie score only)</option>
-      <option value="full">Full Compliance Report -- $799</option>
-      <option value="install">Install Only (we add the ADA + cookie banners to your existing site) -- $599</option>
-      <option value="bundle">Full Report + Install -- $1,099</option>
-      <option value="analysis">Full Website Analysis -- why you're not ranking (broken links, SSL, speed, security, SEO) -- $1,099 ($500 credit if you rebuild with us)</option>
-      <option value="addon399">Building a new page with us? Add ADA + Cookie Compliance -- $399</option>
-    </select>
-    <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
-    <button type="button" class="cc-go" id="cc-go">Check My Site</button>
+
+    <!-- STEP 1: free or paying -->
+    <div class="cc-step" id="cc-step-1">
+      <div class="cc-choice-row">
+        <button type="button" class="cc-choice-card" id="cc-pick-free">
+          <b>Free Quick Test</b>
+          <span class="cc-tag-free">Complimentary</span>
+          <p>Your ADA + Cookie score in seconds. No card, no email.</p>
+        </button>
+        <button type="button" class="cc-choice-card" id="cc-pick-paying">
+          <b>Full Compliance Check</b>
+          <p>Every finding, explained -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply, and exactly why each one needs fixing.</p>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2 (paying path only): pick the tier, see what's included + price -->
+    <div class="cc-step" id="cc-step-2" hidden>
+      <p class="cc-step-label">What do you want us to do?</p>
+      <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="full"><div><b>Full Compliance Report -- $799</b><p>Every finding on your site, explained plainly: ADA accessibility gaps, cookie/privacy consent, HIPAA flags, bar-rule flags where they apply -- and exactly why each one needs fixing.</p></div></label>
+      <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="install"><div><b>Install Only -- $599</b><p>Skip the report -- we just add the ADA + cookie banners directly onto your existing site.</p></div></label>
+      <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="bundle"><div><b>Full Report + Install -- $1,099</b><p>Both -- the full findings AND we install the fix for you. Our most popular option.</p></div></label>
+      <button type="button" class="cc-go" id="cc-step2-next">Yes, Continue</button>
+    </div>
+
+    <!-- STEP 3: the site address (+ email on the paying path) -->
+    <div class="cc-step" id="cc-step-3" hidden>
+      <p class="cc-step-label" id="cc-step3-label">What's your website address?</p>
+      <div class="cc-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
+      <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
+      <button type="button" class="cc-go" id="cc-step3-next">Continue</button>
+    </div>
+
+    <!-- STEP 4: the website analysis upsell, offered on every path -->
+    <div class="cc-step" id="cc-step-4" hidden>
+      <div class="cc-tier-card cc-upsell-card">
+        <b>Want to know why you're not ranking organically?</b>
+        <p>Our Full Website Analysis looks under the hood -- broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the SEO basics (title, meta description, headings, structured data) -- the exact things search engines check before deciding whether to show your site at all. <b>$1,099</b> &mdash; and if you ever decide to rebuild your site with WebSwan, $500 of that becomes credit toward the build.</p>
+      </div>
+      <div class="cc-choice-row">
+        <button type="button" class="cc-go" id="cc-analysis-yes">Yes, add it -- $1,099</button>
+        <button type="button" class="cc-skip" id="cc-analysis-no">No thanks</button>
+      </div>
+    </div>
+
+    <!-- STEP 5: confirm total and go -->
+    <div class="cc-step" id="cc-step-5" hidden>
+      <div id="cc-summary"></div>
+      <button type="button" class="cc-go" id="cc-go-final">Yes, Run My Check</button>
+    </div>
+
     <p id="cc-status" role="status"></p>
     <div id="cc-result" hidden></div>
+    <p class="cc-addon-link">Building a new landing page with us instead? <a href="#" id="cc-addon-link">Add ADA + Cookie Compliance for a flat $399</a></p>
+    <div class="cc-step" id="cc-addon-step" hidden>
+      <div class="cc-row"><input type="email" id="cc-addon-email" placeholder="Email (for your receipt)" autocomplete="off"></div>
+      <button type="button" class="cc-go" id="cc-addon-go">Pay $399 to Add Compliance</button>
+    </div>
   </section>
 
   <section class="sample-wrap">
@@ -653,16 +717,87 @@
 <script>
 (function(){
   const $ = (id) => document.getElementById(id);
-  const urlEl = $('cc-url'), urlRow = $('cc-url-row'), tierEl = $('cc-tier'), emailRow = $('cc-email-row'), emailEl = $('cc-email'),
-        goBtn = $('cc-go'), statusEl = $('cc-status'), resultEl = $('cc-result');
+  const statusEl = $('cc-status'), resultEl = $('cc-result');
   const API = 'https://webswan-billing.netlify.app/.netlify/functions/compliance-check';
   const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($1,099)', addon399: 'ADA + Cookie Compliance Add-On ($399)' };
+  const TIER_PRICE = { free: 0, full: 79900, install: 59900, bundle: 109900 };
+  const ANALYSIS_PRICE = 109900;
   let pollTimer = null;
 
-  tierEl.addEventListener('change', () => {
-    emailRow.hidden = tierEl.value === 'free';
-    urlRow.hidden = tierEl.value === 'addon399'; // the $399 add-on isn't a site check, no URL needed
-  });
+  // ---- guided step state ----
+  const steps = { s1: $('cc-step-1'), s2: $('cc-step-2'), s3: $('cc-step-3'), s4: $('cc-step-4'), s5: $('cc-step-5') };
+  const state = { path: null, tier: null, url: '', email: '', addAnalysis: false };
+  function showStep(key) { Object.keys(steps).forEach((k) => { steps[k].hidden = k !== key; }); }
+
+  $('cc-pick-free').onclick = () => { state.path = 'free'; state.tier = 'free'; showStep('s3'); $('cc-email-row').hidden = true; $('cc-step3-label').textContent = "What's your website address?"; };
+  $('cc-pick-paying').onclick = () => { state.path = 'paying'; showStep('s2'); };
+
+  $('cc-step2-next').onclick = () => {
+    const picked = document.querySelector('input[name="cc-ptier"]:checked');
+    if (!picked) { statusEl.textContent = 'Pick one of the three options above first.'; return; }
+    statusEl.textContent = '';
+    state.tier = picked.value;
+    showStep('s3');
+    $('cc-email-row').hidden = false;
+    $('cc-step3-label').textContent = 'Great -- what\'s the website address?';
+  };
+
+  $('cc-step3-next').onclick = () => {
+    const url = ($('cc-url').value || '').trim();
+    const email = ($('cc-email').value || '').trim();
+    if (!url) { statusEl.textContent = 'Enter a website address first.'; return; }
+    const needsEmail = state.path === 'paying' || state.addAnalysis;
+    if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email so we can send your report.'; return; }
+    statusEl.textContent = '';
+    state.url = url; state.email = email;
+    // Coming back here only to pick up an email for an already-chosen analysis add-on (the free
+    // path doesn't ask up front) -- go straight to the summary instead of re-asking the upsell.
+    if (state.addAnalysis) { goToSummary(); return; }
+    showStep('s4');
+  };
+
+  $('cc-analysis-yes').onclick = () => { state.addAnalysis = true; goToSummary(); };
+  $('cc-analysis-no').onclick = () => { state.addAnalysis = false; goToSummary(); };
+
+  function goToSummary() {
+    // Free + no analysis needs no confirm screen or payment -- just run it.
+    if (state.path === 'free' && !state.addAnalysis) { runCheck(); return; }
+    // Picking the analysis add-on makes this a paid purchase even on the free path, so if no
+    // email was collected yet (free path skips it), go back and get one before showing a total.
+    if (!state.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
+      showStep('s3'); $('cc-email-row').hidden = false; $('cc-step3-label').textContent = "This adds a cost, so we'll need your email for the receipt -- what's your email?"; return;
+    }
+    const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? ANALYSIS_PRICE : 0);
+    let sum = '<p><b>' + (TIER_LABEL[state.tier] || state.tier) + '</b></p>';
+    if (state.addAnalysis) sum += '<p><b>+ Full Website Analysis ($1,099)</b> -- why you\'re not ranking organically</p>';
+    sum += '<p class="cc-sum-total">Total: $' + (total / 100).toFixed(0) + '</p>';
+    $('cc-summary').innerHTML = sum;
+    showStep('s5');
+  }
+  $('cc-go-final').onclick = runCheck;
+
+  // ---- the separate $399 add-on path (no scan, no analysis upsell) ----
+  $('cc-addon-link').onclick = (e) => {
+    e.preventDefault();
+    Object.values(steps).forEach((s) => s.hidden = true);
+    $('cc-addon-step').hidden = false;
+    $('cc-addon-step').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  $('cc-addon-go').onclick = async () => {
+    const email = ($('cc-addon-email').value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email first.'; return; }
+    $('cc-addon-go').disabled = true; statusEl.textContent = 'Setting up payment...';
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url: '', tier: 'addon399', email }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; $('cc-addon-go').disabled = false; return; }
+      statusEl.textContent = 'Complete payment below -- Tania\'s team will add this to your new page build.';
+      resultEl.innerHTML = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $399 to Continue</a></div>';
+      resultEl.hidden = false;
+      startPoll(d.sessionId, 'addon399');
+    } catch (e) { statusEl.textContent = "Couldn't connect just now -- please try again in a moment."; }
+    $('cc-addon-go').disabled = false;
+  };
 
   function reportHeader(siteUrl, title) {
     return '<div class="cc-report-head"><img class="cc-logo" src="img/ws-logo.png" alt="The WebSwan"><div class="cc-head-mid"><b>' + title + '</b><span>' + (siteUrl || '') + ' &middot; The WebSwan</span></div><img class="cc-photo" src="img/tania.jpg" alt="Tania Domingue, Founder"></div>';
@@ -673,28 +808,11 @@
     return '<div class="cc-score"><b>' + (typeof score === 'number' ? score : '--') + '</b><span>' + label + '</span><div class="cc-meter"><i style="width:' + pct + '%"></i></div></div>';
   }
 
-  function renderFree(report, tierKey) {
-    let html = '';
-    if (tierKey === 'analysis') {
-      html += reportHeader(report.url, 'Website Analysis -- Preview');
-      html += '<div class="cc-scores">' + meter('SEO score', report.scores.seo) + '</div>';
-      html += '<div class="cc-upsell">That\'s your SEO preview score. The <b>Full Website Analysis ($1,099)</b> shows broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the full SEO breakdown (title, meta description, H1/H2, schema) -- exactly why you\'re not ranking organically. <b>Decide to rebuild your site with WebSwan afterward and $500 of this becomes credit toward that build</b> -- or keep it as a standalone analysis for the full $1,099.</div>';
-    } else {
-      html += '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
-      if (tierKey === 'free') {
-        html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
-      }
-    }
-    resultEl.innerHTML = html;
-    resultEl.hidden = false;
-  }
-
   function tagClass(status) { return status === 'pass' ? 'pass' : status === 'fail' ? 'fail' : 'warn'; }
   const findingRow = (title, status, detail) => '<div class="cc-finding"><b>' + title + '</b><span class="cc-tag ' + tagClass(status) + '">' + status + '</span><div>' + detail + '</div></div>';
 
-  function renderFull(report) {
-    let html = reportHeader(report.url, 'Compliance Report');
-    html += '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
+  function fullBody(report) {
+    let html = '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
     if (report.scores.hipaa && report.scores.hipaa !== 'Not a healthcare site') {
       html += '<div class="cc-finding"><b>HIPAA: ' + report.scores.hipaa + '</b></div>';
       (report.hipaa || []).forEach((x) => { html += '<div class="cc-finding">' + x.text + ' <span class="cc-tag ' + (x.level === 'high' ? 'fail' : x.level === 'medium' ? 'warn' : 'pass') + '">' + x.level + '</span></div>'; });
@@ -704,16 +822,12 @@
       report.legal.forEach((x) => { html += '<div class="cc-finding">' + x.text + '</div>'; });
     }
     html += '<div class="cc-findings">' + (report.checks || []).map((c) => findingRow(c.title, c.status, c.detail)).join('') + '</div>';
-    html += '<button type="button" class="cc-pdf-btn" id="cc-pdf">Download / Print PDF</button>';
-    resultEl.innerHTML = html;
-    resultEl.hidden = false;
-    const pdfBtn = $('cc-pdf'); if (pdfBtn) pdfBtn.onclick = () => window.print();
+    return html;
   }
 
-  function renderAnalysis(report) {
+  function analysisBody(report) {
     const wa = report.webAnalysis || {};
-    let html = reportHeader(report.url, 'Full Website Analysis');
-    html += '<div class="cc-scores">' + meter('SEO', wa.seo && wa.seo.score) + '</div>';
+    let html = '<div class="cc-scores">' + meter('SEO', wa.seo && wa.seo.score) + '</div>';
     html += '<div class="cc-finding"><b>SSL certificate</b></div>';
     if (wa.ssl && wa.ssl.ok) {
       html += findingRow('Certificate valid', wa.ssl.authorized ? 'pass' : 'fail', wa.ssl.authorized ? ('Issued by ' + (wa.ssl.issuer || 'unknown') + ', ' + (wa.ssl.daysLeft != null ? wa.ssl.daysLeft + ' days left' : 'expiry unknown') + '.') : ('Not trusted: ' + (wa.ssl.authorizationError || 'unknown issue') + '.'));
@@ -729,14 +843,47 @@
     (wa.security || []).forEach((c) => { html += findingRow(c.title, c.status, c.detail); });
     html += '<div class="cc-finding"><b>SEO -- why you\'re not ranking organically</b></div>';
     (wa.seo && wa.seo.checks || []).forEach((c) => { html += findingRow(c.title, c.status, c.detail); });
+    return html;
+  }
+
+  // The one combined renderer for every paid outcome -- whichever compliance tier they picked
+  // (or none, on the free+analysis path), plus the Website Analysis section tacked on when they
+  // said yes to it, so a visitor who bought both sees one single report, not two separate ones.
+  function renderResult(report, tierKey, addAnalysis) {
+    const hasFull = tierKey === 'full' || tierKey === 'bundle';
+    const showAnalysis = tierKey === 'analysis' || !!addAnalysis;
+    const title = hasFull && showAnalysis ? 'Compliance Report + Website Analysis'
+      : hasFull ? 'Compliance Report'
+      : tierKey === 'install' && showAnalysis ? 'Install Confirmation + Website Analysis'
+      : tierKey === 'install' ? 'Install Confirmation'
+      : showAnalysis ? 'Website Analysis'
+      : 'Compliance Snapshot';
+    let html = reportHeader(report.url, title);
+    if (tierKey === 'install') {
+      html += '<div class="cc-upsell">We\'ll be in touch to get the ADA + cookie banners installed on your site.</div>';
+    } else if (hasFull) {
+      html += fullBody(report);
+    } else if (tierKey !== 'analysis') {
+      html += '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
+    }
+    if (showAnalysis && report.webAnalysis) html += analysisBody(report);
     html += '<button type="button" class="cc-pdf-btn" id="cc-pdf">Download / Print PDF</button>';
     resultEl.innerHTML = html;
     resultEl.hidden = false;
     const pdfBtn = $('cc-pdf'); if (pdfBtn) pdfBtn.onclick = () => window.print();
   }
 
+  // The true free path (no analysis add-on) stays a light, no-cost preview with the upsell pitch
+  // rather than a full "report" -- nothing was bought yet.
+  function renderFreePreview(report) {
+    let html = '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
+    html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
+    resultEl.innerHTML = html;
+    resultEl.hidden = false;
+  }
+
   function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-  function startPoll(sessionId, tierKey) {
+  function startPoll(sessionId, tierKey, addAnalysis) {
     stopPoll();
     pollTimer = setInterval(async () => {
       try {
@@ -746,17 +893,20 @@
           stopPoll();
           const finalTier = d.tier || tierKey;
           const receiptHtml = d.receiptUrl ? '<div class="cc-pay"><a href="' + d.receiptUrl + '" target="_blank" rel="noopener">Download Your Receipt</a></div>' : '';
-          if (finalTier === 'install' || finalTier === 'addon399') {
+          const finalAddAnalysis = d.addAnalysis != null ? d.addAnalysis : addAnalysis;
+          if (finalTier === 'addon399') {
             statusEl.textContent = '';
-            const msg = finalTier === 'addon399'
-              ? "Payment received -- Tania's team will add ADA + cookie compliance to your new page build."
-              : "Payment received -- Tania's team will be in touch to get the ADA + cookie banners installed on your site.";
-            resultEl.innerHTML = '<div class="cc-upsell">' + msg + '</div>' + receiptHtml;
+            resultEl.innerHTML = '<div class="cc-upsell">Payment received -- Tania\'s team will add ADA + cookie compliance to your new page build.</div>' + receiptHtml;
             resultEl.hidden = false;
           } else if (d.report) {
-            statusEl.textContent = 'Payment received -- here\'s your full report.';
-            if (finalTier === 'analysis') renderAnalysis(d.report); else renderFull(d.report);
+            statusEl.textContent = 'Payment received -- here\'s your report.';
+            renderResult(d.report, finalTier, finalAddAnalysis);
             if (receiptHtml) resultEl.innerHTML += receiptHtml;
+          } else if (finalTier === 'install') {
+            // Install-only with no analysis add-on has no report to show -- just confirm.
+            statusEl.textContent = '';
+            resultEl.innerHTML = '<div class="cc-upsell">Payment received -- Tania\'s team will be in touch to get the ADA + cookie banners installed on your site.</div>' + receiptHtml;
+            resultEl.hidden = false;
           }
         }
       } catch (e) {}
@@ -764,46 +914,35 @@
   }
 
   async function runCheck() {
-    const url = (urlEl.value || '').trim();
-    const tierKey = tierEl.value;
-    const email = (emailEl.value || '').trim();
-    const needsUrl = tierKey !== 'addon399';
-    if (needsUrl && !url) { statusEl.textContent = 'Enter a website address first.'; return; }
-    if (tierKey !== 'free' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email for a paid report.'; return; }
-    goBtn.disabled = true; statusEl.textContent = needsUrl ? ('Checking ' + url + '...') : 'Setting up payment...'; resultEl.hidden = true; resultEl.innerHTML = '';
+    const goBtn = state.path === 'free' && !state.addAnalysis ? null : $('cc-go-final');
+    if (goBtn) goBtn.disabled = true;
+    statusEl.textContent = 'Checking ' + state.url + '...';
+    resultEl.hidden = true; resultEl.innerHTML = '';
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url, tier: tierKey, email }) });
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url: state.url, tier: state.tier, email: state.email, addAnalysis: state.addAnalysis }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; goBtn.disabled = false; return; }
-      if (tierKey === 'addon399') {
-        statusEl.textContent = 'Complete payment below -- Tania\'s team will add this to your new page build.';
-        resultEl.innerHTML = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $399 to Continue</a></div>';
-        resultEl.hidden = false;
-        startPoll(d.sessionId, tierKey);
-      } else if (tierKey === 'free') {
+      if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; if (goBtn) goBtn.disabled = false; return; }
+      if (state.tier === 'free' && !state.addAnalysis) {
         statusEl.textContent = '';
-        renderFree(d.report, 'free');
+        renderFreePreview(d.report);
       } else {
-        statusEl.textContent = 'Your scan is done -- complete payment below to unlock ' + TIER_LABEL[tierKey] + '.';
-        renderFree(d.report, tierKey);
-        const payHtml = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $' + d.payLink.amount.toFixed(0) + ' to Continue</a></div>';
-        resultEl.innerHTML += payHtml;
-        startPoll(d.sessionId, tierKey);
+        const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? ANALYSIS_PRICE : 0);
+        statusEl.textContent = 'Your scan is done -- complete payment below to unlock your report.';
+        resultEl.innerHTML = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $' + (total / 100).toFixed(0) + ' to Continue</a></div>';
+        resultEl.hidden = false;
+        startPoll(d.sessionId, state.tier, state.addAnalysis);
       }
     } catch (e) {
       statusEl.textContent = "Couldn't connect just now -- please try again in a moment.";
     }
-    goBtn.disabled = false;
+    if (goBtn) goBtn.disabled = false;
   }
-
-  goBtn.onclick = runCheck;
-  urlEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') runCheck(); });
 
   // If Stripe just sent them back here after paying for a compliance check, start polling right away.
   try {
     const qp = new URLSearchParams(location.search);
     const ccPaid = qp.get('ccpaid');
-    if (ccPaid) { statusEl.textContent = 'Checking your payment...'; startPoll(ccPaid, tierEl.value); document.querySelector('.cc-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (ccPaid) { statusEl.textContent = 'Checking your payment...'; startPoll(ccPaid, state.tier, state.addAnalysis); document.querySelector('.cc-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   } catch (e) {}
 })();
 </script>

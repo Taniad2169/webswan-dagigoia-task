@@ -157,30 +157,45 @@ async function stripeGet(path) {
 }
 const PAGE_URL = "https://taniad2169.github.io/webswan-dagigoia-task/diy-starter/";
 
-async function makePayLink(tierKey, url, email, sessionId) {
+async function makePayLink(tierKey, url, email, sessionId, addAnalysis) {
   const tier = TIERS[tierKey];
-  const meta = { source: "Sentinell DIY Compliance Check", sessionId, tier: tierKey, siteUrl: clean(url, 200) };
+  // "combo" = the visitor picked a compliance tier (or the free one) AND also said yes to the
+  // Website Analysis add-on -- one single payment link, two Stripe line items, summed by Stripe
+  // itself at checkout, so they pay for both in one go rather than two separate purchases.
+  const combo = !!addAnalysis && tierKey !== "analysis";
+  const totalCents = tier.cents + (combo ? TIERS.analysis.cents : 0);
+  const meta = { source: "Sentinell DIY Compliance Check", sessionId, tier: tierKey, addAnalysis: combo ? "true" : "false", siteUrl: clean(url, 200) };
   const m = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
   const price = await stripePost("prices", {
     currency: "usd", unit_amount: String(tier.cents),
     "product_data[name]": "Sentinell DIY -- " + tier.label + " (" + clean(url, 80) + ")",
     ...m("metadata")
   });
+  const lineItems = { "line_items[0][price]": price.id, "line_items[0][quantity]": "1" };
+  if (combo) {
+    const analysisPrice = await stripePost("prices", {
+      currency: "usd", unit_amount: String(TIERS.analysis.cents),
+      "product_data[name]": "Sentinell DIY -- Full Website Analysis (" + clean(url, 80) + ")",
+      ...m("metadata")
+    });
+    lineItems["line_items[1][price]"] = analysisPrice.id;
+    lineItems["line_items[1][quantity]"] = "1";
+  }
   const params = {
-    "line_items[0][price]": price.id, "line_items[0][quantity]": "1",
+    ...lineItems,
     "restrictions[completed_sessions][limit]": "1",
     ...m("metadata"),
     "after_completion[type]": "redirect",
     "after_completion[redirect][url]": PAGE_URL + "?ccpaid=" + sessionId,
     "invoice_creation[enabled]": "true",
-    "invoice_creation[invoice_data][description]": tier.label + " for " + clean(url, 160) +
-      (tierKey === "analysis" ? " -- $500 of this is credit toward a new WebSwan site build if the customer decides to rebuild." : ""),
+    "invoice_creation[invoice_data][description]": tier.label + (combo ? " + Full Website Analysis" : "") + " for " + clean(url, 160) +
+      ((tierKey === "analysis" || combo) ? " -- $500 of the analysis portion is credit toward a new WebSwan site build if the customer decides to rebuild." : ""),
     ...m("invoice_creation[invoice_data][metadata]")
   };
   const link = await stripePost("payment_links", params);
   let payUrl = link.url;
   if (email) { try { payUrl += (payUrl.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(clean(email, 160)); } catch (e) {} }
-  return { id: link.id, url: payUrl, amount: tier.cents / 100, paid: false, createdAt: new Date().toISOString() };
+  return { id: link.id, url: payUrl, amount: totalCents / 100, paid: false, createdAt: new Date().toISOString() };
 }
 async function checkPaid(payLink) {
   if (!payLink || payLink.paid) return !!(payLink && payLink.paid);
@@ -238,10 +253,14 @@ export default async (req, context) => {
     session.updatedAt = new Date().toISOString();
     await store.setJSON("sess/" + sessionId, session);
     const tier = TIERS[session.tier] || {};
+    // An add-on purchase (even on a tier like "install" or "free" that has no report of its own)
+    // still earns the visitor the Website Analysis portion, so gate on either.
+    const deliverReport = tier.full || !!session.addAnalysis;
     return reply(200, {
       paid: !!(session.payLink && session.payLink.paid),
-      report: (session.payLink && session.payLink.paid && tier.full) ? session.report : null,
+      report: (session.payLink && session.payLink.paid && deliverReport) ? session.report : null,
       tier: session.tier,
+      addAnalysis: !!session.addAnalysis,
       receiptUrl: (session.payLink && session.payLink.receiptUrl) || null
     }, origin);
   }
@@ -261,9 +280,14 @@ export default async (req, context) => {
     const tier = TIERS[tierKey];
     const rawUrl = clean(body.url, 300);
     const email = clean(body.email, 160);
+    // addAnalysis stacks the $1,099 Website Analysis onto whichever tier they picked (including
+    // free) -- "analysis" and "addon399" already have their own dedicated price, so it never
+    // double-charges either of those.
+    const addAnalysis = !!body.addAnalysis && tierKey !== "analysis" && tierKey !== "addon399";
+    const totalCents = tier.cents + (addAnalysis ? TIERS.analysis.cents : 0);
     // Paid tiers need an email up front (Stripe invoice + so Tania can follow up); the free tier
-    // doesn't collect anything.
-    if (tier.cents > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "An email address is needed for a paid report." }, origin);
+    // doesn't collect anything, unless the Website Analysis add-on made this a paid purchase too.
+    if (totalCents > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "An email address is needed for a paid report." }, origin);
 
     // The $399 add-on isn't a site check at all -- it's a flat fee tacked onto a new landing-page
     // build, so no URL and no scan is needed. Pop the payment link straight away.
@@ -291,10 +315,11 @@ export default async (req, context) => {
       return reply(400, { error: msg }, origin);
     }
 
-    // The "analysis" tier is a different product from the compliance tiers above -- broken links,
-    // SSL certificate, speed, security, responsiveness and SEO (why they're not ranking organically),
-    // not ADA/cookie/HIPAA/bar-rule. Only computed for this tier so the other tiers stay fast/cheap.
-    if (tierKey === "analysis") {
+    // The Website Analysis portion is a different product from the compliance tiers above -- broken
+    // links, SSL certificate, speed, security, responsiveness and SEO (why they're not ranking
+    // organically), not ADA/cookie/HIPAA/bar-rule. Only computed for the dedicated "analysis" tier
+    // or when the visitor said yes to the add-on, so every other tier stays fast/cheap.
+    if (tierKey === "analysis" || addAnalysis) {
       const seo = analyzeSeo(page.html, report.url);
       let ssl = null;
       try { ssl = await checkSsl(new URL(report.url).hostname); } catch (e) { ssl = { ok: false, error: "Couldn't check the certificate." }; }
@@ -313,15 +338,16 @@ export default async (req, context) => {
 
     // "install" tier has no report at all -- it's purely "come install the fix on my existing
     // site," so there's nothing to gate behind a report; still runs the scan so Tania has context
-    // on what needs installing, but the visitor never sees it.
-    if (tierKey === "free") {
+    // on what needs installing, but the visitor never sees it. True free (no analysis add-on) is
+    // the only path that needs no payment at all.
+    if (tierKey === "free" && !addAnalysis) {
       return reply(200, { tier: tierKey, report: freeSlice(report) }, origin);
     }
 
     const sessionId = newSessionId();
-    const session = { id: sessionId, createdAt: new Date().toISOString(), url: report.url, tier: tierKey, email, report, payLink: null, emailed: false };
+    const session = { id: sessionId, createdAt: new Date().toISOString(), url: report.url, tier: tierKey, addAnalysis, email, report, payLink: null, emailed: false };
     try {
-      session.payLink = await makePayLink(tierKey, report.url, email, sessionId);
+      session.payLink = await makePayLink(tierKey, report.url, email, sessionId, addAnalysis);
     } catch (e) {
       console.error("makePayLink failed:", e && e.stack || e);
       return reply(502, { error: "Couldn't set up payment just now -- please try again in a moment." }, origin);
@@ -329,7 +355,9 @@ export default async (req, context) => {
     await store.setJSON("sess/" + sessionId, session);
     const previewReport = tierKey === "analysis"
       ? { url: report.url, testedAt: report.testedAt, scores: { seo: report.webAnalysis.seo.score } }
-      : freeSlice(report); // visible right away even before paying, same as the free tier
+      : addAnalysis
+        ? Object.assign({}, freeSlice(report), { scores: Object.assign({}, freeSlice(report).scores, { seo: report.webAnalysis.seo.score }) })
+        : freeSlice(report); // visible right away even before paying, same as the free tier
     return reply(200, {
       tier: tierKey, sessionId,
       report: previewReport,
