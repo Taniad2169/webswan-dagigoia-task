@@ -428,7 +428,7 @@ export default async (req, context) => {
 
   let aiText;
   try { const r = await askAI("claude-only", SYSTEM(session.fields, lang), history, 600); aiText = r.text || ""; }
-  catch (e) { return reply(502, { error: "Sentinell couldn't answer just now -- please try again in a moment." }, origin); }
+  catch (e) { console.log("Sentinell AI call failed:", String((e && e.message) || e).slice(0, 300)); return reply(502, { error: "Sentinell couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);
   session.messages.push({ role: "assistant", content: aiText });
