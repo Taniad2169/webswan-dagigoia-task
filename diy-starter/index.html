@@ -157,6 +157,11 @@
   .cc-tag.pass { background:#e7f7ed; color:#15803d; }
   .cc-tag.warn { background:#fff4e0; color:#92610b; }
   .cc-tag.fail { background:#fde8e8; color:#b42318; }
+  .cc-state-block { background:#fbfdff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:12px; font-size:13px; }
+  .cc-state-block b { color:var(--navy); font-size:14px; }
+  .cc-state-block p { margin:6px 0 0; color:var(--ink); line-height:1.5; }
+  .cc-state-block a { color:var(--blue); }
+  .cc-state-disclaimer { font-size:11px; color:var(--muted); font-style:italic; }
   .cc-pdf-btn { display:block; width:100%; margin-top:14px; background:#fff; border:1.5px solid var(--blue); color:var(--blue); font-weight:800; font-size:14px; border-radius:10px; padding:11px; cursor:pointer; }
   /* Branded report header -- Tania: swan colors, her logo in one corner, her photo in the other,
      on every PDF/printed report so it reads as hers, not a generic scan. */
@@ -216,6 +221,23 @@
 </style>
 </head>
 <body>
+<script>
+  // Tania, Nov 28: tiny visit/engagement counter for her backoffice dashboard -- fires once per
+  // browser tab on page load, and once each the first time someone tries the landing-page build,
+  // the Website Analysis, or the compliance check. Never blocks the page if it fails.
+  (function () {
+    var TRACK_API = 'https://webswan-billing.netlify.app/.netlify/functions/diy-track';
+    window.swanTrack = function (kind) {
+      try {
+        var key = 'swan-track-' + kind;
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+        fetch(TRACK_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: kind }) }).catch(function () {});
+      } catch (e) {}
+    };
+    window.swanTrack('visit');
+  })();
+</script>
 <header class="site">
   <div><b>WebSwan DIY Starter Page</b></div>
   <a class="home" href="https://thewebswan.com">&larr; thewebswan.com</a>
@@ -265,6 +287,7 @@
       <p class="cc-step-label" id="cc-step3-label">What's your website address?</p>
       <div class="cc-row"><input type="url" id="cc-url" placeholder="yourwebsite.com" autocomplete="off"></div>
       <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
+      <div class="cc-row" id="cc-state-row" hidden><select id="cc-state" aria-label="Which state is your business in?"><option value="">Which state is your business in?</option></select></div>
       <button type="button" class="cc-go" id="cc-step3-next">Continue</button>
     </div>
 
@@ -867,7 +890,7 @@
   }
 
   function beginChat() {
-    if (!started) { started = true; const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); drawChips(); }
+    if (!started) { started = true; try { window.swanTrack('landingPage'); } catch (e) {} const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); drawChips(); }
     $('sp-input').focus();
   }
   function openPanel() {
@@ -935,11 +958,17 @@
 
   // ---- guided step state ----
   const steps = { s1: $('cc-step-1'), s2: $('cc-step-2'), s3: $('cc-step-3'), s4: $('cc-step-4'), s5: $('cc-step-5') };
-  const state = { path: null, tier: null, url: '', email: '', addAnalysis: false };
+  const state = { path: null, tier: null, url: '', email: '', bizState: '', addAnalysis: false };
   function showStep(key) { Object.keys(steps).forEach((k) => { steps[k].hidden = k !== key; }); }
 
-  $('cc-pick-free').onclick = () => { state.path = 'free'; state.tier = 'free'; showStep('s3'); $('cc-email-row').hidden = true; $('cc-step3-label').textContent = "What's your website address?"; };
-  $('cc-pick-paying').onclick = () => { state.path = 'paying'; showStep('s2'); };
+  // Tania, Nov 28: which state the business is in, so the Full Compliance Report can show lawsuit
+  // heat + real penalty exposure for that state. Only needed on the full/bundle tiers.
+  const STATE_LIST = [['AL','Alabama'],['AK','Alaska'],['AZ','Arizona'],['AR','Arkansas'],['CA','California'],['CO','Colorado'],['CT','Connecticut'],['DE','Delaware'],['FL','Florida'],['GA','Georgia'],['HI','Hawaii'],['ID','Idaho'],['IL','Illinois'],['IN','Indiana'],['IA','Iowa'],['KS','Kansas'],['KY','Kentucky'],['LA','Louisiana'],['ME','Maine'],['MD','Maryland'],['MA','Massachusetts'],['MI','Michigan'],['MN','Minnesota'],['MS','Mississippi'],['MO','Missouri'],['MT','Montana'],['NE','Nebraska'],['NV','Nevada'],['NH','New Hampshire'],['NJ','New Jersey'],['NM','New Mexico'],['NY','New York'],['NC','North Carolina'],['ND','North Dakota'],['OH','Ohio'],['OK','Oklahoma'],['OR','Oregon'],['PA','Pennsylvania'],['RI','Rhode Island'],['SC','South Carolina'],['SD','South Dakota'],['TN','Tennessee'],['TX','Texas'],['UT','Utah'],['VT','Vermont'],['VA','Virginia'],['WA','Washington'],['WV','West Virginia'],['WI','Wisconsin'],['WY','Wyoming'],['DC','District of Columbia']];
+  (function fillStates() { const sel = $('cc-state'); STATE_LIST.forEach((s) => { const o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; sel.appendChild(o); }); })();
+  function needsStateFor(tier) { return tier === 'full' || tier === 'bundle'; }
+
+  $('cc-pick-free').onclick = () => { try { window.swanTrack('compliance'); } catch (e) {} state.path = 'free'; state.tier = 'free'; showStep('s3'); $('cc-email-row').hidden = true; $('cc-state-row').hidden = true; $('cc-step3-label').textContent = "What's your website address?"; };
+  $('cc-pick-paying').onclick = () => { try { window.swanTrack('compliance'); } catch (e) {} state.path = 'paying'; showStep('s2'); };
 
   $('cc-step2-next').onclick = () => {
     const picked = document.querySelector('input[name="cc-ptier"]:checked');
@@ -948,24 +977,27 @@
     state.tier = picked.value;
     showStep('s3');
     $('cc-email-row').hidden = false;
+    $('cc-state-row').hidden = !needsStateFor(state.tier);
     $('cc-step3-label').textContent = 'Great -- what\'s the website address?';
   };
 
   $('cc-step3-next').onclick = () => {
     const url = ($('cc-url').value || '').trim();
     const email = ($('cc-email').value || '').trim();
+    const bizState = ($('cc-state').value || '').trim();
     if (!url) { statusEl.textContent = 'Enter a website address first.'; return; }
+    if (needsStateFor(state.tier) && !bizState) { statusEl.textContent = 'Select which state your business is in first.'; return; }
     const needsEmail = state.path === 'paying' || state.addAnalysis;
     if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { statusEl.textContent = 'Enter a valid email so we can send your report.'; return; }
     statusEl.textContent = '';
-    state.url = url; state.email = email;
+    state.url = url; state.email = email; state.bizState = bizState;
     // Coming back here only to pick up an email for an already-chosen analysis add-on (the free
     // path doesn't ask up front) -- go straight to the summary instead of re-asking the upsell.
     if (state.addAnalysis) { goToSummary(); return; }
     showStep('s4');
   };
 
-  $('cc-analysis-yes').onclick = () => { state.addAnalysis = true; goToSummary(); };
+  $('cc-analysis-yes').onclick = () => { try { window.swanTrack('analysis'); } catch (e) {} state.addAnalysis = true; goToSummary(); };
   $('cc-analysis-no').onclick = () => { state.addAnalysis = false; goToSummary(); };
 
   function goToSummary() {
@@ -1020,8 +1052,19 @@
   function tagClass(status) { return status === 'pass' ? 'pass' : status === 'fail' ? 'fail' : 'warn'; }
   const findingRow = (title, status, detail) => '<div class="cc-finding"><b>' + title + '</b><span class="cc-tag ' + tagClass(status) + '">' + status + '</span><div>' + detail + '</div></div>';
 
+  // Tania, Nov 28: the state-by-state lawsuit-heat + penalty block on the Full Compliance Report.
+  function stateComplianceBlock(sc) {
+    return '<div class="cc-state-block">' +
+      '<b>' + sc.label + (sc.hot ? ' <span class="cc-tag fail">hot for lawsuits</span>' : ' <span class="cc-tag warn">lower lawsuit volume</span>') + '</b>' +
+      '<p>' + sc.lawsuitNote + ' <a href="' + sc.lawsuitSourceUrl + '" target="_blank" rel="noopener">Source</a></p>' +
+      '<p><b>Penalty exposure:</b> ' + sc.penaltyNote + ' <a href="' + sc.penaltySourceUrl + '" target="_blank" rel="noopener">Source</a></p>' +
+      '<p class="cc-state-disclaimer">General compliance information, not legal advice.</p>' +
+      '</div>';
+  }
+
   function fullBody(report) {
     let html = '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
+    if (report.stateCompliance) html += stateComplianceBlock(report.stateCompliance);
     if (report.scores.hipaa && report.scores.hipaa !== 'Not a healthcare site') {
       html += '<div class="cc-finding"><b>HIPAA: ' + report.scores.hipaa + '</b></div>';
       (report.hipaa || []).forEach((x) => { html += '<div class="cc-finding">' + x.text + ' <span class="cc-tag ' + (x.level === 'high' ? 'fail' : x.level === 'medium' ? 'warn' : 'pass') + '">' + x.level + '</span></div>'; });
@@ -1128,7 +1171,7 @@
     statusEl.textContent = 'Checking ' + state.url + '...';
     resultEl.hidden = true; resultEl.innerHTML = '';
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url: state.url, tier: state.tier, email: state.email, addAnalysis: state.addAnalysis }) });
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'scan', url: state.url, tier: state.tier, email: state.email, bizState: state.bizState, addAnalysis: state.addAnalysis }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || d.error) { statusEl.textContent = d.error || 'Something went wrong -- please try again.'; if (goBtn) goBtn.disabled = false; return; }
       if (state.tier === 'free' && !state.addAnalysis) {

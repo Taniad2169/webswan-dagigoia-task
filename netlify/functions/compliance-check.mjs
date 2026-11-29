@@ -20,6 +20,7 @@ import tls from "node:tls";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS } from "../lib/auth.mjs";
 import { analyze, analyzeSeo, sampleInternalLinks } from "../../audit-lab/analyze.mjs";
+import { stateComplianceFacts } from "../lib/state-compliance-facts.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 
@@ -236,7 +237,7 @@ async function emailTania(session, sessionId) {
     const tier = TIERS[session.tier] || {};
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${k}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinell DIY compliance check paid -- ${h(tier.label || session.tier)}</h2>
-    <table style="border-collapse:collapse;font-size:15px">${row("Site checked", session.url)}${row("Tier", tier.label)}${row("Amount", "$" + (tier.cents / 100).toFixed(2))}${row("Email", session.email || (session.payLink && session.payLink.payerEmail))}${row("Session", sessionId)}</table></div>`;
+    <table style="border-collapse:collapse;font-size:15px">${row("Site checked", session.url)}${row("Tier", tier.label)}${row("Business state", session.report && session.report.stateCompliance && session.report.stateCompliance.label)}${row("Amount", "$" + (tier.cents / 100).toFixed(2))}${row("Email", session.email || (session.payLink && session.payLink.payerEmail))}${row("Session", sessionId)}</table></div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Compliance check paid: " + (tier.label || session.tier) + " -- " + session.url, html, fromName: "Sentinell" });
     return !!(r && r.ok);
   } catch (e) { return false; }
@@ -321,6 +322,12 @@ export default async (req, context) => {
       if (!/<html|<body|<head/i.test(page.html)) return reply(502, { error: "That didn't come back as a normal web page." }, origin);
       report = analyze(page.html, page.headers, page.finalUrl, {});
       report.httpStatus = page.status;
+      // Tania, Nov 28: on the Full Compliance Report (and the Report + Install bundle), show which
+      // state the business is in, how hot that state is for ADA/cookie lawsuits, and the real
+      // penalty exposure there -- each with a source link. Optional elsewhere, never fabricated.
+      if (tierKey === "full" || tierKey === "bundle") {
+        report.stateCompliance = stateComplianceFacts(body.bizState);
+      }
     } catch (e) {
       const msg = e.name === "AbortError" ? "That site took too long to answer." : (e.message || "Check failed.");
       return reply(400, { error: msg }, origin);
