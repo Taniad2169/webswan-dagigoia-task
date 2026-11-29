@@ -113,6 +113,14 @@
   .cc-tag.warn { background:#fff4e0; color:#92610b; }
   .cc-tag.fail { background:#fde8e8; color:#b42318; }
   .cc-pdf-btn { display:block; width:100%; margin-top:14px; background:#fff; border:1.5px solid var(--blue); color:var(--blue); font-weight:800; font-size:14px; border-radius:10px; padding:11px; cursor:pointer; }
+  /* Branded report header -- Tania: swan colors, her logo in one corner, her photo in the other,
+     on every PDF/printed report so it reads as hers, not a generic scan. */
+  .cc-report-head { display:flex; align-items:center; justify-content:space-between; gap:12px; background:linear-gradient(100deg,#3898f5,#6aa8e6,#48d6fa); border-radius:14px; padding:14px 18px; margin-bottom:16px; color:#fff; }
+  .cc-report-head img.cc-logo { width:44px; height:44px; border-radius:10px; background:#fff; object-fit:contain; padding:4px; flex:none; }
+  .cc-report-head img.cc-photo { width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #fff; flex:none; }
+  .cc-report-head .cc-head-mid { flex:1; text-align:center; }
+  .cc-report-head .cc-head-mid b { display:block; font-size:15px; }
+  .cc-report-head .cc-head-mid span { font-size:11.5px; opacity:.9; }
   @media print {
     body > *:not(main) { display:none !important; }
     main > *:not(.cc-wrap) { display:none !important; }
@@ -184,6 +192,7 @@
       <option value="full">Full Compliance Report -- $799</option>
       <option value="install">Install Only (we add the ADA + cookie banners to your existing site) -- $599</option>
       <option value="bundle">Full Report + Install -- $1,099</option>
+      <option value="analysis">Full Website Analysis -- why you're not ranking (broken links, SSL, speed, security, SEO) -- $1,099</option>
     </select>
     <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
     <button type="button" class="cc-go" id="cc-go">Check My Site</button>
@@ -646,10 +655,14 @@
   const urlEl = $('cc-url'), tierEl = $('cc-tier'), emailRow = $('cc-email-row'), emailEl = $('cc-email'),
         goBtn = $('cc-go'), statusEl = $('cc-status'), resultEl = $('cc-result');
   const API = 'https://webswan-billing.netlify.app/.netlify/functions/compliance-check';
-  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)' };
+  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($1,099)' };
   let pollTimer = null;
 
   tierEl.addEventListener('change', () => { emailRow.hidden = tierEl.value === 'free'; });
+
+  function reportHeader(siteUrl, title) {
+    return '<div class="cc-report-head"><img class="cc-logo" src="img/ws-logo.png" alt="The WebSwan"><div class="cc-head-mid"><b>' + title + '</b><span>' + (siteUrl || '') + ' &middot; The WebSwan</span></div><img class="cc-photo" src="img/tania.jpg" alt="Tania Domingue, Founder"></div>';
+  }
 
   function meter(label, score) {
     const pct = typeof score === 'number' ? score : 0;
@@ -657,18 +670,27 @@
   }
 
   function renderFree(report, tierKey) {
-    let html = '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
-    if (tierKey === 'free') {
-      html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
+    let html = '';
+    if (tierKey === 'analysis') {
+      html += reportHeader(report.url, 'Website Analysis -- Preview');
+      html += '<div class="cc-scores">' + meter('SEO score', report.scores.seo) + '</div>';
+      html += '<div class="cc-upsell">That\'s your SEO preview score. The <b>Full Website Analysis ($1,099)</b> shows broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the full SEO breakdown (title, meta description, H1/H2, schema) -- exactly why you\'re not ranking organically.</div>';
+    } else {
+      html += '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
+      if (tierKey === 'free') {
+        html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
+      }
     }
     resultEl.innerHTML = html;
     resultEl.hidden = false;
   }
 
   function tagClass(status) { return status === 'pass' ? 'pass' : status === 'fail' ? 'fail' : 'warn'; }
+  const findingRow = (title, status, detail) => '<div class="cc-finding"><b>' + title + '</b><span class="cc-tag ' + tagClass(status) + '">' + status + '</span><div>' + detail + '</div></div>';
 
   function renderFull(report) {
-    let html = '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
+    let html = reportHeader(report.url, 'Compliance Report');
+    html += '<div class="cc-scores">' + meter('ADA', report.scores.ada) + meter('Privacy/Cookie', report.scores.privacy) + meter('Security', report.scores.security) + '</div>';
     if (report.scores.hipaa && report.scores.hipaa !== 'Not a healthcare site') {
       html += '<div class="cc-finding"><b>HIPAA: ' + report.scores.hipaa + '</b></div>';
       (report.hipaa || []).forEach((x) => { html += '<div class="cc-finding">' + x.text + ' <span class="cc-tag ' + (x.level === 'high' ? 'fail' : x.level === 'medium' ? 'warn' : 'pass') + '">' + x.level + '</span></div>'; });
@@ -677,9 +699,32 @@
       html += '<div class="cc-finding"><b>Bar-rule checks</b></div>';
       report.legal.forEach((x) => { html += '<div class="cc-finding">' + x.text + '</div>'; });
     }
-    html += '<div class="cc-findings">' + (report.checks || []).map((c) =>
-      '<div class="cc-finding"><b>' + c.title + '</b><span class="cc-tag ' + tagClass(c.status) + '">' + c.status + '</span><div>' + c.detail + '</div></div>'
-    ).join('') + '</div>';
+    html += '<div class="cc-findings">' + (report.checks || []).map((c) => findingRow(c.title, c.status, c.detail)).join('') + '</div>';
+    html += '<button type="button" class="cc-pdf-btn" id="cc-pdf">Download / Print PDF</button>';
+    resultEl.innerHTML = html;
+    resultEl.hidden = false;
+    const pdfBtn = $('cc-pdf'); if (pdfBtn) pdfBtn.onclick = () => window.print();
+  }
+
+  function renderAnalysis(report) {
+    const wa = report.webAnalysis || {};
+    let html = reportHeader(report.url, 'Full Website Analysis');
+    html += '<div class="cc-scores">' + meter('SEO', wa.seo && wa.seo.score) + '</div>';
+    html += '<div class="cc-finding"><b>SSL certificate</b></div>';
+    if (wa.ssl && wa.ssl.ok) {
+      html += findingRow('Certificate valid', wa.ssl.authorized ? 'pass' : 'fail', wa.ssl.authorized ? ('Issued by ' + (wa.ssl.issuer || 'unknown') + ', ' + (wa.ssl.daysLeft != null ? wa.ssl.daysLeft + ' days left' : 'expiry unknown') + '.') : ('Not trusted: ' + (wa.ssl.authorizationError || 'unknown issue') + '.'));
+    } else {
+      html += findingRow('Certificate check', 'warn', (wa.ssl && wa.ssl.error) || 'Could not complete the certificate check.');
+    }
+    html += '<div class="cc-finding"><b>Speed</b></div>';
+    if (wa.performance) html += findingRow('Page load', wa.performance.totalMs < 1500 ? 'pass' : wa.performance.totalMs < 3500 ? 'warn' : 'fail', 'First byte in ' + wa.performance.firstByteMs + 'ms, full page in ' + wa.performance.totalMs + 'ms (' + wa.performance.pageSizeKB + ' KB). This is a server-side timing, not a full Lighthouse test.');
+    html += '<div class="cc-finding"><b>Broken links</b> (' + (wa.brokenLinks ? wa.brokenLinks.checked : 0) + ' internal links sampled)</div>';
+    (wa.brokenLinks && wa.brokenLinks.items || []).forEach((l) => { html += findingRow(l.url, l.ok ? 'pass' : 'fail', l.ok ? ('Responded ' + l.status + '.') : (l.error || ('Responded ' + l.status + '.'))); });
+    if (wa.responsiveness) html += '<div class="cc-finding"><b>Mobile responsiveness</b></div>' + findingRow(wa.responsiveness.title, wa.responsiveness.status, wa.responsiveness.detail);
+    html += '<div class="cc-finding"><b>Security headers</b></div>';
+    (wa.security || []).forEach((c) => { html += findingRow(c.title, c.status, c.detail); });
+    html += '<div class="cc-finding"><b>SEO -- why you\'re not ranking organically</b></div>';
+    (wa.seo && wa.seo.checks || []).forEach((c) => { html += findingRow(c.title, c.status, c.detail); });
     html += '<button type="button" class="cc-pdf-btn" id="cc-pdf">Download / Print PDF</button>';
     resultEl.innerHTML = html;
     resultEl.hidden = false;
@@ -702,7 +747,7 @@
             resultEl.hidden = false;
           } else if (d.report) {
             statusEl.textContent = 'Payment received -- here\'s your full report.';
-            renderFull(d.report);
+            if (finalTier === 'analysis') renderAnalysis(d.report); else renderFull(d.report);
           }
         }
       } catch (e) {}

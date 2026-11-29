@@ -280,3 +280,68 @@ export function analyze(html, headers, pageUrl, opts = {}) {
 }
 
 export const _lists = { VENDORS, CONSENT_TOOLS, ADA_WIDGETS, STATES };
+
+// ---------------------------------------------------------------------------------------------
+// SEO structure check -- Tania, Nov 28, 2026: "broken link, ssl certificate, speed, security,
+// responsiveness, seo h1 h2 to show them why they are not ranking organically". This is a
+// separate, additive export (never touches the main analyze() above or its scores/consumers --
+// the owner-only Technical Audit Lab keeps working exactly as it did). Used by the new paid
+// "Website Analysis" tier in compliance-check.mjs, pure HTML read, no network calls here either.
+// ---------------------------------------------------------------------------------------------
+export function analyzeSeo(html, pageUrl) {
+  html = esc(html);
+  const noScripts = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+  const checks = [];
+  const add = (status, title, detail, weight) => checks.push({ area: "seo", status, title, detail, weight: weight || 1 });
+
+  const title = stripTags((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "");
+  add(title ? (title.length >= 10 && title.length <= 65 ? "pass" : "warn") : "fail", "Page title length",
+    title ? (title.length + " characters: \"" + title + "\"" + (title.length > 65 ? " -- Google often cuts titles off past ~60 characters." : title.length < 10 ? " -- very short for a search result." : "")) : "No <title> found -- search engines have nothing to show as the page's headline.", 2);
+
+  const metaDesc = (html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/i) || [])[1] || "";
+  add(metaDesc ? (metaDesc.length >= 50 && metaDesc.length <= 160 ? "pass" : "warn") : "fail", "Meta description",
+    metaDesc ? (metaDesc.length + " characters." + (metaDesc.length > 160 ? " Google usually truncates past ~155-160 characters." : metaDesc.length < 50 ? " Quite short -- more room to say why to click." : "")) : "No meta description found -- Google will auto-generate a snippet instead of using your own pitch.", 2);
+
+  const h1s = (noScripts.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi) || []).map((m) => stripTags(m));
+  add(h1s.length === 1 ? "pass" : h1s.length === 0 ? "fail" : "warn", "One clear H1",
+    h1s.length === 1 ? "Exactly one H1: \"" + h1s[0].slice(0, 80) + "\"." : h1s.length === 0 ? "No H1 heading found -- search engines look to the H1 for the page's main topic." : h1s.length + " H1 headings found -- having more than one can dilute which topic the page is really about.", 2);
+
+  const h2s = (noScripts.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi) || []).map((m) => stripTags(m)).filter(Boolean);
+  add(h2s.length ? "pass" : "warn", "H2 subheadings for topic coverage", h2s.length ? h2s.length + " H2 subheadings found, helping search engines see the page's subtopics." : "No H2 subheadings found -- a page with only an H1 and body text gives search engines less signal about what it covers.", 1);
+
+  const canonical = /<link[^>]+rel=["']canonical["']/i.test(html);
+  add(canonical ? "pass" : "warn", "Canonical tag", canonical ? "Found." : "No canonical tag found -- if the same content is reachable at more than one URL, search engines may split ranking credit between them.", 1);
+
+  const ogTags = /<meta[^>]+property=["']og:/i.test(html);
+  add(ogTags ? "pass" : "warn", "Social share tags (Open Graph)", ogTags ? "Found." : "No Open Graph tags found -- links shared on Facebook/LinkedIn/etc. will show a blank or generic preview.", 1);
+
+  const schema = /application\/ld\+json/i.test(html);
+  add(schema ? "pass" : "warn", "Structured data (schema.org)", schema ? "Found -- this helps Google understand the business and can unlock rich results." : "No structured data found -- a LocalBusiness/Organization schema block helps Google show richer results (hours, rating, address).", 1);
+
+  const wordCount = stripTags(noScripts).split(/\s+/).filter(Boolean).length;
+  add(wordCount >= 250 ? "pass" : "warn", "Page content length", wordCount + " words of visible text." + (wordCount < 250 ? " Thin pages give search engines little to match against searches." : ""), 1);
+
+  const score = (() => { let tot = 0, got = 0; checks.forEach((c) => { tot += c.weight; got += c.status === "pass" ? c.weight : c.status === "warn" ? c.weight * 0.5 : 0; }); return tot ? Math.round((got / tot) * 100) : null; })();
+  return { checks, score, counts: { h1: h1s.length, h2: h2s.length, words: wordCount } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Internal-link sampler -- checks whether a handful of the page's own internal links actually
+// resolve. Capped and sampled (never a full-site crawl) since this is a public, rate-limited,
+// per-request tool, not a scheduled crawler. Needs network (fetch), so this stays here as a
+// function the caller supplies its own fetcher to, keeping analyze.mjs itself network-free.
+// ---------------------------------------------------------------------------------------------
+export function sampleInternalLinks(html, pageUrl, max = 8) {
+  const pageHost = hostOf(pageUrl);
+  const hrefs = tags(html, "a").map((a) => a.a.href).filter(Boolean);
+  const seen = new Set(); const out = [];
+  for (const href of hrefs) {
+    if (/^(mailto:|tel:|javascript:|#)/i.test(href)) continue;
+    let abs; try { abs = new URL(href, pageUrl).href; } catch (e) { continue; }
+    if (hostOf(abs) !== pageHost) continue;
+    if (seen.has(abs)) continue;
+    seen.add(abs); out.push(abs);
+    if (out.length >= max) break;
+  }
+  return out;
+}

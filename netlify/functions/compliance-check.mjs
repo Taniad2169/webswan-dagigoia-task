@@ -4,6 +4,9 @@
 //   full   -- $799: unlocks every finding (ADA, cookie/privacy, HIPAA flag, bar-rule flag, why-to-fix).
 //   install-- $599: no report, WebSwan installs the ADA + cookie-consent banners on their existing site.
 //   bundle -- $1,099: full report AND WebSwan installs the fix (one combined price).
+//   analysis-- $1,099: full WEBSITE analysis -- broken links, SSL certificate, speed, security,
+//              responsiveness, SEO (title/meta/H1/H2/schema) -- "why they are not ranking organically."
+//              Separate product from the compliance tiers above; Tania, Nov 28, 2026.
 // Runs the SAME real, no-network-call analyzer that powers the owner-only Technical Audit Lab
 // (../../audit-lab/analyze.mjs) -- this is real scoring, not a canned demo. Unlike audit-site.mjs
 // (owner-gated, Tania's own Firebase sign-in), this endpoint is public and rate-limited instead,
@@ -13,9 +16,10 @@
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
+import tls from "node:tls";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS } from "../lib/auth.mjs";
-import { analyze } from "../../audit-lab/analyze.mjs";
+import { analyze, analyzeSeo, sampleInternalLinks } from "../../audit-lab/analyze.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 
@@ -30,10 +34,11 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 // Tier catalog -- single source of truth for price + what's unlocked, so the frontend and the
 // Stripe link always agree. Prices are Tania's own, Nov 28, 2026.
 const TIERS = {
-  free:    { label: "Quick Test (ADA + Cookie score)",       cents: 0,      full: false },
-  full:    { label: "Full Compliance Report",                 cents: 79900,  full: true },
-  install: { label: "Install Only (ADA + cookie banners)",    cents: 59900,  full: false },
-  bundle:  { label: "Full Report + Install",                   cents: 109900, full: true }
+  free:     { label: "Quick Test (ADA + Cookie score)",      cents: 0,      full: false, kind: "compliance" },
+  full:     { label: "Full Compliance Report",                cents: 79900,  full: true,  kind: "compliance" },
+  install:  { label: "Install Only (ADA + cookie banners)",   cents: 59900,  full: false, kind: "compliance" },
+  bundle:   { label: "Full Report + Install",                  cents: 109900, full: true,  kind: "compliance" },
+  analysis: { label: "Full Website Analysis",                  cents: 109900, full: true,  kind: "analysis" }
 };
 
 // -- SSRF-safe fetch, same safety rules as audit-site.mjs (owner tool), since this one is public and
@@ -57,7 +62,8 @@ async function safeUrl(raw) {
   return u;
 }
 async function fetchPage(startUrl) {
-  let url = startUrl, res;
+  let url = startUrl, res, firstByteMs = null;
+  const t0 = Date.now();
   for (let hop = 0; hop < 6; hop++) {
     await safeUrl(url.href);
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 15000);
@@ -66,11 +72,57 @@ async function fetchPage(startUrl) {
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { url = new URL(res.headers.get("location"), url); continue; }
     break;
   }
+  firstByteMs = Date.now() - t0;
   const reader = res.body.getReader(); const chunks = []; let size = 0;
   while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 3e6) { reader.cancel(); break; } chunks.push(value); }
+  const totalMs = Date.now() - t0;
   const html = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
   const headers = {}; res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
-  return { finalUrl: url.href, status: res.status, html, headers };
+  return { finalUrl: url.href, status: res.status, html, headers, timing: { firstByteMs, totalMs, bytes: size } };
+}
+
+// -- SSL certificate check -- a direct TLS handshake to the host (not the fetch() call above, which
+// doesn't expose cert details), capped at 8s. Read-only, no data sent beyond SNI/ALPN.
+function checkSsl(hostname) {
+  return new Promise((resolve) => {
+    let done = false;
+    const sock = tls.connect({ host: hostname, port: 443, servername: hostname, timeout: 8000, rejectUnauthorized: false }, () => {
+      if (done) return; done = true;
+      const cert = sock.getPeerCertificate();
+      const now = Date.now();
+      const validTo = cert && cert.valid_to ? new Date(cert.valid_to).getTime() : null;
+      const daysLeft = validTo ? Math.round((validTo - now) / 86400000) : null;
+      resolve({
+        ok: true, authorized: sock.authorized, authorizationError: sock.authorized ? null : (sock.authorizationError || "not trusted"),
+        issuer: cert && cert.issuer ? (cert.issuer.O || cert.issuer.CN || "") : "", validTo: cert && cert.valid_to || null, daysLeft,
+        protocol: sock.getProtocol ? sock.getProtocol() : null
+      });
+      sock.end();
+    });
+    sock.on("error", (e) => { if (done) return; done = true; resolve({ ok: false, error: e.message || "TLS handshake failed." }); });
+    sock.on("timeout", () => { if (done) return; done = true; sock.destroy(); resolve({ ok: false, error: "TLS handshake timed out." }); });
+  });
+}
+
+// -- Broken-link sampler -- checks a capped, sampled set of the page's own internal links (never a
+// full crawl, this is a per-request public tool, not a scheduled crawler). Each HEAD/GET is itself
+// SSRF-guarded the same way as the main page fetch.
+async function checkBrokenLinks(html, pageUrl) {
+  const candidates = sampleInternalLinks(html, pageUrl, 8);
+  const results = [];
+  for (const link of candidates) {
+    try {
+      await safeUrl(link);
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 7000);
+      let res;
+      try { res = await fetch(link, { method: "GET", redirect: "follow", signal: ctrl.signal, headers: { "User-Agent": UA } }); }
+      finally { clearTimeout(t); }
+      results.push({ url: link, status: res.status, ok: res.status < 400 });
+    } catch (e) {
+      results.push({ url: link, status: null, ok: false, error: e.name === "AbortError" ? "timed out" : (e.message || "failed") });
+    }
+  }
+  return results;
 }
 
 // What the FREE tier is allowed to see: only the ADA score + a cookie/privacy score, nothing else --
@@ -193,7 +245,7 @@ export default async (req, context) => {
   await store.setJSON(hourKey, count + 1);
 
   if (body.action === "scan") {
-    const tierKey = ["free", "full", "install", "bundle"].includes(body.tier) ? body.tier : "free";
+    const tierKey = ["free", "full", "install", "bundle", "analysis"].includes(body.tier) ? body.tier : "free";
     const tier = TIERS[tierKey];
     const rawUrl = clean(body.url, 300);
     const email = clean(body.email, 160);
@@ -202,10 +254,10 @@ export default async (req, context) => {
     // doesn't collect anything.
     if (tier.cents > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "An email address is needed for a paid report." }, origin);
 
-    let report;
+    let report, page;
     try {
       const start = await safeUrl(rawUrl);
-      const page = await fetchPage(start);
+      page = await fetchPage(start);
       if (page.status >= 400) return reply(502, { error: "That site answered with an error (" + page.status + "). It may be blocking automated checks." }, origin);
       if (!/<html|<body|<head/i.test(page.html)) return reply(502, { error: "That didn't come back as a normal web page." }, origin);
       report = analyze(page.html, page.headers, page.finalUrl, {});
@@ -213,6 +265,26 @@ export default async (req, context) => {
     } catch (e) {
       const msg = e.name === "AbortError" ? "That site took too long to answer." : (e.message || "Check failed.");
       return reply(400, { error: msg }, origin);
+    }
+
+    // The "analysis" tier is a different product from the compliance tiers above -- broken links,
+    // SSL certificate, speed, security, responsiveness and SEO (why they're not ranking organically),
+    // not ADA/cookie/HIPAA/bar-rule. Only computed for this tier so the other tiers stay fast/cheap.
+    if (tierKey === "analysis") {
+      const seo = analyzeSeo(page.html, report.url);
+      let ssl = null;
+      try { ssl = await checkSsl(new URL(report.url).hostname); } catch (e) { ssl = { ok: false, error: "Couldn't check the certificate." }; }
+      let brokenLinks = [];
+      try { brokenLinks = await checkBrokenLinks(page.html, report.url); } catch (e) { brokenLinks = []; }
+      const brokenCount = brokenLinks.filter((l) => !l.ok).length;
+      report.webAnalysis = {
+        seo,
+        ssl,
+        brokenLinks: { checked: brokenLinks.length, broken: brokenCount, items: brokenLinks },
+        performance: { firstByteMs: page.timing.firstByteMs, totalMs: page.timing.totalMs, pageSizeKB: Math.round(page.timing.bytes / 1024) },
+        responsiveness: report.checks.find((c) => c.title === "Visitors can zoom on phones") || null,
+        security: report.checks.filter((c) => c.area === "security")
+      };
     }
 
     // "install" tier has no report at all -- it's purely "come install the fix on my existing
@@ -231,9 +303,12 @@ export default async (req, context) => {
       return reply(502, { error: "Couldn't set up payment just now -- please try again in a moment." }, origin);
     }
     await store.setJSON("sess/" + sessionId, session);
+    const previewReport = tierKey === "analysis"
+      ? { url: report.url, testedAt: report.testedAt, scores: { seo: report.webAnalysis.seo.score } }
+      : freeSlice(report); // visible right away even before paying, same as the free tier
     return reply(200, {
       tier: tierKey, sessionId,
-      report: freeSlice(report), // visible right away even before paying, same as the free tier
+      report: previewReport,
       payLink: { url: session.payLink.url, amount: session.payLink.amount }
     }, origin);
   }
