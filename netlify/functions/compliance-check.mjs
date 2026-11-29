@@ -173,7 +173,8 @@ async function makePayLink(tierKey, url, email, sessionId) {
     "after_completion[type]": "redirect",
     "after_completion[redirect][url]": PAGE_URL + "?ccpaid=" + sessionId,
     "invoice_creation[enabled]": "true",
-    "invoice_creation[invoice_data][description]": tier.label + " for " + clean(url, 160),
+    "invoice_creation[invoice_data][description]": tier.label + " for " + clean(url, 160) +
+      (tierKey === "analysis" ? " -- $500 of this is credit toward a new WebSwan site build if the customer decides to rebuild." : ""),
     ...m("invoice_creation[invoice_data][metadata]")
   };
   const link = await stripePost("payment_links", params);

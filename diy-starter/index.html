@@ -192,7 +192,7 @@
       <option value="full">Full Compliance Report -- $799</option>
       <option value="install">Install Only (we add the ADA + cookie banners to your existing site) -- $599</option>
       <option value="bundle">Full Report + Install -- $1,099</option>
-      <option value="analysis">Full Website Analysis -- why you're not ranking (broken links, SSL, speed, security, SEO) -- $1,099</option>
+      <option value="analysis">Full Website Analysis -- why you're not ranking (broken links, SSL, speed, security, SEO) -- $1,099 ($500 credit if you rebuild with us)</option>
       <option value="addon399">Building a new page with us? Add ADA + Cookie Compliance -- $399</option>
     </select>
     <div class="cc-row" id="cc-email-row" hidden><input type="email" id="cc-email" placeholder="Email (for your report &amp; receipt)" autocomplete="off"></div>
@@ -678,7 +678,7 @@
     if (tierKey === 'analysis') {
       html += reportHeader(report.url, 'Website Analysis -- Preview');
       html += '<div class="cc-scores">' + meter('SEO score', report.scores.seo) + '</div>';
-      html += '<div class="cc-upsell">That\'s your SEO preview score. The <b>Full Website Analysis ($1,099)</b> shows broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the full SEO breakdown (title, meta description, H1/H2, schema) -- exactly why you\'re not ranking organically.</div>';
+      html += '<div class="cc-upsell">That\'s your SEO preview score. The <b>Full Website Analysis ($1,099)</b> shows broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the full SEO breakdown (title, meta description, H1/H2, schema) -- exactly why you\'re not ranking organically. <b>Decide to rebuild your site with WebSwan afterward and $500 of this becomes credit toward that build</b> -- or keep it as a standalone analysis for the full $1,099.</div>';
     } else {
       html += '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
       if (tierKey === 'free') {
