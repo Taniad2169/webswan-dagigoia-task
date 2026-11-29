@@ -351,8 +351,82 @@ const TOOLS = {
   linda: [["🔎 Review a website", () => lindaPanel()]],
   jimmy: [["🎨 Quick picture", () => jimmyPanel("image")], ["🎬 Video idea for my Gemini app", () => videoIdeaPanel()], ["📤 Upload a video to schedule", () => { openAgent("sentinel").then(() => videoPanel()); }], ["🖼 Pictures for Sentinel's posts", () => jimmyPostPics()]],
   sentinel: [["📅 Month plan", () => planPanel()], ["🎬 Schedule a video", () => videoPanel()], ["🔗 Content360 accounts", () => c360Panel()], ["📱 Write this week's posts", () => run("tatiana_weekly")], ["📝 Write blogs + Google posts", () => run("tatiana_blogs")]],
-  rachel: [["📞 Rachel's script", () => ask("Show me Rachel's current receptionist script and suggest improvements.")]]
+  rachel: [["📞 Rachel's script", () => ask("Show me Rachel's current receptionist script and suggest improvements.")]],
+  mariska: [["🎵 Session music", () => musicPanel()]]
 };
+
+// --- Mariska's Session music tool (Tania, Nov 28): a little player she can keep running in the background while
+// she's in a Reiki/sound-therapy/chakra session with Mariska -- upload her own track (saved right in this browser,
+// via IndexedDB, so it's still there next time -- no server, no upload limit WebSwan pays for) or paste a YouTube
+// link. Same idea as the Video Maker's "Voice & music" step, just for a live session instead of a rendered video.
+function mdbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("webswan_session_music", 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("tracks")) r.result.createObjectStore("tracks", { keyPath: "id" }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function mdbAll() { try { const db = await mdbOpen(); return await new Promise((res) => { const q = db.transaction("tracks", "readonly").objectStore("tracks").getAll(); q.onsuccess = () => res((q.result || []).sort((a, b) => (b.added || 0) - (a.added || 0))); q.onerror = () => res([]); }); } catch (e) { return []; } }
+async function mdbPut(rec) { const db = await mdbOpen(); return new Promise((res, rej) => { const tx = db.transaction("tracks", "readwrite"); tx.objectStore("tracks").put(rec); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function mdbDel(id) { const db = await mdbOpen(); return new Promise((res) => { const tx = db.transaction("tracks", "readwrite"); tx.objectStore("tracks").delete(id); tx.oncomplete = () => res(); }); }
+function ytIdFrom(s) {
+  s = String(s || "").trim();
+  const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/);
+  if (m) return m[1];
+  return /^[\w-]{6,}$/.test(s) ? s : "";
+}
+function musicSettings() { try { return Object.assign({ vol: 55, loop: true }, JSON.parse(localStorage.getItem("webswan_session_music_settings") || "{}")); } catch (e) { return { vol: 55, loop: true }; } }
+function saveMusicSettings(s) { try { localStorage.setItem("webswan_session_music_settings", JSON.stringify(s)); } catch (e) {} }
+let MUSIC_URL = null; // current object URL for an uploaded track, revoked on swap
+function musicStopAll() {
+  const a = document.getElementById("mAudio"); if (a) { a.pause(); a.removeAttribute("src"); }
+  const slot = document.getElementById("mNow"); if (slot) slot.innerHTML = "";
+  if (MUSIC_URL) { URL.revokeObjectURL(MUSIC_URL); MUSIC_URL = null; }
+}
+async function musicPlayTrack(rec) {
+  musicStopAll();
+  const s = musicSettings(), slot = $("mNow");
+  if (rec.type === "youtube") {
+    slot.innerHTML = `<iframe width="280" height="158" style="border:0;border-radius:10px" src="https://www.youtube.com/embed/${esc(rec.ytId)}?autoplay=1&loop=1&playlist=${esc(rec.ytId)}" title="${esc(rec.name)}" allow="autoplay" allowfullscreen></iframe><p class="hint" style="margin-top:6px">Playing on YouTube -- use its own controls for volume and pause.</p>`;
+  } else {
+    MUSIC_URL = URL.createObjectURL(rec.blob);
+    slot.innerHTML = `<audio id="mAudio" controls autoplay loop src="${MUSIC_URL}" style="width:100%"></audio>`;
+    $("mAudio").volume = s.vol / 100;
+  }
+}
+async function musicPanel() {
+  const s = musicSettings();
+  $("extra").innerHTML = `<div class="panel tall" id="musicBox"><b>🎵 Session music</b> <span class="hint">Plays quietly while you and Mariska are in session -- upload a track (saved right here for next time) or play a YouTube video.</span>
+    <div class="row" style="margin-top:10px"><div><label>Volume</label><input type="range" id="mVol" min="0" max="100" value="${s.vol}"></div></div>
+    <p style="margin:12px 0 6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label class="btn" style="cursor:pointer;margin:0">+ Upload a track<input type="file" id="mFile" accept="audio/*" hidden></label>
+      <input id="mYt" placeholder="Paste a YouTube link, or a video ID" style="flex:1;min-width:220px">
+      <button class="btn" id="mYtAdd" type="button">+ Add YouTube</button>
+    </p>
+    <div id="mNow" style="margin:10px 0"></div>
+    <div id="mList"></div>
+  </div>`;
+  const vol = $("mVol");
+  vol.oninput = () => { const v = +vol.value; saveMusicSettings(Object.assign(musicSettings(), { vol: v })); const a = $("mAudio"); if (a) a.volume = v / 100; };
+  $("mFile").onchange = async () => {
+    const f = $("mFile").files[0]; if (!f) return;
+    const rec = { id: "t" + Date.now(), type: "file", name: f.name.replace(/\.[^.]+$/, ""), blob: f, added: Date.now() };
+    try { await mdbPut(rec); toast("Added “" + rec.name + "” to your session music library."); } catch (e) { return toast("Couldn’t save that track: " + e.message); }
+    $("mFile").value = ""; drawMusicList();
+  };
+  $("mYtAdd").onclick = async () => {
+    const id = ytIdFrom($("mYt").value); if (!id) return toast("Paste a real YouTube link or video ID");
+    const rec = { id: "y" + id, type: "youtube", name: "YouTube: " + id, ytId: id, added: Date.now() };
+    try { await mdbPut(rec); } catch (e) {} $("mYt").value = ""; toast("YouTube video added."); drawMusicList();
+  };
+  drawMusicList();
+}
+async function drawMusicList() {
+  const list = await mdbAll(), box = $("mList"); if (!box) return;
+  box.innerHTML = list.length ? list.map((r) => `<div class="pi" style="display:flex;align-items:center;gap:8px"><span style="flex:1">${r.type === "youtube" ? "📺" : "🎵"} ${esc(r.name)}</span><button class="btn small" data-mplay="${esc(r.id)}" type="button">▶ Hear</button><button class="btn small" data-mrm="${esc(r.id)}" type="button">Remove</button></div>`).join("") : '<p class="hint">Nothing uploaded yet.</p>';
+  box.querySelectorAll("[data-mplay]").forEach((b) => b.onclick = async () => { const r = (await mdbAll()).find((x) => x.id === b.dataset.mplay); if (r) musicPlayTrack(r); });
+  box.querySelectorAll("[data-mrm]").forEach((b) => b.onclick = async () => { await mdbDel(b.dataset.mrm); drawMusicList(); });
+}
 
 // Hand an answer to another lady (only when Tania picks one, so they never chat on their own).
 async function sendToAgent(id, to) {
@@ -374,6 +448,7 @@ async function openAgent(k) {
   // Mariska, Sebastien, Jenna, Monica, George, Rebecca, Alek...) fell through to `undefined`, and setting
   // .placeholder to undefined renders the literal text "undefined" in the box. Added a generic fallback so any
   // agent not in the hand-picked list gets a sensible "Message <Name>…" instead.
+  if (k !== "mariska") musicStopAll();
   $("extra").innerHTML = ""; $("txt").placeholder = { eva: "Ask Eva: check my email, draft a reply, what's on my calendar…",  jimmy: "Ask Jimmy: make a flyer for… / create a picture of… / give me a video idea for…", linda: "Paste a website or ask about a law, disclaimer or script wording…", sentinel: "Ask Sentinel for a post, a reel script, a blog… or a security/build question…", clara: "Ask Clara: should I pay for this? Paste the price or Jimmy's research…", rachel: "Tell me how Rachel should answer…" }[k] || ("Message " + ((S.agents || FALLBACK)[k] || FALLBACK[k] || {}).name + "…");
   document.querySelector(".app").classList.add("chat"); drawList();
   $("msgs").innerHTML = '<p class="hint">Loading…</p>';
