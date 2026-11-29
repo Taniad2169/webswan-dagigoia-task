@@ -612,7 +612,7 @@ export default async (req) => {
     }
     const n = (k) => q.leads.filter((l) => l.status === k).length;
     return reply(200, { settings: q.settings, paused: !!q.paused, pauseReason: q.pauseReason || "", lastRun: q.lastRun || null, silencedAgents: q.silencedAgents || {}, counts: { queued: n("queued"), called: n("called"), skipped: n("skipped"), error: n("error") },
-      leads: q.leads.slice(-300).map((l) => ({ id: l.id, name: l.name, business: l.business, state: l.state, agent: l.agent, lang: l.lang || "en", status: l.status, note: l.note || "", callId: l.callId || "", calledAt: l.calledAt || null, followup: !!l.followup, notBefore: l.notBefore || null, emailSentAt: l.emailSentAt || null })) }, origin);
+      leads: q.leads.slice(-300).map((l) => ({ id: l.id, name: l.name, business: l.business, state: l.state, agent: l.agent, lang: l.lang || "en", vertical: l.vertical || "", status: l.status, note: l.note || "", callId: l.callId || "", calledAt: l.calledAt || null, followup: !!l.followup, notBefore: l.notBefore || null, emailSentAt: l.emailSentAt || null })) }, origin);
   }
 
 
