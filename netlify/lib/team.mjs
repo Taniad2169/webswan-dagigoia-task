@@ -1201,7 +1201,10 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
   // try the configured one, then the latest aliases, so a retired id doesn't take Sentinel and
   // every other Claude-brained agent down with a silent 502.
   {
-    const models = [process.env.ANTHROPIC_MODEL, "claude-sonnet-4-5", "claude-opus-4-1", "claude-sonnet-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest"].filter((m, i, a) => m && a.indexOf(m) === i);
+    // Tania, Nov 29: this list was stuck on pre-Sonnet-5 aliases -- every "claude" office agent (Sentinel
+    // included) was quietly running old Sonnet 4.5, never the current Sonnet 5, and never Haiku. claude-sonnet-5
+    // now leads; the old aliases stay after it only as a last-resort fallback if Sonnet 5 itself ever 502s.
+    const models = [process.env.ANTHROPIC_MODEL, "claude-sonnet-5", "claude-sonnet-4-5", "claude-opus-4-1", "claude-sonnet-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest"].filter((m, i, a) => m && a.indexOf(m) === i);
     let lastErr = "";
     for (const model of models) {
       r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
