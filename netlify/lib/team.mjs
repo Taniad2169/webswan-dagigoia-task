@@ -1500,8 +1500,12 @@ export async function addBrainNote(agent, note, ttlHours) {
   return { ok: true, notes: list, live };
 }
 // Each agent has her own default "brain": DeepSeek is cheapest for drafting and content,
-// Claude is more careful with legal reasoning, so Jonathan defaults to it (falls back to DeepSeek if no Claude key).
-export const DEFAULT_BRAINS = { eva: "claude", tatiana: "chatgpt", jimmy: "claude", linda: "claude", clara: "chatgpt", rachel: "chatgpt", sdr: "claude", jenna: "claude", sebastien: "claude", sentinel: "claude", george: "claude", alek: "claude" }; // Nov 13: the men think and talk like Jonathan // Tania, Nov 13: Kobe and Jenna think like Jonathan (Claude)
+// Claude is more careful with legal/complex reasoning. Tania, Nov 29: Sentinel stays Claude-only, no
+// question asked (see claude-only lock below). Of the rest, only genuinely complex-judgment work stays on
+// Claude -- Kobe/SDR (call coaching), office Jenna (market research/strategy), Sebastien (coaching/profiling),
+// and Linda/Jonathan-legal (legal research) -- since those models already have her strong prompts and the
+// page sources loaded into them, DeepSeek is fine for Eva, Jimmy, office George and office Alek (routine/templated work).
+export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "chatgpt", jimmy: "deepseek", linda: "claude", clara: "chatgpt", rachel: "chatgpt", sdr: "claude", jenna: "claude", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek" };
 // Tania, Nov 25 ("put Jimmy on pause as well" -- part of a Netlify cost-cutting pass alongside the dialer
 // blackout): Jimmy's own ongoing conversation is unaffected (he can still talk), but the actual image/video
 // generation calls (the expensive Gemini/Veo part) stop while he's listed here. Open-ended, like TRAINING_FOCUS
