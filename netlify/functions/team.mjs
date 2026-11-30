@@ -1451,6 +1451,63 @@ Pick the ONE finding here that would actually make this specific practice sit up
       if (!script) return reply(502, { error: "Sebastien didn't return a script this time -- try again." }, origin);
       return reply(200, { ok: true, script, researched: { website: !!siteExcerpt, social: !!socialExcerpt, recording: !!recording } }, origin);
     }
+    // Tania, Nov 30: grey (audit) leads -- and WebSwan web-design leads, which have no audit so aren't grey --
+    // now go to SEBASTIEN FIRST. He profiles the prospect (their own site AND its style/brand/colors, a
+    // social/reputation search, the audit findings, Tania's notes) and writes the sharp, punchy, personalized
+    // email draft himself, BEFORE it reaches Eva. Eva then just saves it to Gmail Drafts and the lead turns
+    // light green. Additive + safe: this ONLY returns {subject, body} -- it sends nothing, queues nothing and
+    // emails nobody. The WorkPilot client feeds the returned draft into the normal eva_draft path, which keeps
+    // the existing auto-handoff (Eva -> Sebastien writes Rachel's script -> Rachel calls next day 8am PT).
+    if (b.action === "sebastien_draft_email") {
+      const lead = b.lead || {};
+      const to = clean(lead.to || lead.email, 200).trim();
+      const name = clean(lead.contact || lead.name, 160).trim();
+      const business = clean(lead.business || lead.company || lead.practice, 200).trim();
+      if (!business && !name) return reply(400, { error: "Need at least a name or a business to draft this email." }, origin);
+      const website = clean(lead.website || lead.url, 200).trim();
+      const state = clean(lead.state, 40).trim();
+      const findings = clean(lead.findings, 3000).trim();
+      const notes = clean(lead.notes || lead.comment || lead.myNotes, 2000).trim();
+      const hay = (findings + " " + notes + " " + clean(lead.industry, 160)).toLowerCase();
+      const kind = /advertis|swandesk|media network|directory|visibility|receptionist/.test(hay) ? "advertising"
+        : /web ?design|website build|redesign|landing page|web ?dev|new website|build a (site|website)/.test(hay) ? "webdesign"
+        : "compliance";
+      let siteExcerpt = "";
+      if (website) {
+        try { const pages = await within(readSite(website), 9000, "site read"); siteExcerpt = pages.map((pg) => pg.url + "\n" + pg.text).join("\n\n").slice(0, 4000); }
+        catch (e) { siteExcerpt = "(could not open " + website + ": " + String((e && e.message) || e).slice(0, 120) + ")"; }
+      }
+      let socialExcerpt = "";
+      if (business || name) {
+        try { const rs = await within(webSearch('"' + (business || name) + '" reviews OR Instagram OR Facebook OR LinkedIn', 5), 8000, "social search"); socialExcerpt = fmtResults("Social media / reputation signals", rs).slice(0, 2000); }
+        catch (e) { socialExcerpt = ""; }
+      }
+      const s2 = await getSettings();
+      const phone = s2.compliancePhone || "(316) 248-6839";
+      const angle = kind === "compliance"
+        ? "Angle: website compliance / audit risk (lawsuits and state penalties). The audit report PDF is attached -- mention it exists, do NOT summarize every finding in the email."
+        : kind === "advertising"
+        ? "Angle: WebSwan Media Network -- getting this practice found and advertised to the patients/clients searching for them. No audit PDF for these."
+        : "Angle: a website redesign / web-design upgrade that fits their brand and brings them more clients. No audit PDF for these.";
+      const ask = "Profile this prospect from everything below -- their OWN website and its style, brand and colors, whatever is findable about them online, the audit findings, and Tania's notes -- then write the actual email draft Tania will send. "
+        + "Build the opening around the ONE thing most likely to make THIS specific practice react (a real service of theirs, a weakness on their site, something from a review) -- never a generic opener. "
+        + angle + " "
+        + "Keep it under 170 words, 3 short paragraphs (the hook from that one thing, why it matters to a practice like theirs in plain language, then the ask). Warm but direct, no filler. Invite them to book a 10-minute appointment with Tania (call " + phone + " or reply to this email). "
+        + "Sign as Tania, WebSwan" + (kind === "compliance" ? " Digital Solutions" : "") + ". "
+        + "Reply with JSON ONLY: {\"subject\":\"...\",\"body\":\"plain text body\"}\n\n"
+        + "Lead: " + (name || "(no contact name)") + (business ? " -- " + business : "") + "\nEmail: " + (to || "(none on file)") + "\nState: " + (state || "(unknown)") + "\nType: " + kind
+        + "\nAudit findings: " + (findings || "(none on file)") + "\nTania's notes: " + (notes || "(none yet)")
+        + (siteExcerpt ? "\n\nTHEIR WEBSITE (data):\n" + siteExcerpt : "")
+        + (socialExcerpt ? "\n\n" + socialExcerpt : "");
+      let ans;
+      try { ans = await within(askAI(brainFor(s2, "sebastien"), AGENTS.sebastien.system, [{ role: "user", content: ask }], 900), 25000, "Sebastien's email draft"); }
+      catch (e) { return reply(502, { error: "Sebastien couldn't finish the draft in time: " + String((e && e.message) || e).slice(0, 200) }, origin); }
+      const mm = ((ans && ans.text) || "").match(/\{[\s\S]*\}/); let j = {}; try { j = JSON.parse(mm ? mm[0] : ((ans && ans.text) || "{}")); } catch (e) {}
+      const subject = clean(j.subject || (kind === "compliance" ? "Your website audit report" : "A quick idea for " + (business || "your practice")), 200);
+      const body = clean(j.body || (ans && ans.text) || "", 30000).trim();
+      if (!body) return reply(502, { error: "Sebastien didn't return a draft this time -- try again." }, origin);
+      return reply(200, { ok: true, subject, body, kind, researched: { website: !!siteExcerpt, social: !!socialExcerpt } }, origin);
+    }
         // Sentinel's diagnostic audit trail (Tania, Nov 18). Owner-only -- already gated by verifyOwnerEither at
     // the top of this function, same as every action here. Read-only: no action anywhere edits or deletes a
     // record, which is what keeps this log append-only. 90-day retention, enforced in sentinel.mjs.
