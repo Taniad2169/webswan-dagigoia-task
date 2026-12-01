@@ -52,11 +52,13 @@ export const DIALER_PLAN = {
 // accident, so this list is checked FIRST in callerAllowed() below and again inside voice-autodial.mjs's own
 // lead loop. There is no campaign path, callback path, follow-up path, on-demand path or single-agent fallback
 // that can place an outbound call as one of these three while their name is here.
-// NOTE: "rebecca" is also the agent key behind Mariska Verna's on-demand outbound line (see mariskaDayAllowed
-// below, now superseded) -- so this silences that line's OUTBOUND dialing too. Rachel's INBOUND line and
-// Mariska's chat/assistant work are untouched; this file only ever governs placing outbound calls.
+// Tania, Dec 1 (same day, after seeing that "rebecca" is the agent key behind Mariska Verna's on-demand
+// outbound line): "don't turn off rebecca boo if mariska is rebecca" -- REBECCA IS BACK OFF THIS LIST. She
+// keeps her existing on-demand rule instead (mariskaDayAllowed below: any day Mon-Sat, no Sunday calls, no
+// campaign window, Tania picks the lead and taps Go). Alek stays off for good -- Tania, same message: "alek
+// is retired." Monica stays off per her original ask.
 // To bring one back: delete that name from this list and redeploy. Nothing else needs changing.
-export const DIALER_OFF = ["alek", "monica", "rebecca"];
+export const DIALER_OFF = ["alek", "monica"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
@@ -163,7 +165,7 @@ export function callerAllowed(agent, silencedAgents) {
   if (dialerBlackoutActive()) return false; // checked first, overrides everything else -- the whole dialer is off, no exceptions, Mariska included
   if (agentSilencedToday(agent, silencedAgents)) return false;
   const base = String(agent || "").toLowerCase().split("_")[0];
-  if (base === "rebecca") return mariskaDayAllowed(); // Dec 1: unreachable -- dialerOff() above already returned false for rebecca. Kept so the Mon-Sat rule is still here, ready, if Tania takes her back off DIALER_OFF.
+  if (base === "rebecca") return mariskaDayAllowed(); // Dec 1: live again -- Mariska's on-demand line, Mon-Sat, no campaign window, no Sunday.
   if (PLAN_EXEMPT.includes(base)) return true;
   if (trainingFocusActive() && TRAINING_FOCUS.paused.includes(base)) return false;
   if (planActive()) return !!DIALER_PLAN.agents[base];
