@@ -352,7 +352,7 @@ const TOOLS = {
   jimmy: [["🎨 Quick picture", () => jimmyPanel("image")], ["🎬 Video idea for my Gemini app", () => videoIdeaPanel()], ["📤 Upload a video to schedule", () => { openAgent("sentinel").then(() => videoPanel()); }], ["🖼 Pictures for Sentinel's posts", () => jimmyPostPics()]],
   sentinel: [["📅 Month plan", () => planPanel()], ["🎬 Schedule a video", () => videoPanel()], ["🔗 Content360 accounts", () => c360Panel()], ["📱 Write this week's posts", () => run("tatiana_weekly")], ["📝 Write blogs + Google posts", () => run("tatiana_blogs")]],
   rachel: [["📞 Rachel's script", () => ask("Show me Rachel's current receptionist script and suggest improvements.")]],
-  mariska: [["🎵 Session music", () => musicPanel()]]
+  mariska: [["🎵 Session music", () => musicPanel()], ["📺 Open YouTube", () => window.open("https://www.youtube.com/", "_blank")], ["🗺️ Open Google Maps", () => window.open("https://www.google.com/maps", "_blank")]]
 };
 
 // --- Mariska's Session music tool (Tania, Nov 28): a little player she can keep running in the background while
