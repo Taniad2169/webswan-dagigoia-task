@@ -1518,7 +1518,8 @@ export async function addBrainNote(agent, note, ttlHours) {
 // Claude -- Kobe/SDR (call coaching), office Jenna (market research/strategy), Sebastien (coaching/profiling),
 // and Linda/Jonathan-legal (legal research) -- since those models already have her strong prompts and the
 // page sources loaded into them, DeepSeek is fine for Eva, Jimmy, office George and office Alek (routine/templated work).
-export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "chatgpt", jimmy: "deepseek", linda: "claude", clara: "chatgpt", rachel: "chatgpt", sdr: "claude", jenna: "claude", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek" };
+// Tania, Dec 1 2026: "sentinel uses claude and sebastien jonathan everyone else is on deepseek" -- only Sentinel, Sebastien and Jonathan (code-key "linda") stay on Claude; every other agent defaults to DeepSeek.
+export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "deepseek", jimmy: "deepseek", linda: "claude", clara: "deepseek", rachel: "deepseek", sdr: "deepseek", jenna: "deepseek", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek" };
 // Tania, Nov 25 ("put Jimmy on pause as well" -- part of a Netlify cost-cutting pass alongside the dialer
 // blackout): Jimmy's own ongoing conversation is unaffected (he can still talk), but the actual image/video
 // generation calls (the expensive Gemini/Veo part) stop while he's listed here. Open-ended, like TRAINING_FOCUS
