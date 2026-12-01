@@ -326,6 +326,52 @@ export async function sentinelInspectUrl(rawUrl, checksRaw) {
     out.checks.push({ type: "cookie_signals", consentLibraryDetected: foundLibs, bannerTextDetected: hasBannerText, privacyPolicyLinkDetected: privacyLink });
     limitations.push("Cookie/consent detection looks for known banner libraries and common wording in the static HTML -- a banner injected only by JavaScript would not be seen, and this never rules on legal compliance itself (that's Jonathan's job, not Sentinel's).");
   }
+  // GEO/AEO: is this site even visible to AI answer engines (ChatGPT, Perplexity, Gemini, Google AI
+  // Overviews)? (Tania, Dec 2026) -- same signals the paid AEO/GEO audit tools sell: structured data
+  // (schema.org), answer-first/FAQ content, meta+OG tags, and whether AI crawlers are even let in by
+  // robots.txt. Read-only, same static-HTML-only limitation as every other check here.
+  if (want("geo")) {
+    const AI_CRAWLERS = ["GPTBot", "ChatGPT-User", "OAI-SearchBot", "ClaudeBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Bytespider", "CCBot"];
+    const schemaTypes = [];
+    for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const data = JSON.parse(m[1]);
+        const nodes = Array.isArray(data) ? data : (data && data["@graph"]) ? data["@graph"] : [data];
+        for (const n of nodes) {
+          const t = n && n["@type"];
+          const types = Array.isArray(t) ? t : t ? [t] : [];
+          for (const ty of types) if (typeof ty === "string" && !schemaTypes.includes(ty)) schemaTypes.push(ty);
+        }
+      } catch (e) { /* malformed JSON-LD block -- skip it, doesn't block the rest of the check */ }
+    }
+    const hasOrgSchema = schemaTypes.some((t) => /organization|localbusiness|medicalbusiness|attorney|legalservice|dentist|physician/i.test(t));
+    const hasFaqSchema = schemaTypes.includes("FAQPage");
+    const metaDescription = /<meta[^>]+name=["']description["'][^>]+content=["'][^"']{20,}/i.test(html);
+    const ogTags = /<meta[^>]+property=["']og:(title|description)["']/i.test(html);
+    const canonical = /<link[^>]+rel=["']canonical["']/i.test(html);
+    const headings = [...html.matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi)];
+    const faqLikeSections = headings.filter((m) => /\?/.test(m[1].replace(/<[^>]+>/g, ""))).length;
+    let robotsTxtFound = false;
+    const aiCrawlersBlocked = [];
+    try {
+      const robotsCheck = await assertPublicHost(base.hostname);
+      if (robotsCheck.ok) {
+        const rr = await fetchWithTimeout(base.protocol + "//" + base.hostname + "/robots.txt", { headers: { "User-Agent": "WebSwanSentinel/1.0 (+read-only compliance check)" } });
+        if (rr.ok) {
+          robotsTxtFound = true;
+          const txt = (await rr.text()).slice(0, 50000);
+          for (const b of txt.split(/\n(?=\s*user-agent:)/i)) {
+            const uaM = b.match(/user-agent:\s*([^\n]+)/i);
+            if (!uaM) continue;
+            const bot = AI_CRAWLERS.find((c) => c.toLowerCase() === uaM[1].trim().toLowerCase());
+            if (bot && /disallow:\s*\/\s*(?:$|#)/im.test(b)) aiCrawlersBlocked.push(bot);
+          }
+        }
+      }
+    } catch (e) { /* robots.txt unreachable -- not itself a finding, AI crawlers default to allowed */ }
+    out.checks.push({ type: "geo_aeo", schemaTypes, hasOrgSchema, hasFaqSchema, metaDescription, ogTags, canonical, faqLikeSections, robotsTxtFound, aiCrawlersBlocked });
+    limitations.push("GEO/AEO signals are read from the static HTML and robots.txt only -- schema injected client-side by JavaScript, or an AI crawler blocked only at the CDN/firewall level rather than in robots.txt, would not be seen. This never scores or guarantees an actual AI citation -- it flags the structural gaps that make one less likely.");
+  }
   out.limitations = limitations;
   return out;
 }
@@ -448,6 +494,17 @@ export function formatUrlInspection(r) {
       lines.push("  Known consent library detected: " + (c.consentLibraryDetected.length ? c.consentLibraryDetected.join(", ") : "none"));
       lines.push("  Cookie-banner-style wording detected: " + (c.bannerTextDetected ? "yes" : "no"));
       lines.push("  A link to a privacy policy detected: " + (c.privacyPolicyLinkDetected ? "yes" : "no"));
+    } else if (c.type === "geo_aeo") {
+      lines.push("GEO/AEO -- AI SEARCH VISIBILITY (ChatGPT, Perplexity, Gemini, Google AI Overviews):");
+      lines.push("  Schema.org structured data found: " + (c.schemaTypes.length ? c.schemaTypes.join(", ") : "none"));
+      lines.push("  Organization/business schema present: " + (c.hasOrgSchema ? "yes" : "no -- AI engines have to guess who this business is"));
+      lines.push("  FAQPage schema present: " + (c.hasFaqSchema ? "yes" : "no"));
+      lines.push("  Answer-first / FAQ-style headings found on page: " + c.faqLikeSections);
+      lines.push("  Meta description present: " + (c.metaDescription ? "yes" : "no"));
+      lines.push("  Open Graph tags present: " + (c.ogTags ? "yes" : "no"));
+      lines.push("  Canonical URL tag present: " + (c.canonical ? "yes" : "no"));
+      lines.push("  robots.txt found: " + (c.robotsTxtFound ? "yes" : "no"));
+      lines.push("  AI crawlers explicitly blocked in robots.txt: " + (c.aiCrawlersBlocked.length ? c.aiCrawlersBlocked.join(", ") + "  [THIS SITE HAS OPTED OUT OF AI SEARCH]" : "none -- AI crawlers are allowed in"));
     }
     lines.push("");
   }
