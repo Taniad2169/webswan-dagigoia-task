@@ -50,6 +50,33 @@ per commit -- about 20 deploys a day. She had to buy $10 credit packs on Nov 2, 
    traffic, not functions, not bandwidth. Check
    app.netlify.com/teams/thewebswann/billing/usage -> "Builds by project" before theorising.
 
+## Before you push: verify the ground truth, not your assumption
+
+A push that has to be redone costs her twice. Every one of these cost a wasted deploy or a wasted
+hour on Dec 1 2026, and all four were avoidable by checking something first:
+
+1. **Confirm the local repo is actually in sync with origin BEFORE editing a file.**
+   `git fetch origin main && git log --oneline origin/main -1` and compare to HEAD. The local
+   `webswan-lead-prospector` folder had silently diverged from GitHub (an old zip had been extracted
+   over it), so a careful patch was written against a stale file, failed to push three times, and had
+   to be thrown away and redone against the real code. Check first; it takes one command.
+
+2. **Diff against the right baseline.** An audit comparing the working file to `origin/main` proves
+   nothing when the work is already pushed -- it compares the file to itself and reports a clean bill.
+   Use the commit *before* the change (`git rev-parse <first-commit-of-the-session>^`), and sanity-check
+   the baseline actually lacks the new code before trusting the result.
+
+3. **Do not write verification regexes through nested shell quoting.** Two tests reported false FAILs
+   on correct code because `\"` was mangled passing through bash into `node -e`. Put the test in a
+   file and run the file, or grep the source directly.
+
+4. **Check the real measurement before theorising about cost.** Hours went into a polling fix worth
+   ~20 credits while the actual bill was 7,950 credits of deploys. The billing page answers this in
+   30 seconds -- read it first.
+
+A failing check is information, not an inconvenience. Investigate it and find out whether the code or
+the test is wrong; never explain away a red result to get to a push.
+
 ## Repo layout (what lives where)
 
 - `netlify/functions/*.mjs` -- the API plus every scheduled job. A `schedule` inside
