@@ -12,6 +12,11 @@ import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 
 const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" });
+// Tania, Dec 1 2026: visitor-chat privacy. See netlify/lib/chat-privacy.mjs for the full reasoning --
+// in short, she wants a COUNT of real conversations and the QUESTIONS people ask, with nothing that
+// identifies the person, and no abandoned chat left sitting in storage forever.
+import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
+const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 const newSessionId = () => "sv" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex");
 const newLeadId = () => "sd" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -423,6 +428,13 @@ export default async (req, context) => {
   if (!session) { sessionId = newSessionId(); session = { id: sessionId, createdAt: new Date().toISOString(), messages: [], fields: {}, approved: false, leadQueued: false, payLink: null, disclaimer: null, photos: [] }; }
   if (!Array.isArray(session.photos)) session.photos = [];
 
+  // Count this as a real conversation and keep the question -- scrubbed of name, phone, email, address
+  // and card digits BEFORE anything is written down (chat-privacy.mjs). Best-effort and never awaited
+  // in a way that could fail the visitor's reply.
+  try { await logVisitorMessage(analyticsStore(), "sentinell-diy", message); } catch (e) {}
+  // Once every 24h, delete abandoned sessions older than 30 days (never a converted one -- those are
+  // real customers whose record lives in WorkPilot). Costs no extra scheduled invocation.
+  try { await purgeOldSessions(store, { prefix: "sess/", days: 30 }); } catch (e) {}
   session.messages.push({ role: "user", content: message });
   const history = session.messages.slice(-16);
 

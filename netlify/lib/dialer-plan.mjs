@@ -125,7 +125,7 @@ function mariskaDayAllowed() {
 // own schedule settings -- q.settings.days/start/end/start2/end2/perWindow, which this file doesn't control):
 // window A 7:00-8:30 = George doctors (Spanish) + Jenna doctor compliance (English); window B 8:30-10:00 =
 // George lawyers + Jenna doctor compliance (English) again. See STANDING_WINDOW_A/B below and georgeFocusToday().
-export const STANDING_PLAN_DAYS = new Set(["tue", "wed", "thu"]); // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
+export const STANDING_PLAN_DAYS = new Set(["mon", "tue", "wed", "thu"]); // Tania, Dec 1: "we call on mondays too boo" -- Monday added back // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
 const STANDING_WINDOW_A = ["07:00", "08:30"], STANDING_WINDOW_B = ["08:30", "10:00"];
 const STANDING_PLAN_WINDOWS = { jenna: [STANDING_WINDOW_A, STANDING_WINDOW_B], george: [STANDING_WINDOW_A, STANDING_WINDOW_B] };
 // Tania, Nov 29: this is the piece that was still missing -- STANDING_PLAN_WINDOWS/georgeFocusToday/jennaFocusToday

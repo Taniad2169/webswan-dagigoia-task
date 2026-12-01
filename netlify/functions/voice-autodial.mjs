@@ -28,9 +28,8 @@ import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 // Tania, Dec 1 2026 ("turn on every morning at 6:30am pacific to make sure it will kick at 7 am and goes off at
 // 3pm ... nothing is leaking credit every 2 3 5 or 15 minutes on netlify"): the outer wake-up window is now her
 // stated envelope, and ONLY on days a campaign actually runs. Two changes from the old "*/2 14-21 * * 1-4":
-//   - Days 1-4 (Mon-Thu) -> 2-4 (Tue-Thu). The dated Black Friday plan lapsed Nov 30, and the STANDING_PLAN that
-//     took over is Tue/Wed/Thu only (STANDING_PLAN_DAYS), so every Monday wake-up was burning Netlify credit on a
-//     day the dialer would refuse to call anyway. That alone is ~240 invocations a week back.
+//   - Days stay 1-4 (Mon-Thu). Tania, Dec 1: "we call on mondays too boo" -- so Monday is a real calling day
+//     and STANDING_PLAN_DAYS now includes mon to match. Wake-ups only ever happen on days the plan can dial.
 //   - Hours 14-21 -> 14-22 UTC, so the window reaches her 3 PM Pacific stop instead of quitting at ~2 PM.
 // In Pacific Standard Time 14-22 UTC is 6:00 AM - 2:59 PM, so it is awake and warm well before her 7 AM kick-off
 // and stops by 3 PM, exactly as asked. (It starts at 6:00 rather than 6:30 because cron only takes whole hours
@@ -40,7 +39,7 @@ import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 // 3 PM this function wakes, finds no open plan window, and returns immediately without calling Cartesia -- the
 // cheapest possible invocation. If Tania wants that stretch to stop costing wake-ups entirely, either widen
 // those windows in dialer-plan.mjs so the hours get used, or pull this back to "*/2 14-18 * * 2-4".
-export const config = { schedule: "*/2 14-22 * * 2-4" };
+export const config = { schedule: "*/2 14-22 * * 1-4" }; // Tania, Dec 1: "we call on mondays too" -- Mon-Thu (1-4), 6:00 AM - 2:59 PM Pacific
 
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
