@@ -53,10 +53,14 @@ export const DIALER_PLAN = {
 // lead loop. There is no campaign path, callback path, follow-up path, on-demand path or single-agent fallback
 // that can place an outbound call as one of these three while their name is here.
 // Tania, Dec 1 (same day, after seeing that "rebecca" is the agent key behind Mariska Verna's on-demand
-// outbound line): "don't turn off rebecca boo if mariska is rebecca" -- REBECCA IS BACK OFF THIS LIST. She
-// keeps her existing on-demand rule instead (mariskaDayAllowed below: any day Mon-Sat, no Sunday calls, no
-// campaign window, Tania picks the lead and taps Go). Alek stays off for good -- Tania, same message: "alek
-// is retired." Monica stays off per her original ask.
+// outbound line): "don't turn off rebecca boo if mariska is rebecca" -- REBECCA WAS BACK OFF THIS LIST for a
+// few hours, kept on her on-demand rule instead (mariskaDayAllowed below). Alek stays off for good -- Tania,
+// same message: "alek is retired." Monica stays off per her original ask.
+// Tania, Dec 1 (later still): "now rebecca is off too" -- REBECCA IS BACK ON THIS LIST, superseding the note
+// right above. mariskaDayAllowed below is now dead code (dialerOff() below is checked first and always wins),
+// left in place only so the on-demand rule is a one-line fix to restore if she ever says bring Rebecca back.
+// This is about OUTBOUND DIALING ONLY -- Mariska keeps her own phone NUMBER (Rebecca's old line) for inbound
+// calls, which this file has no say over; she just can't be auto-dialed or on-demand-dialed out as "rebecca."
 // To bring one back: delete that name from this list and redeploy. Nothing else needs changing.
 // Tania, Dec 1 (later): "sebastien is not receiving or calling, jonathan is ... remove sebastien for
 // inbound or outbound, now it is mariska and jonathan, sebastien does not call anymore boo fix that
@@ -64,7 +68,7 @@ export const DIALER_PLAN = {
 // or receives a phone call again. He is on this list for good; do not remove him without her saying so
 // in those words. (His Cartesia line, +1 229 544 6718, goes to Jonathan -- that is a Cartesia dashboard
 // change, not a code one, so this list is what guarantees the code side.)
-export const DIALER_OFF = ["alek", "monica", "sebastien"];
+export const DIALER_OFF = ["alek", "monica", "sebastien", "rebecca"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
