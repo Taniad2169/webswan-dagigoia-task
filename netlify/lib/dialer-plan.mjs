@@ -464,10 +464,42 @@ function georgeFocusToday(lead) {
   if (STANDING_PLAN_DAYS.has(day)) { const wv = georgeWindowVertical(); if (wv) return wv; }
   return GEORGE_WEEKLY_FOCUS[day] || "lawyer";
 }
+// Tania, Dec 1 2026, in her own words: "if the agents are going to ask prospect to call jonathan or mariska
+// the phone rings on rachel ... have them tell the prospect jonathan will contact them or mariska will
+// contact them, rachel only for appointment -- to call rachel or rachel will call them ... they will tell
+// prospect jonathan will call for compliance, mariska will call for anything else: the webswan media
+// network, sentinell diy, swandesk ai etc."
+//
+// This is the fix for a real, confusing failure: every WebSwan Cartesia line answers as Rachel, so an agent
+// who says "call Jonathan" is sending the prospect to someone who isn't Jonathan. Rather than re-point the
+// phone numbers (which would break Rachel's job of catching everything), the SCRIPT changes: no agent ever
+// hands out a number except Rachel's, and Jonathan and Mariska are promised as CALLBACKS instead.
+//
+// Appended to every phone script that goes out, through fx() in planTaskFor below -- one place, so no
+// individual script can quietly disagree with it or be forgotten when a new campaign is added.
+const CALLBACK_POLICY = `
+
+HANDOFF AND PHONE-NUMBER RULE (Tania, Dec 1 2026 -- this OVERRIDES any line above that conflicts with it):
+There is exactly ONE phone number you may ever say out loud, and it is Rachel's: (316) 248-6839.
+Jonathan and Mariska have no number you can give out. Every WebSwan line rings Rachel, so telling someone to
+"call Jonathan" or "call Mariska" just sends them to Rachel and makes us look disorganised. So never offer
+their number -- promise the CALLBACK instead:
+- COMPLIANCE work (website audit, ADA, HIPAA, cookie/privacy, state penalties, bar rules): "Jonathan will
+  call you" -- he is the one who goes over the findings.
+- EVERYTHING ELSE (WebSwan Media Network advertising, Sentinell DIY, SwanDesk AI, a new website or landing
+  page, The WebSwan generally): "Mariska will call you."
+- RACHEL is the only one whose number you give, and only for setting the appointment: either "Rachel will
+  call you to set the time," or, if they would rather reach out themselves, give it slowly -- three one six,
+  two four eight, six eight three nine -- and repeat it once.
+Never give Tania's personal number. Never invent a direct line for anyone. If a prospect pushes for Jonathan's
+or Mariska's direct number, say warmly that Rachel keeps their calendars, then either take the best time to
+call them back or give Rachel's number. That is the honest answer, so say it like one.`;
+
 export function planTaskFor(name, lead, findings) {
   const planCamp = planActive() && DIALER_PLAN.agents[name] && DIALER_PLAN.agents[name].campaign;
   const camp = String(planCamp || lead.campaign || "");
-  const fx = (s) => s.replace(/\{\{findings\}\}/g, String(findings || "none listed").slice(0, 600)).replace(/\{\{agentName\}\}/g, name === "jenna" ? "Jenna" : name === "rebecca" ? "Mariska Verna" : name === "monica" ? "Monica" : "George");
+  // Every script returned from here carries CALLBACK_POLICY on the end -- see the note above it.
+  const fx = (s) => s.replace(/\{\{findings\}\}/g, String(findings || "none listed").slice(0, 600)).replace(/\{\{agentName\}\}/g, name === "jenna" ? "Jenna" : name === "rebecca" ? "Mariska Verna" : name === "monica" ? "Monica" : "George") + CALLBACK_POLICY;
   // Tania, Nov 24 (later, same day): George is OFF the Black Friday script for good (see his DIALER_PLAN entry
   // above) -- checked first, before any campaign string, so neither the plan's own campaign label nor a leftover
   // "black friday" tag on an individual lead can ever route him back onto it. He goes straight back to his
