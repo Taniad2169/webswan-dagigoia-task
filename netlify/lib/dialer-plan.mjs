@@ -38,9 +38,26 @@ export const DIALER_PLAN = {
     // weekend's blackout ending and TRAINING_FOCUS.paused below taking effect on Dec 1. Her old line is being
     // freed up for Mariska's new on-demand dial feature (separate build).
     // Monica, Nov 23: brought onto this week's Black Friday push for the new 75-lead Base44 doctor/chiro/dental batch.
-    monica: { windows: [["13:00", "15:00"]], perWindow: 24, lang: "en", takes: ["monica"], campaign: "Black Friday $499 website redesign" }
+    // Tania, Dec 1 2026 ("put alek monica and rebecca idle fully off ... remove them from the dialer completely,
+    // no campaign for them"): her window is REMOVED, not paused -- same treatment Rebecca got on Nov 25, so this
+    // dated plan can never hand her a calling window again even if its dates are ever extended. DIALER_OFF below
+    // is the real guarantee; this removal just means the dated plan agrees with it instead of fighting it.
   }
 };
+
+// Tania, Dec 1 2026: the permanent off switch for Alek, Monica and Rebecca. Everything else in this file that
+// silences a caller is conditional -- a dated campaign that lapses (DIALER_PLAN), a training focus with a start
+// date (TRAINING_FOCUS), a weekend blackout with an end date (WEEKEND_BLACKOUT), or a day-of-week rule
+// (mariskaDayAllowed). She asked for these three to be OFF, full stop, with no campaign and no way back in by
+// accident, so this list is checked FIRST in callerAllowed() below and again inside voice-autodial.mjs's own
+// lead loop. There is no campaign path, callback path, follow-up path, on-demand path or single-agent fallback
+// that can place an outbound call as one of these three while their name is here.
+// NOTE: "rebecca" is also the agent key behind Mariska Verna's on-demand outbound line (see mariskaDayAllowed
+// below, now superseded) -- so this silences that line's OUTBOUND dialing too. Rachel's INBOUND line and
+// Mariska's chat/assistant work are untouched; this file only ever governs placing outbound calls.
+// To bring one back: delete that name from this list and redeploy. Nothing else needs changing.
+export const DIALER_OFF = ["alek", "monica", "rebecca"];
+export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
 // Tania, Nov 23: "George and Jenna run the show for now, I feel I should train them 2 by 2, see what result we
@@ -142,10 +159,11 @@ function standingPlanAllowed(base) {
 }
 // May this agent place any outbound call right now (callbacks, follow-ups, campaigns)?
 export function callerAllowed(agent, silencedAgents) {
+  if (dialerOff(agent)) return false; // Tania, Dec 1: Alek, Monica and Rebecca are off the dialer permanently -- before every other rule, including PLAN_EXEMPT
   if (dialerBlackoutActive()) return false; // checked first, overrides everything else -- the whole dialer is off, no exceptions, Mariska included
   if (agentSilencedToday(agent, silencedAgents)) return false;
   const base = String(agent || "").toLowerCase().split("_")[0];
-  if (base === "rebecca") return mariskaDayAllowed();
+  if (base === "rebecca") return mariskaDayAllowed(); // Dec 1: unreachable -- dialerOff() above already returned false for rebecca. Kept so the Mon-Sat rule is still here, ready, if Tania takes her back off DIALER_OFF.
   if (PLAN_EXEMPT.includes(base)) return true;
   if (trainingFocusActive() && TRAINING_FOCUS.paused.includes(base)) return false;
   if (planActive()) return !!DIALER_PLAN.agents[base];

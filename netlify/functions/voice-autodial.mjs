@@ -8,7 +8,7 @@
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
-import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
+import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff } from "../lib/dialer-plan.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
@@ -25,7 +25,22 @@ import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 // The ACTUAL dialing days/hours still come from the schedule saved in Voice Studio (settings.days/start/end) --
 // this cron is only the outer wake-up window, so check that saved schedule too if these hours change again.
 // Tania, Nov 16: dialing window is 7am-2pm Pacific, Mon-Thu -- only wake inside it (14-21 UTC covers both PST and PDT).
-export const config = { schedule: "*/2 14-21 * * 1-4" };
+// Tania, Dec 1 2026 ("turn on every morning at 6:30am pacific to make sure it will kick at 7 am and goes off at
+// 3pm ... nothing is leaking credit every 2 3 5 or 15 minutes on netlify"): the outer wake-up window is now her
+// stated envelope, and ONLY on days a campaign actually runs. Two changes from the old "*/2 14-21 * * 1-4":
+//   - Days 1-4 (Mon-Thu) -> 2-4 (Tue-Thu). The dated Black Friday plan lapsed Nov 30, and the STANDING_PLAN that
+//     took over is Tue/Wed/Thu only (STANDING_PLAN_DAYS), so every Monday wake-up was burning Netlify credit on a
+//     day the dialer would refuse to call anyway. That alone is ~240 invocations a week back.
+//   - Hours 14-21 -> 14-22 UTC, so the window reaches her 3 PM Pacific stop instead of quitting at ~2 PM.
+// In Pacific Standard Time 14-22 UTC is 6:00 AM - 2:59 PM, so it is awake and warm well before her 7 AM kick-off
+// and stops by 3 PM, exactly as asked. (It starts at 6:00 rather than 6:30 because cron only takes whole hours
+// here; half an hour of idle wake-ups is the cheapest way to guarantee the 7 AM start never slips.)
+// WHAT ACTUALLY DIALS inside that envelope is still narrower and is NOT set here: STANDING_PLAN's windows
+// (07:00-08:30 and 08:30-10:00 Pacific, George + Jenna, 25 leads each per window) decide it. Between 10 AM and
+// 3 PM this function wakes, finds no open plan window, and returns immediately without calling Cartesia -- the
+// cheapest possible invocation. If Tania wants that stretch to stop costing wake-ups entirely, either widen
+// those windows in dialer-plan.mjs so the hours get used, or pull this back to "*/2 14-18 * * 2-4".
+export const config = { schedule: "*/2 14-22 * * 2-4" };
 
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
@@ -189,6 +204,12 @@ export default async () => {
 
   for (const lead of q.leads) {
     if (lead.status !== "queued") continue;
+    // Tania, Dec 1 2026: Alek, Monica and Rebecca are permanently off the dialer (DIALER_OFF in dialer-plan.mjs).
+    // Checked here on the lead's OWN owner and on the single-agent fallback (s.agent) before any plan, window or
+    // cap logic runs, so a lead still sitting in the queue assigned to one of them is simply never dialed --
+    // by them or by anyone else standing in for them. The lead is left queued and untouched, not skipped or
+    // errored, so nothing is lost if she brings one of them back later.
+    if (dialerOff(lead.agent) || (!lead.agent && dialerOff(s.agent))) continue;
     // This week's plan: only leads one of the plan's callers takes, and only in that caller's own window.
     const planName = PLAN ? planCallerFor(lead, ACTIVE_PLAN) : "";
     if (PLAN && (!planName || planWindow(planName, now.mins, ACTIVE_PLAN) < 0)) continue;
