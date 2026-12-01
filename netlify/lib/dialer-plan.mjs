@@ -58,7 +58,13 @@ export const DIALER_PLAN = {
 // campaign window, Tania picks the lead and taps Go). Alek stays off for good -- Tania, same message: "alek
 // is retired." Monica stays off per her original ask.
 // To bring one back: delete that name from this list and redeploy. Nothing else needs changing.
-export const DIALER_OFF = ["alek", "monica"];
+// Tania, Dec 1 (later): "sebastien is not receiving or calling, jonathan is ... remove sebastien for
+// inbound or outbound, now it is mariska and jonathan, sebastien does not call anymore boo fix that
+// permanently don't let it come back." Sebastien is a coach/closer and profiler only -- he never places
+// or receives a phone call again. He is on this list for good; do not remove him without her saying so
+// in those words. (His Cartesia line, +1 229 544 6718, goes to Jonathan -- that is a Cartesia dashboard
+// change, not a code one, so this list is what guarantees the code side.)
+export const DIALER_OFF = ["alek", "monica", "sebastien"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
@@ -125,7 +131,12 @@ function mariskaDayAllowed() {
 // own schedule settings -- q.settings.days/start/end/start2/end2/perWindow, which this file doesn't control):
 // window A 7:00-8:30 = George doctors (Spanish) + Jenna doctor compliance (English); window B 8:30-10:00 =
 // George lawyers + Jenna doctor compliance (English) again. See STANDING_WINDOW_A/B below and georgeFocusToday().
-export const STANDING_PLAN_DAYS = new Set(["mon", "tue", "wed", "thu"]); // Tania, Dec 1: "we call on mondays too boo" -- Monday added back // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
+// Tania, Dec 1: "we call on mondays too boo" (Monday back in) and, same day, "friday and saturday are
+// not on the dialer permanently boo it is on demand" -- so the CAMPAIGN dialer is Mon-Thu, full stop, and
+// Friday/Saturday calling only ever happens on demand (Tania picks a lead and taps Go, or Mariska's own
+// on-demand line below). Sunday is off entirely. This set is the permanent answer; voice-autodial.mjs
+// also refuses Fri/Sat/Sun independently at its own entry point, so both layers agree.
+export const STANDING_PLAN_DAYS = new Set(["mon", "tue", "wed", "thu"]); // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
 const STANDING_WINDOW_A = ["07:00", "08:30"], STANDING_WINDOW_B = ["08:30", "10:00"];
 const STANDING_PLAN_WINDOWS = { jenna: [STANDING_WINDOW_A, STANDING_WINDOW_B], george: [STANDING_WINDOW_A, STANDING_WINDOW_B] };
 // Tania, Nov 29: this is the piece that was still missing -- STANDING_PLAN_WINDOWS/georgeFocusToday/jennaFocusToday
