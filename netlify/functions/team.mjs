@@ -1328,9 +1328,9 @@ Pick the ONE finding here that would actually make this specific practice sit up
       const to = clean(L.to, 200).trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply(400, { error: "This lead has no valid email address yet." }, origin);
       const pdf = String(b.pdfBase64 || "").replace(/^data:[^,]+,/, "");
-      if (pdf.length > 5_500_000) return reply(413, { error: "The audit PDF is too large (max about 4 MB)." }, origin);
+      if (pdf.length > 5_500_000) return reply(413, { error: "That attachment is too large (max about 4 MB)." }, origin);
       const st = teamStore();
-      await st.setJSON("lavq-" + id, { id, to, practice: clean(L.practice, 200), contact: clean(L.contact, 120), phone: clean(L.phone, 40), state: clean(L.state, 40), website: clean(L.website, 300), findings: clean(L.findings, 3000), social: clean(L.social, 1200), filename: clean(b.filename || "Website-Audit-Report.pdf", 120), at: new Date().toISOString() });
+      await st.setJSON("lavq-" + id, { id, to, practice: clean(L.practice, 200), contact: clean(L.contact, 120), phone: clean(L.phone, 40), state: clean(L.state, 40), website: clean(L.website, 300), findings: clean(L.findings, 3000), social: clean(L.social, 1200), kind: (clean(L.kind, 20) === "advertising" ? "advertising" : clean(L.kind, 20) === "compliance" ? "compliance" : ""), filename: clean(b.filename || (clean(L.kind, 20) === "advertising" ? "SwanDesk-AI-Demo.pdf" : "Website-Audit-Report.pdf"), 120), at: new Date().toISOString() });
       if (pdf) await st.set("lavq-pdf-" + id, pdf); else { try { await st.delete("lavq-pdf-" + id); } catch (e) {} }
       const idx = ((await st.get("lavq-index", { type: "json" })) || []).filter((x) => x.id !== id);
       idx.push({ id, practice: clean(L.practice, 200), to, status: "pending", at: new Date().toISOString() });

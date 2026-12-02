@@ -7,7 +7,7 @@ import { callScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
-import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, jonathanLawParagraph, assembleLavenderEmail } from "./rachel-pipeline.mjs";
+import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, jonathanLawParagraph, assembleLavenderEmail, kindOf } from "./rachel-pipeline.mjs";
 
 // Tania's Google Apps Script bridge (same one Voice Studio uses for the calendar and Jennifer's emails).
 export async function scriptCall(body) {
@@ -737,8 +737,14 @@ async function lavenderQueue() {
     try {
       const pkg = (await st.get("lavq-" + it.id, { type: "json" })) || {};
       const pdf = (await st.get("lavq-pdf-" + it.id)) || "";
-      const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind: "compliance" };
-      const [sebOut, lawPara] = await Promise.all([sebastienEmailAndScript(c), jonathanLawParagraph(c)]);
+      // Tania, Dec 2 2026: two campaigns share this same color-code pipeline now -- compliance (audit
+      // attached, Jonathan's law paragraph, books Jonathan's appointment) and ads/SwanDesk AI/website/PWA
+      // (SwanDesk demo attached instead, no Jonathan paragraph, books Sebastien's demo appointment -- "stays"
+      // exactly as it already worked). WorkPilot says which campaign explicitly via pkg.kind; fall back to
+      // guessing from the typed notes only if it didn't say.
+      const kind = pkg.kind === "advertising" ? "advertising" : pkg.kind === "compliance" ? "compliance" : kindOf(pkg.findings || "");
+      const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind };
+      const [sebOut, lawPara] = await Promise.all([sebastienEmailAndScript(c), kind === "advertising" ? Promise.resolve("") : jonathanLawParagraph(c)]);
       const assembled = assembleLavenderEmail(c, sebOut, lawPara);
       if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien and Jonathan couldn't produce enough content for this one yet");
       await st.setJSON("evaq-" + it.id, {
@@ -752,7 +758,7 @@ async function lavenderQueue() {
       eidx.push({ id: it.id, practice: pkg.practice, to: pkg.to, status: "pending", at: new Date().toISOString() });
       await st.setJSON("evaq-index", eidx.slice(-400));
       try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
-      try { await addMessages("linda", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 compliance paragraph sent to Eva\n**${pkg.practice || pkg.to}**\n\n${lawPara || "(couldn't confirm a real statute, penalty or lawsuit for this one yet -- the email goes out without paragraph 1 until I can.)"}` }]); } catch (e) {}
+      if (kind !== "advertising") { try { await addMessages("linda", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 compliance paragraph sent to Eva\n**${pkg.practice || pkg.to}**\n\n${lawPara || "(couldn't confirm a real statute, penalty or lawsuit for this one yet -- the email goes out without paragraph 1 until I can.)"}` }]); } catch (e) {} }
       try { const { startJobs } = await import("../functions/team-daily.mjs"); await startJobs(["eva_queue"]); } catch (e) {}
       Object.assign(it, { status: "done", doneAt: new Date().toISOString(), error: "" });
     } catch (e) {
