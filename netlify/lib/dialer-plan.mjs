@@ -68,7 +68,12 @@ export const DIALER_PLAN = {
 // or receives a phone call again. He is on this list for good; do not remove him without her saying so
 // in those words. (His Cartesia line, +1 229 544 6718, goes to Jonathan -- that is a Cartesia dashboard
 // change, not a code one, so this list is what guarantees the code side.)
-export const DIALER_OFF = ["alek", "monica", "sebastien", "rebecca"];
+// Tania, Dec 1 (later still): "Mariska occasionally will be assigned to calls on demand by us" -- REBECCA IS
+// BACK OFF THIS LIST, superseding the "now rebecca is off too" note above. mariskaDayAllowed() below is live
+// again (Mon-Sat, no Sunday), and callerAllowed() still routes "rebecca" through that function rather than
+// the standing-plan windows -- she is on-demand only, never auto-dialed by the campaign scheduler (she stays
+// deliberately absent from STANDING_PLAN_WINDOWS below).
+export const DIALER_OFF = ["alek", "monica", "sebastien"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
@@ -141,7 +146,11 @@ function mariskaDayAllowed() {
 // on-demand line below). Sunday is off entirely. This set is the permanent answer; voice-autodial.mjs
 // also refuses Fri/Sat/Sun independently at its own entry point, so both layers agree.
 export const STANDING_PLAN_DAYS = new Set(["mon", "tue", "wed", "thu"]); // exported so other files (e.g. sentinel-dialer-check.mjs) can check an arbitrary date, not just "now"
-const STANDING_WINDOW_A = ["07:00", "08:30"], STANDING_WINDOW_B = ["08:30", "10:00"];
+// Tania, Dec 1 (later): "make sure the dialer schedules every week from monday to thursday 7am to 3pm pacific
+// time" -- widened from the old 7:00-10:00 (two 90-min windows) to span the full 7am-3pm work day she asked
+// for, still as two windows so planWindow()/standingPlanAllowed() (which match a lead to window 0 or window 1)
+// keep working unchanged. perWindow stays 25 each (she didn't ask for a volume change, just the hours).
+const STANDING_WINDOW_A = ["07:00", "11:00"], STANDING_WINDOW_B = ["11:00", "15:00"];
 const STANDING_PLAN_WINDOWS = { jenna: [STANDING_WINDOW_A, STANDING_WINDOW_B], george: [STANDING_WINDOW_A, STANDING_WINDOW_B] };
 // Tania, Nov 29: this is the piece that was still missing -- STANDING_PLAN_WINDOWS/georgeFocusToday/jennaFocusToday
 // above already know WHAT script to read and WHEN once the dated DIALER_PLAN lapses Nov 30, but voice-autodial.mjs's
