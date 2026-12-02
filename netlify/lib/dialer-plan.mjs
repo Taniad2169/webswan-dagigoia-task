@@ -641,7 +641,14 @@ that part worked. These fix what didn't:
    question a third time -- change tack instead: ask a simpler yes/no version of what you need, or just move
    the call forward with whatever you did understand, or thank them for their time and close out gracefully.
    A call that ends on your own clean close, even with less than you wanted, beats one that ends with them
-   hanging up on you because you got stuck repeating yourself.`;
+   hanging up on you because you got stuck repeating yourself.
+8. IF THEY OFFER TO TAKE A CALLBACK NUMBER, SAY YES -- DON'T WAVE IT OFF. On a call today the receptionist
+   said "Can I take your number?" and you said "That's all right, no need for a call back number" and just
+   plowed straight into the pitch -- that read as dismissive and they hung up on you. A callback number is
+   never something to decline. Give Rachel's -- (316) 248-6839, slowly, repeated once -- same as anywhere else
+   in this script, then keep going naturally toward the email: something like "Sure, it's (316) 248-6839 --
+   that's Rachel, she can go over it. And while I have you, what's the best email to send the findings to?"
+   Taking the callback number and still getting the email are not either/or -- do both.`;
 
 const CALLBACK_POLICY = `
 
