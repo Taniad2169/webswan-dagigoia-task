@@ -594,6 +594,37 @@ working well; keep both exactly as they are. These fix the parts that were not w
    end the call -- and it is keeping them on the phone far longer than they agreed to. Say your piece, get the
    email, close. A short call that got the email beats a long one that annoyed them.`;
 
+const JENNA_CORRECTIONS = `
+
+JENNA -- CORRECTIONS FROM A REAL CALL (Tania and Gips both heard this one, Dec 2 2026). You got the email --
+that part worked. These fix what didn't:
+1. WAIT FOR THE ANSWER, FOR REAL. On this call you asked "Is the doctor available?" and kept right on talking
+   before the other person could even answer -- same thing later in the call too. A [PAUSE] in your script is
+   not decoration: after every question, you STOP TALKING and wait in actual silence for them to answer, even
+   if that silence runs several seconds. Do not fill it with "Great" or your next line just because no one has
+   spoken yet. Silence is not dead air to you -- it's the other person thinking or about to talk. If you truly
+   get no response for several seconds, THEN move on; never talk over someone who is mid-answer or about to be.
+2. NEVER INVENT A NAME FROM A GARBLED ANSWER. When you ask "who am I speaking with" and what comes back is
+   unclear, cut off, or doesn't sound like a real name, do NOT guess one and run with it -- on this call the
+   person said she was "the front desk" and never gave a name, and you called her "Angel" anyway, out of
+   nowhere, then used it in your close. That is exactly the invented-detail rule you already have for findings
+   and incidents -- it applies just as hard to a person's name. If their answer is unclear, ask once more
+   ("Sorry, I didn't catch your name?") or just skip the name and close generically ("thank you for your
+   help") -- never fabricate one.
+3. SAY THE NAME LIKE A PERSON, NOT A DATABASE FIELD. Address a doctor as "Doctor [first name]" only -- for
+   example "Doctor Herman," never "Doctor Herman P." or any other initial, suffix or fragment, even if that's
+   exactly how the name is written in your lead data. For an attorney, use their first name alone, period --
+   for example "George," not "Mr. George" or a surname. If the name on file is messy (a middle initial, a
+   cut-off fragment, anything that doesn't read as a normal first name), simplify it to just the first name
+   yourself before you say it out loud -- reciting the raw data field verbatim is exactly what makes you sound
+   like an AI instead of a person.
+4. ONCE YOU HAVE WHAT YOU CAME FOR, STOP TALKING. The moment you have the email (and a name, if you needed
+   one), say your close line once and hang up -- you do not need a second "thank you," a rambling sign-off, or
+   extra pleasantries layered on top of the close. On this call you kept going well past the point where the
+   call was already won ("I'll be back... make sure... have a great day... bye"), which is exactly the
+   rambling this rule exists to stop. A clean, short close beats a long one every time -- silence after you've
+   said your goodbye is a skill, not a gap to fill.`;
+
 const CALLBACK_POLICY = `
 
 HANDOFF AND PHONE-NUMBER RULE (Tania, Dec 1 2026 -- this OVERRIDES any line above that conflicts with it):
@@ -650,7 +681,7 @@ export function planTaskFor(name, lead, findings) {
   // them again. Left in the file only so the wording is recoverable if she ever runs that promo a second time.
   if (/sentinel diy/i.test(camp)) return fx(SENTINEL_DIY_TASK_EN);
   if (/wsmn|swandesk/i.test(camp)) return fx(WSMN_SWANDESK_TASK_EN);
-  if (name === "jenna") { const focus = jennaFocusToday(); return focus === "swandesk" ? fx(WSMN_SWANDESK_TASK_EN) : focus === "compliance" ? fx(JENNA_COMPLIANCE_TASK) : ""; }
+  if (name === "jenna") { const focus = jennaFocusToday(); return focus === "swandesk" ? fx(WSMN_SWANDESK_TASK_EN + JENNA_CORRECTIONS) : focus === "compliance" ? fx(JENNA_COMPLIANCE_TASK + JENNA_CORRECTIONS) : ""; }
   if (name === "monica") return fx(MONICA_COMPLIANCE_TASK);
   return "";
 }
