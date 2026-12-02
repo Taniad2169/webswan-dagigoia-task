@@ -164,7 +164,7 @@
 const API = "https://webswan-billing.netlify.app/.netlify/functions/team";
 const PROSPECTOR = "https://webswan-lead-prospector.netlify.app";
 const ORDER = ["eva", "jimmy", "linda", "sentinel", "clara", "rachel", "sdr", "sebastien", "dispatch", "mariska", "jenna", "monica", "george", "rebecca", "alek"];
-const FALLBACK = { eva: { name: "Eva", role: "Executive Assistant · Account Executive", photo: "img/eva.gif" }, jimmy: { name: "Jimmy", role: "Graphics & Template Creator", photo: "img/jimmy.jpg" }, linda: { name: "Jonathan", role: "Legal & Compliance", photo: "img/jonathan.gif" }, sentinel: { name: "Sentinel", role: "Security, build & debug · Social media content & graphics", photo: "img/sentinel.jpg" }, clara: { name: "Clara", role: "Budget Strategist", photo: "img/clara.svg" }, rachel: { name: "Rachel Bennett", role: "Receptionist (inbound calls)", photo: "img/rachel.jpg" } , monica: { name: "Monica", role: "Compliance calls · doctors", photo: "img/monica.jpg" }, george: { name: "George", role: "Compliance calls · attorneys", photo: "img/george.jpg" }, rebecca: { name: "Mariska Verna", role: "RETIRED as \"Rebecca\" Nov 25 -- on-demand calling (prospecting + SwanDesk/WebSwan/Media Network appointments)", photo: "img/rebecca.jpg" }, jenna: { name: "Jenna", role: "Market Intelligence Director", photo: "img/jenna.jpg" }, sebastien: { name: "Sebastien", role: "Business & performance coach", photo: "img/sebastien.gif" }, alek: { name: "Alek", role: "Floating agent · phone app & e-card", photo: "img/alek.jpg" }, sdr: { name: "Kobe", role: "Sales coach · listens to every call", photo: "img/sdr.jpg" }, dispatch: { name: "Aleksander Reid", role: "WorkPilot concierge · leads, quick scripts, relay", photo: "img/dispatch.svg" }, mariska: { name: "Mariska", role: "Personal conversation & deep research", photo: "img/mariska.gif" } };
+const FALLBACK = { eva: { name: "Eva", role: "Executive Assistant · Account Executive", photo: "img/eva.gif" }, jimmy: { name: "Jimmy", role: "Graphics & Template Creator", photo: "img/jimmy.jpg" }, linda: { name: "Jonathan", role: "Legal & Compliance", photo: "img/jonathan.gif" }, sentinel: { name: "Sentinel", role: "Security, build & debug · Social media content & graphics", photo: "img/sentinel.jpg" }, clara: { name: "Clara", role: "Budget Strategist", photo: "img/clara.svg" }, rachel: { name: "Rachel Bennett", role: "Receptionist (inbound calls)", photo: "img/rachel.gif" } , monica: { name: "Monica", role: "Compliance calls · doctors", photo: "img/monica.jpg" }, george: { name: "George", role: "Compliance calls · attorneys", photo: "img/george.jpg" }, rebecca: { name: "Mariska Verna", role: "RETIRED as \"Rebecca\" Nov 25 -- on-demand calling (prospecting + SwanDesk/WebSwan/Media Network appointments)", photo: "img/rebecca.jpg" }, jenna: { name: "Jenna", role: "Market Intelligence Director", photo: "img/jenna.jpg" }, sebastien: { name: "Sebastien", role: "Business & performance coach", photo: "img/sebastien.gif" }, alek: { name: "Alek", role: "RETIRED Dec 1 2026 -- desk closed, no campaign calls", photo: "img/alek.jpg" }, sdr: { name: "Kobe", role: "Sales coach · listens to every call", photo: "img/sdr.jpg" }, dispatch: { name: "Aleksander Reid", role: "WorkPilot concierge · leads, quick scripts, relay", photo: "img/dispatch.svg" }, mariska: { name: "Mariska", role: "Personal conversation & deep research", photo: "img/mariska.gif" } };
 let S = { agents: FALLBACK, last: {}, providers: { deepseek: "DeepSeek", chatgpt: "ChatGPT (Gips)", gemini: "Gemini", claude: "Claude", grok: "Grok (Jimmy)", perplexity: "Perplexity" }, ready: {}, settings: { provider: "deepseek", competitors: [], bestClients: [] } };
 let cur = "eva", msgs = [], pendingDraft = null;
 const $ = (id) => document.getElementById(id);
@@ -1182,10 +1182,11 @@ async function groupTurn(text) {
   V.busy = false;
   for (const [k, role, opt] of steps) {
     if (!V.on || !G.on || gen !== G.gen) return;
-    V.busy = true; const ans = await groupAsk(k, text, role, opt); V.busy = false;
-    if (!V.on || gen !== G.gen) return;
-    if (!ans) continue; // that agent couldn't answer (error shown): go on and give the mic back instead of freezing
-    await speak(ans, k);
+    V.busy = true; const ans = await groupAsk(k, text, role, opt);
+    if (!V.on || gen !== G.gen) { V.busy = false; return; }
+    if (!ans) { V.busy = false; continue; } // that agent couldn't answer (error shown): go on and give the mic back instead of freezing
+    await speak(ans, k); // Tania, Dec 2 2026: V.busy now stays true through the whole speak() too -- this is the "talking over each other" fix
+    V.busy = false;
     if (V.interrupted || gen !== G.gen) return; // her new words become the next turn
   }
   if (V.on && G.on && !V.interrupted && gen === G.gen) { vSay(G.rp ? "\uD83C\uDFAD Your line. Say \u201Cend role play\u201D when you're done." : "Your turn. Call someone by name, or ask everyone."); setTimeout(listen, pref("wsPhones", false) ? 150 : 400); }
@@ -1330,9 +1331,9 @@ async function voiceTurn(text) {
   let answer = "";
   try { const r = await api({ action: "chat", agent: cur, text, provider: $("prov").value, voice: true, roleplay: !!V.rp, rpEnd }); msgs = msgs.filter((m) => !String(m.id).startsWith("tmp")).concat(r.messages); answer = r.messages[1].text; drawMsgs(); }
   catch (e) { msgs = msgs.filter((m) => m.id !== "tmp"); vSay("Sorry: " + e.message); V.busy = false; return; }
+  if (!V.on) { V.busy = false; return; }
+  await speak(answer); // Tania, Dec 2 2026: V.busy stays true through speak() now, same fix as groupTurn
   V.busy = false;
-  if (!V.on) return;
-  await speak(answer);
   if (V.on && !V.interrupted) setTimeout(listen, pref("wsPhones", false) ? 150 : 400); // let the speaker go quiet so the mic doesn't catch her voice
 }
 // Speak in short pieces: the first sentence starts playing while the next pieces are being prepared.
@@ -1437,7 +1438,7 @@ async function speak(text, who) {
 try { $("vPhones").checked = pref("wsPhones", false); $("vPhones").onchange = () => { setPref("wsPhones", $("vPhones").checked); toast($("vPhones").checked ? "Headphones on: just talk to interrupt." : "No headphones: the mic waits until the agent finishes, then listens."); }; $("vEcho").checked = pref("wsEcho", true); $("vEcho").onchange = () => { setPref("wsEcho", $("vEcho").checked); toast($("vEcho").checked ? "Echo filter on." : "Echo filter off (everything you say is sent)."); }; } catch (e) {}
 try { $("vFree").checked = freeVoice(); $("vFree").onchange = () => { try { localStorage.setItem("wsFreeVoice", $("vFree").checked ? "on" : "off"); } catch (x) {} toast($("vFree").checked ? "Role play uses the free voice. Meetings and briefings use each agent's own voice." : "Role play uses each agent's own voice too (uses plan credits)."); }; } catch (e) {}
 document.addEventListener("click", (e) => {
-  if (e.target.id === "micBtn") { G.on = false; V.rp = false; voiceStart(""); }
+  if (e.target.id === "micBtn") { V.interrupted = true; G.gen = (G.gen || 0) + 1; try { V.barge && V.barge.abort(); } catch (x) {} V.barge = null; try { V.audio && V.audio.pause(); } catch (x) {} try { speechSynthesis.cancel(); } catch (x) {} V.busy = false; G.on = false; V.rp = false; voiceStart(""); } // Tania, Dec 2 2026: stop whoever was still talking before starting a fresh session, instead of letting it run on underneath
   if (e.target.id === "vEnd") voiceStop();
   if (e.target.id === "vTalk") { V.interrupted = true; if (G.on) G.gen = (G.gen || 0) + 1; V.busy = false; try { V.barge && V.barge.abort(); } catch (x) {} V.barge = null; try { V.audio && V.audio.pause(); } catch (x) {} try { speechSynthesis.cancel(); } catch (x) {} if (!V.on) V.on = true; listen(); }
   if (e.target.id === "vSkip") stopTalking();

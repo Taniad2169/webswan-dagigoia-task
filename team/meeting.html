@@ -108,11 +108,11 @@ const TEAM = [
   { k: "jimmy", n: "Jimmy", r: "Graphics & market intel", male: true, img: "img/jimmy.jpg" },
   { k: "linda", n: "Jonathan", r: "Legal & compliance", male: true, img: "img/jonathan.gif" },
   { k: "clara", n: "Clara", r: "Budget strategist", male: false, img: "img/clara.jpg" },
-  { k: "rachel", n: "Rachel", r: "Receptionist", male: false, img: "img/rachel.jpg" },
+  { k: "rachel", n: "Rachel", r: "Receptionist", male: false, img: "img/rachel.gif" },
   { k: "monica", n: "Monica", r: "Calls · doctors", male: false, img: "img/monica.jpg" },
   { k: "george", n: "George", r: "Calls · attorneys", male: true, img: "img/george.jpg" },
   { k: "rebecca", n: "Mariska Verna", r: "Calls · SwanDesk/WebSwan/Media Network", male: false, img: "img/rebecca.jpg" },
-  { k: "alek", n: "Alek", r: "Calls · floating", male: true, img: "img/alek.jpg" },
+  { k: "alek", n: "Alek", r: "RETIRED Dec 1 2026 -- desk closed", male: true, img: "img/alek.jpg" },
   { k: "jenna", n: "Jenna", r: "Market intelligence", male: false, img: "img/jenna.jpg" }
 ];
 const NAME = (k) => (TEAM.find((t) => t.k === k) || { n: k }).n;
@@ -301,9 +301,16 @@ function findAddressed(text, poolKeys, exceptKey) {
 
 /* ---------- a turn: Tania says something, the chosen teammate(s) answer ---------- */
 async function runTurn(text) {
-  if (S.busy) return;
   if (!S.in.size) { say("Pick at least one teammate to be in the meeting."); return; }
   if (!text.trim()) return;
+  // Tania, Dec 2 2026: the real "talking over each other" bug -- Send/the mic could fire a brand
+  // new turn while a prior agent's speak() was still mid-playback (S.busy was deliberately cleared
+  // during speak so Send never looked frozen), and nothing ever told that old playback to stop, so
+  // two voices played at once. hush() cuts whoever's still talking the instant a new turn starts,
+  // and myGen makes the OLD turn's own loop notice it's been superseded and quit cleanly instead of
+  // carrying on and fighting the new turn over S.busy / the Send button.
+  hush();
+  const myGen = S.gen;
   checkNewDay();
   addLog("Tania", text.trim(), "me");
   if (BRAIN.test(text)) { S.busy = true; try { await brainVoiceCommand(text.trim()); } finally { S.busy = false; $("send").disabled = false; say("Your turn — tap the mic or type."); } return; }
@@ -335,6 +342,7 @@ async function runTurn(text) {
     let queue = order.slice();
     let guard = 0;
     while (queue.length && guard < 6) {
+      if (myGen !== S.gen) break; // a newer turn (Send, mic, or Stop) already took over -- quit instead of fighting it
       const k = queue.shift();
       if (spoken.has(k) || !S.in.has(k)) continue;
       guard++; spoken.add(k);
@@ -342,20 +350,24 @@ async function runTurn(text) {
       let reply;
       try { reply = await askAgent(k); }
       catch (e) { reply = "(" + NAME(k) + " couldn't answer just now: " + (e.message || e) + ")"; }
+      if (myGen !== S.gen) break; // superseded while thinking -- never speak a stale answer
       addLog(NAME(k), reply, "ag");
       if (k === "sdr") maybeProposedNote(reply);
       // Keep the Send button's disabled attribute in sync with S.busy. A disabled button
       // silently swallows clicks (the browser never fires the click handler, no error, no
       // feedback) - that's the bug where a message sat typed and unsent during live voice
       // playback while S.busy itself briefly said "not busy". Re-enable both together.
+      // Tania, Dec 2 2026: this is still safe now that runTurn() hush()es on entry -- clicking
+      // Send during playback cuts the current speaker instead of overlapping with them.
       S.busy = false; $("send").disabled = false; // allow Stop to cut speech, and let Tania send the next line while this one is still being spoken
       await speak(reply, k);
+      if (myGen !== S.gen) break; // hush() fired mid-speech (Stop, or a newer turn) -- don't re-lock busy for a dead turn
       S.busy = true; $("send").disabled = true;
       const called = findAddressed(reply, S.in, k);
       if (called && isGreen(called) && !spoken.has(called) && !queue.includes(called)) queue.push(called);
     }
   } finally {
-    S.busy = false; $("send").disabled = false; micLook(""); say("Your turn — tap the mic or type.");
+    if (myGen === S.gen) { S.busy = false; $("send").disabled = false; micLook(""); say("Your turn — tap the mic or type."); }
   }
 }
 $("send").onclick = () => { const t = $("box").value.trim(); if (!t) return; $("box").value = ""; runTurn(t); };
