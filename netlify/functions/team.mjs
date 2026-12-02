@@ -10,7 +10,7 @@ import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } f
 import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
 import { leadsBrief } from "../lib/call-data.mjs";
-import { queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem } from "../lib/rachel-pipeline.mjs";
+import { queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript } from "../lib/rachel-pipeline.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
 
 // Eva's inbox (Tania, Nov 8): Gmail can be slow to read 40 threads, which made Eva say "Gmail didn't answer".
@@ -1315,6 +1315,42 @@ Pick the ONE finding here that would actually make this specific practice sit up
       const id = clean(b.id, 40); if (!/^rf_[a-z0-9]{6,12}$/.test(id)) return reply(400, { error: "Bad id." }, origin);
       const r = await skipBoardItem(id);
       return reply(r.ok ? 200 : 404, r, origin);
+    }
+    // Tania, Dec 2 2026: the lavender stage -- she adds the audit PDF, turns the lead lavender, and this fires
+    // Sebastien (profile/inspect/write the findings paragraph, a punchy specific subject, and Rachel's script)
+    // and Jonathan (the real state law/penalty/lawsuit paragraph, each with a clickable source link) automatically.
+    // "They need to communicate among themselves" -- her words -- so they hand it straight to Eva; she only
+    // assembles and pushes to Gmail (see lavenderQueue() / the prewritten branch in evaQueue()). Rachel's call
+    // stays on hold until Tania actually sends the email and marks the lead Done (see lead_done_grey below).
+    if (b.action === "lavender_add") {
+      const L = b.lead || {}, id = clean(L.id, 80).replace(/[^\w-]/g, "");
+      if (!id) return reply(400, { error: "Missing lead id." }, origin);
+      const to = clean(L.to, 200).trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply(400, { error: "This lead has no valid email address yet." }, origin);
+      const pdf = String(b.pdfBase64 || "").replace(/^data:[^,]+,/, "");
+      if (pdf.length > 5_500_000) return reply(413, { error: "The audit PDF is too large (max about 4 MB)." }, origin);
+      const st = teamStore();
+      await st.setJSON("lavq-" + id, { id, to, practice: clean(L.practice, 200), contact: clean(L.contact, 120), phone: clean(L.phone, 40), state: clean(L.state, 40), website: clean(L.website, 300), findings: clean(L.findings, 3000), social: clean(L.social, 1200), filename: clean(b.filename || "Website-Audit-Report.pdf", 120), at: new Date().toISOString() });
+      if (pdf) await st.set("lavq-pdf-" + id, pdf); else { try { await st.delete("lavq-pdf-" + id); } catch (e) {} }
+      const idx = ((await st.get("lavq-index", { type: "json" })) || []).filter((x) => x.id !== id);
+      idx.push({ id, practice: clean(L.practice, 200), to, status: "pending", at: new Date().toISOString() });
+      await st.setJSON("lavq-index", idx.slice(-400));
+      let started = true; try { await startJobs(["lavender_queue"]); } catch (e) { started = false; }
+      return reply(200, { ok: true, queued: id, started }, origin);
+    }
+    // Tania's Done click on a grey lead she actually sent: Sebastien already wrote Rachel's script at the
+    // lavender stage (stored on this same lead record), so this just schedules it and asks Tania to OK it in
+    // Rachel's chat -- it never re-runs Sebastien. If this lead never went through lavender (no script on file),
+    // it quietly does nothing; WorkPilot's own "Ready for Eva" path still schedules Rachel the old way.
+    if (b.action === "lead_done_grey") {
+      const id = clean(b.id, 80).replace(/[^\w-]/g, "");
+      if (!id) return reply(400, { error: "Missing lead id." }, origin);
+      const st = teamStore();
+      const pkg = (await st.get("evaq-" + id, { type: "json" })) || null;
+      if (!pkg) return reply(200, { ok: false, why: "no prepared record on file for this lead" }, origin);
+      if (!pkg.rachelScript) return reply(200, { ok: false, why: "this lead didn't go through the lavender stage, so there's no script to schedule" }, origin);
+      const r = await scheduleApprovedScript({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: pkg.findings, kind: pkg.kind, emailText: pkg.body, script: pkg.rachelScript, brief: pkg.rachelBrief });
+      return reply(200, { ok: true, rachel: r }, origin);
     }
     if (b.action === "eva_queue_add") {
       const L = b.lead || {}, id = clean(L.id, 80).replace(/[^\w-]/g, "");

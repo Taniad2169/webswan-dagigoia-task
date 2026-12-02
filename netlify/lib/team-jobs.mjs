@@ -7,7 +7,7 @@ import { callScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
-import { queueRachelFollowup, prepAndNotify } from "./rachel-pipeline.mjs";
+import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, jonathanLawParagraph, assembleLavenderEmail } from "./rachel-pipeline.mjs";
 
 // Tania's Google Apps Script bridge (same one Voice Studio uses for the calendar and Jennifer's emails).
 export async function scriptCall(body) {
@@ -723,6 +723,45 @@ export function dueJobs(now = new Date()) {
   if (wd !== "Sat" && wd !== "Sun") jobs.push("tatiana_linkedin");
   return jobs.filter((j) => { const agent = j.split("_")[0]; return !PAUSED_OFFICE_AGENTS.has(agent); });
 }
+// Tania, Dec 2 2026: lavender stage -- she adds the audit PDF and turns the lead lavender, which fires this.
+// Sebastien profiles/inspects/writes the findings paragraph, a punchy specific subject, and Rachel's script;
+// Jonathan researches the real state law, penalty and a real lawsuit, each with a clickable source link, for
+// paragraph 1. "They need to communicate among themselves" -- her words -- so they hand their pieces straight
+// to Eva's light grey queue (see the prewritten branch in evaQueue() above); nobody needs her to relay it.
+async function lavenderQueue() {
+  const st = teamStore();
+  const idx = (await st.get("lavq-index", { type: "json" })) || [];
+  let changed = false;
+  for (const it of idx.filter((x) => x.status === "pending").slice(0, 6)) {
+    changed = true;
+    try {
+      const pkg = (await st.get("lavq-" + it.id, { type: "json" })) || {};
+      const pdf = (await st.get("lavq-pdf-" + it.id)) || "";
+      const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind: "compliance" };
+      const [sebOut, lawPara] = await Promise.all([sebastienEmailAndScript(c), jonathanLawParagraph(c)]);
+      const assembled = assembleLavenderEmail(c, sebOut, lawPara);
+      if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien and Jonathan couldn't produce enough content for this one yet");
+      await st.setJSON("evaq-" + it.id, {
+        to: pkg.to, practice: pkg.practice, contact: pkg.contact, phone: pkg.phone, state: pkg.state, website: pkg.website,
+        findings: pkg.findings, notes: pkg.social || "", subject: assembled.subject, body: assembled.body,
+        filename: pkg.filename, at: new Date().toISOString(), prewritten: true, kind: c.kind,
+        rachelScript: sebOut.script, rachelBrief: sebOut.brief
+      });
+      if (pdf) await st.set("evaq-pdf-" + it.id, pdf); else { try { await st.delete("evaq-pdf-" + it.id); } catch (e) {} }
+      const eidx = ((await st.get("evaq-index", { type: "json" })) || []).filter((x) => x.id !== it.id);
+      eidx.push({ id: it.id, practice: pkg.practice, to: pkg.to, status: "pending", at: new Date().toISOString() });
+      await st.setJSON("evaq-index", eidx.slice(-400));
+      try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
+      try { await addMessages("linda", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 compliance paragraph sent to Eva\n**${pkg.practice || pkg.to}**\n\n${lawPara || "(couldn't confirm a real statute, penalty or lawsuit for this one yet -- the email goes out without paragraph 1 until I can.)"}` }]); } catch (e) {}
+      try { const { startJobs } = await import("../functions/team-daily.mjs"); await startJobs(["eva_queue"]); } catch (e) {}
+      Object.assign(it, { status: "done", doneAt: new Date().toISOString(), error: "" });
+    } catch (e) {
+      Object.assign(it, { status: "error", error: String(e.message || e).slice(0, 200), doneAt: new Date().toISOString() });
+      try { await addMessages("sebastien", [{ role: "agent", kind: "error", text: "\u26a0\ufe0f I couldn't finish the lavender prep for **" + (it.practice || it.id) + "**: " + it.error + ". Still pending \u2014 turn the lead lavender again once it's fixed." }]); } catch (e2) {}
+    }
+  }
+  if (changed) await st.setJSON("lavq-index", idx.slice(-400));
+}
 // A chat answer that took too long for the live request: finish it here and post it in the agent's chat.
 // Eva's light grey queue (Tania, Nov 13): Tania presses "Ready for Eva" in WorkPilot, which sends the lead, her notes, the
 // current draft and the audit PDF here. Eva edits the email from Tania's notes and saves it to Gmail Drafts with the PDF.
@@ -737,6 +776,25 @@ async function evaQueue() {
       const pkg = (await st.get("evaq-" + it.id, { type: "json" })) || {};
       const pdf = (await st.get("evaq-pdf-" + it.id)) || "";
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(pkg.to || "")) throw new Error("no valid email address for " + (pkg.practice || "this lead"));
+
+      // Tania, Dec 2 2026: lavender-stage leads arrive here already fully written by Sebastien and Jonathan
+      // (see lavenderQueue() below) -- Eva's job on these is to assemble and push to Gmail, never to rewrite
+      // their content. Everything below this block (legacy path: Eva writes the email herself) is untouched.
+      if (pkg.prewritten) {
+        const subject = String(pkg.subject || "Your website audit report").slice(0, 200), body = String(pkg.body || "").trim();
+        if (!body) throw new Error("Sebastien and Jonathan's content came out empty");
+        const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
+        const r = await scriptCall({ action: "draft", to: pkg.to, subject, text: body, html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
+        if (!r || !r.ok) throw new Error((r && r.error) || "Gmail gave no confirmation");
+        Object.assign(it, { status: "done", subject, draftId: r.draftId || "", doneAt: new Date().toISOString(), error: "" });
+        const fu = (await st.get("followups", { type: "json" })) || [];
+        fu.push({ to: pkg.to, practice: pkg.practice || "", phone: pkg.phone || "", state: pkg.state || "", at: new Date().toISOString(), done: false });
+        await st.setJSON("followups", fu.slice(-1000));
+        it.rachel = "waiting for Tania to send it and mark it Done";
+        await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Lavender → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})\n🟣 Sebastien and Jonathan wrote this one; I only pushed it to Gmail.\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. Rachel's call waits until you mark this lead Done.*` }]);
+        continue;
+      }
+
       // Jonathan adds the compliance paragraph first (Tania, Nov 13), reading the real audit PDF when there is one, not just the typed findings.
       const pdfText = pdf ? await readPdfText(pdf) : "";
       let legal = "";
@@ -841,5 +899,5 @@ async function evaClean(kind) {
   }
   await addMessages("eva", [{ role: "agent", text: moved ? `🧹 Cleaned **${kind}**: moved **${moved}** emails to Trash (Gmail keeps them 30 days if you need one back). I skipped anything starred, important, from banks or payments, invoices, receipts, contracts, audits and appointments.${samples.length ? " Senders included: " + [...new Set(samples)].join(", ") + "." : ""}` : `✨ Nothing to clean in **${kind}**.` }]);
 }
-export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7) };
+export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7), lavender_queue: () => lavenderQueue() };
 export { ptHour };
