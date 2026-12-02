@@ -1167,8 +1167,19 @@ export async function askAI(provider, system, messages, maxTokens = 3000) {
   // agent is explicitly set to it -- never substituted in quietly if that agent's real brain is down.
   const order = strict ? [first] : [first, ...["claude", "chatgpt", "deepseek", "gemini", "grok"].filter((k) => k !== first && ready[k])];
   let lastErr = null;
+  // Tania, Dec 2 2026 ("sebastien didn't return a draft -- try again"): the real bug was never Sebastien --
+  // it's that a provider can come back with r.ok=true and an EMPTY .text (Gemini hitting max_tokens on hidden
+  // reasoning with nothing left for the actual answer; a null message.content from ChatGPT/DeepSeek on certain
+  // finish reasons) without ever throwing. The old loop treated "didn't throw" as "got an answer" and returned
+  // that blank straight to the caller, which is exactly what showed up as "Sebastien didn't return a draft."
+  // Now an empty/blank .text is treated the same as a thrown error -- try the next brain in line instead of
+  // handing the caller nothing.
   for (const p of order) {
-    try { return await askOne(p, system, messages, maxTokens); }
+    try {
+      const out = await askOne(p, system, messages, maxTokens);
+      if (!out || !String(out.text || "").trim()) { console.log("AI brain returned no text, trying the next one:", p); lastErr = new Error((PROVIDERS[p] && PROVIDERS[p].label) + " returned an empty response"); continue; }
+      return out;
+    }
     catch (e) { lastErr = e; console.log("AI brain failed, trying the next one:", p, String(e.message || e).slice(0, 160)); }
   }
   throw lastErr || new Error("No AI brain answered.");
