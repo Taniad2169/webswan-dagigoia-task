@@ -66,7 +66,14 @@ const RECEPTIONISTS = ["jennifer"];
 // Every calling agent gets Tania's calendar (check_availability reads her Google Calendar busy times; book_appointment re-checks before booking).
 // Receptionists answer calls that Voice Studio didn't start, so there are no dynamic variables (lead_state, lead_id):
 // they get the "In" versions of the calendar tools, which ask the model for those details instead.
-const TOOLSET = (a) => a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : ["slots", "book", "headsUp"];
+// Tania, Dec 2 2026: cold callers (George, Jenna, Monica) never set an appointment live on a call anymore --
+// Rachel is the only one who ever books one, after the email. They used to carry "slots"/"book" (check_availability
+// / book_appointment) as a fallback for the old "if the doctor is available" branch, which is gone from their
+// scripts now; leaving the tools registered let a model call book_appointment anyway even though the prompt said
+// not to, which is exactly how a cold-caller lead could still turn orange in WorkPilot on its own. Pulled the
+// calendar tools out at the source instead of only telling them not to use it -- they keep "headsUp" (tell_tania_who)
+// since they can still transfer someone to Tania if asked whether they're an AI.
+const TOOLSET = (a) => a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : ["slots", "book", "headsUp"];
 // Virtual-receptionist plans. "basic" = appointment setter only: Jennifer gets name, practice, phone and hours, nothing else.
 const CLIENT_PLANS = {
   basic299: { label: "$299 Partial (standalone): appointment setter only", full: false },
