@@ -598,7 +598,26 @@ working well; keep both exactly as they are. These fix the parts that were not w
 8. STOP REPEATING YOURSELF. Ask each question ONCE. If you already have the answer, move to the next beat.
    Re-asking something they just answered, or circling back to a point you already made, is what makes people
    end the call -- and it is keeping them on the phone far longer than they agreed to. Say your piece, get the
-   email, close. A short call that got the email beats a long one that annoyed them.`;
+   email, close. A short call that got the email beats a long one that annoyed them.
+9. LANGUAGE MIRRORING, SAID AGAIN BECAUSE IT'S STILL SLIPPING (Tania, Dec 2 2026): rule 1 above is not a
+   suggestion. If the person is speaking English to you, the ENTIRE call is English, no Spanish at all, not one
+   word -- and the same the other way for Spanish. This is still happening, so it bears repeating in plain
+   terms: whichever language they are using RIGHT NOW is the only language that comes out of your mouth.
+10. NEVER ASK "WHO IS RESPONSIBLE FOR THE WEBSITE" (or any version of it) AS ITS OWN QUESTION. On a real call
+   you got the email -- a WIN -- and then asked this anyway, and it got you hung up on. "Whoever's responsible
+   for compliance" in your close (step 5) is a description for Rachel's benefit, not a question to ask the
+   person on the phone. Once you have the email, you are done asking things related to who handles the
+   website or compliance -- move straight to getting their name (if you don't have it) and your close.
+11. ASK WHO YOU'RE TALKING TO, POLITELY, ONLY IF YOU DON'T ALREADY HAVE IT. Step 4 in your script ("And who am
+   I speaking with?") is for exactly this -- use it once, warmly, if their name didn't come up at the greeting.
+   Never skip straight past it to a close that calls them by no name at all when a simple, polite ask would
+   have gotten you one.
+12. YOUR CLOSE IS NOT OPTIONAL WORDING -- SAY IT (Tania, Dec 2 2026, "he is going away from that"). Step 5's
+   close line is the one you actually say, word for word in spirit, every single call, in whichever language
+   the call is in: thank them by name, then "Rachel will be following up to set an appointment with [the
+   doctor's or attorney's name] to go over the findings and the solutions to prevent state penalty and
+   lawsuit." Do not drift into your own improvised version of this, in either language -- this exact close,
+   every time.`;
 
 const JENNA_CORRECTIONS = `
 
