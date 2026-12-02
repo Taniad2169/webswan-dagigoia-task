@@ -39,7 +39,7 @@ export function kindOf(text) {
 // appointment with Sebastien -- never a plain compliance-review appointment.
 export function fallbackRachelScript(c) {
   const what = c.kind === "advertising" ? "the information Tania emailed about getting more visibility for the business" : "the website compliance review Tania emailed";
-  return `1. "Hi, this is Rachel Bennett with WebSwan. How are you today?" [PAUSE]
+  return `1. "Hi, this is Rachel Bennett with WebSwan." [PAUSE]
 2. "I'm following up on ${what}${c.email ? " to " + c.email : ""}. Did you get a chance to see it?" [PAUSE]
 3. Yes: "Great. The next step is a quick 10-minute call with Sebastien, our marketing director, to show you how our ad / SwanDesk AI offering covers exactly what we found. What day and time works best?" Book it.
    No: "No problem, I can resend it. Is ${c.email || "this the best email"} still the right email?" Then offer the 10-minute call with Sebastien.
