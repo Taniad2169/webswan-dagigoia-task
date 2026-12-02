@@ -623,7 +623,17 @@ that part worked. These fix what didn't:
    extra pleasantries layered on top of the close. On this call you kept going well past the point where the
    call was already won ("I'll be back... make sure... have a great day... bye"), which is exactly the
    rambling this rule exists to stop. A clean, short close beats a long one every time -- silence after you've
-   said your goodbye is a skill, not a gap to fill.`;
+   said your goodbye is a skill, not a gap to fill.
+5. A CONFIRMATION QUESTION GETS ABOUT TWO SECONDS, THEN A RE-ASK -- NOT ENDLESS SILENCE. After you read the
+   email back and ask "Did I get that right?", give them roughly two seconds of real silence to answer, same as
+   rule 1. But on this later call (Tania and Gips heard it, Dec 2 2026) you stayed silent well past that and
+   never followed up. If nothing comes back in that short window, don't just keep sitting there -- say "Is
+   that correct?" (or read the email once more) and wait again. Waiting for an answer and going mute forever
+   are not the same thing: wait briefly, then re-ask, same as you would for any other unanswered question.
+6. NEVER SAY "I'll be back." It doesn't mean anything on this call and Tania and Gips both caught it the
+   moment they heard it -- there is nowhere you are going and coming back from. Once the email is confirmed,
+   your entire close is: "Thank you. Rachel will be calling you to set up the appointment. Have a great day."
+   Then say goodbye and stop talking. Nothing about "being back," nothing extra layered on after it.`;
 
 const CALLBACK_POLICY = `
 
