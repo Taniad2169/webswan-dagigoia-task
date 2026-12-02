@@ -36,13 +36,13 @@ export function kindOf(text) {
 
 // Used when Sebastien's script isn't there (AI error) -- built only from facts on the record, never invented.
 // Tania's standing rule (Nov 24): every follow-up call, whatever started it, aims at the ad/SwanDesk AI
-// appointment with Sebastien -- never a plain compliance-review appointment.
+// appointment with Mariska -- never a plain compliance-review appointment.
 export function fallbackRachelScript(c) {
   const what = c.kind === "advertising" ? "the information Tania emailed about getting more visibility for the business" : "the website compliance review Tania emailed";
   return `1. "Hi, this is Rachel Bennett with WebSwan." [PAUSE]
 2. "I'm following up on ${what}${c.email ? " to " + c.email : ""}. Did you get a chance to see it?" [PAUSE]
-3. Yes: "Great. The next step is a quick 10-minute call with Sebastien, our marketing director, to show you how our ad / SwanDesk AI offering covers exactly what we found. What day and time works best?" Book it.
-   No: "No problem, I can resend it. Is ${c.email || "this the best email"} still the right email?" Then offer the 10-minute call with Sebastien.
+3. Yes: "Great. The next step is a quick 10-minute call with Mariska, our Marketing Operations Director, to show you how our ad / SwanDesk AI offering covers exactly what we found. What day and time works best?" Book it.
+   No: "No problem, I can resend it. Is ${c.email || "this the best email"} still the right email?" Then offer the 10-minute call with Mariska.
 4. Only mention findings written in the details. Never invent a finding, a price or a promise.
 5. "Who am I speaking with?" [PAUSE] "Thanks, [their name]. Have a great day."`;
 }
@@ -141,7 +141,7 @@ WRITE EXACTLY THIS FORMAT, plain text, no other markdown:
 PROFILE: 2 short lines: who they are (use your screening for who answers and who decides) and what they do, who likely answers the phone, what matters to them. Public business info only; label any personality read as a guess.
 INSPECTION: name EXACTLY 2 real compliance issues that matter for this call (from the email and the inspection above -- pick the 2 sharpest, never invent one, never more or fewer than 2).
 SCRIPT:
-6 to 9 numbered lines. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Name the 2 compliance issues from INSPECTION as the reason this practice is exposed, then pivot straight to the ad / SwanDesk AI appointment with Sebastien as the fix -- that appointment, with him, is the ONLY goal of this call. Goal: book that 10-minute appointment (day, time and time zone). If they didn't get the email, confirm the address. Prices: only ones written in the email. No legal advice. End by asking their name and thanking them.
+6 to 9 numbered lines. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Name the 2 compliance issues from INSPECTION as the reason this practice is exposed, then pivot straight to the ad / SwanDesk AI appointment with Mariska, our Marketing Operations Director (MOD), as the fix -- that appointment, with her, is the ONLY goal of this call. Goal: book that 10-minute appointment (day, time and time zone). If they didn't get the email, confirm the address. Prices: only ones written in the email. No legal advice. End by asking their name and thanking them.
 Keep the whole answer under 2,000 characters.`;
     const ans = await askAI(brainFor(s, "sebastien"), AGENTS.sebastien.system, [{ role: "user", content: ask }], 1100);
     const out = String((ans && ans.text) || "").replace(/```[a-z]*|```/g, "").replace(/\*\*/g, "").trim();
@@ -167,7 +167,7 @@ export async function prepAndNotify(id) {
   const body = c.brief || ("PROFILE / INSPECTION: (Sebastien couldn't finish this one; Rachel will use the safe standard script.)\nSCRIPT:\n" + fallbackRachelScript(c));
   try { await addMessages("sebastien", [{ role: "agent", kind: "rachel_script", text: `## 📞 Prepared for Rachel (automatic)\n${titleOf(c)}\n\n${body}` }]); } catch (e) {}
   try {
-    await addMessages("rachel", [{ role: "agent", kind: "rachel_approval", text: `## 📋 New call script for your OK\n${titleOf(c)}\n${c.phone} · ${c.kind === "advertising" ? "Media Network / advertising lead" : "Compliance audit lead"} → appointment with Sebastien (ad / SwanDesk AI) · I call ${ptTime(c.callAt)} once you approve\n\n${body.replace(/^(CALLS \(Sebastien's screening\)|PROFILE|INSPECTION|SCRIPT):/gm, "**$1:**")}\n\n➡️ Reply **OK** here to approve every script waiting, or **skip ${c.business || "practice name"}** to remove one. I only dial what you approve.` }]);
+    await addMessages("rachel", [{ role: "agent", kind: "rachel_approval", text: `## 📋 New call script for your OK\n${titleOf(c)}\n${c.phone} · ${c.kind === "advertising" ? "Media Network / advertising lead" : "Compliance audit lead"} → appointment with Mariska (ad / SwanDesk AI) · I call ${ptTime(c.callAt)} once you approve\n\n${body.replace(/^(CALLS \(Sebastien's screening\)|PROFILE|INSPECTION|SCRIPT):/gm, "**$1:**")}\n\n➡️ Reply **OK** here to approve every script waiting, or **skip ${c.business || "practice name"}** to remove one. I only dial what you approve.` }]);
     await saveRecord(id, { notifiedAt: new Date().toISOString() });
   } catch (e) {}
 }
@@ -288,7 +288,7 @@ WRITE EXACTLY THIS FORMAT, plain text, no markdown headers, no asterisks:
 SUBJECT: a punchy, specific subject line under 70 characters tied to something real you noticed about THEIR business or site -- never generic ad copy ("boost your business," "grow with AI"). It has to make them actually open the email.
 FINDINGS: 2 to 3 warm, plain-English sentences naming 2 real, specific things you noticed on their site or business that WebSwan's ads / SwanDesk AI / a new website or PWA would genuinely help with -- never invent one, written as email prose, not a list. Mention the SwanDesk AI demo is attached for them to take a look.
 SCRIPT:
-Rachel's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at ${c.business || "the practice"}. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Goal: book a 10-minute appointment with Sebastien, our marketing director, to show them how our ad / SwanDesk AI offering covers exactly what was noticed -- that appointment, with him, is the ONLY goal of this call. Only mention points written above. No invented prices or promises. End by confirming their name and thanking them.
+Rachel's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at ${c.business || "the practice"}. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Goal: book a 10-minute appointment with Mariska, our Marketing Operations Director (MOD), to show them how our ad / SwanDesk AI offering covers exactly what was noticed -- that appointment, with her, is the ONLY goal of this call. Never Sebastien -- he profiles and writes, he never takes the call. Only mention points written above. No invented prices or promises. End by confirming their name and thanking them.
 Keep the whole answer under 2,000 characters.` :
       `MANDATORY TASK (Tania's standing workflow, runs automatically the moment she marks a lead lavender with the audit attached). Profile this prospect, inspect their website, and prepare the pieces Eva needs for the outreach email, plus Rachel's script, for ${c.name || c.business || "this prospect"}.
 Business: ${c.business || "(unknown)"} | Contact: ${c.name || "(unknown)"} | State: ${c.state || "?"} | Website: ${c.website || "(none)"} | Will email: ${c.email || "?"} | Phone: ${c.phone}
@@ -303,7 +303,7 @@ WRITE EXACTLY THIS FORMAT, plain text, no markdown headers, no asterisks:
 SUBJECT: a punchy, specific subject line under 70 characters naming their ACTUAL situation (a real finding or real risk from the inspection) -- never "free audit," "website audit report," or any generic compliance-sounding subject. It has to make a doctor or attorney actually open the email.
 FINDINGS: 2 to 3 warm, plain-English sentences naming EXACTLY 2 real compliance issues from the inspection above (never invent one, never more or fewer than 2) -- written as email prose Tania could paste straight into a message, not a bulleted list, like you're telling them what you personally noticed on their own site.
 SCRIPT:
-Rachel's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at ${c.business || "the practice"}. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Goal: book a 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the full report and find a solution that prevents the state penalty and lawsuit risk -- that appointment, with him, is the ONLY goal of this call, never a generic callback and never Sebastien's ad/SwanDesk pitch. Only mention findings written above. No legal advice, no invented prices or promises. End by confirming their name and thanking them.
+Rachel's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at ${c.business || "the practice"}. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rachel Bennett with WebSwan." Goal: book a 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the full report and find a solution that prevents the state penalty and lawsuit risk -- that appointment, with him, is the ONLY goal of this call, never a generic callback and never Mariska's ad/SwanDesk pitch. Only mention findings written above. No legal advice, no invented prices or promises. End by confirming their name and thanking them.
 Keep the whole answer under 2,000 characters.`;
     const ans = await askAI(brainFor(s, "sebastien"), AGENTS.sebastien.system, [{ role: "user", content: ask }], 1100);
     const out = String((ans && ans.text) || "").replace(/```[a-z]*|```/g, "").replace(/\*\*/g, "").trim();
@@ -345,13 +345,13 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
     // Tania, Dec 2 2026: "swandesk ai stays" -- this campaign keeps the original rule, Rachel books
     // Sebastien's ad/SwanDesk appointment. No audit PDF, no Jonathan paragraph -- the SwanDesk AI demo
     // is the attachment, and Sebastien writes the whole email himself.
-    const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " with " + c.business : ""} to show you how our ad / SwanDesk AI offering fits what we noticed. Take a look at the demo attached in the meantime.`;
+    const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " for " + c.business : ""} with Mariska, our Marketing Operations Director, to show you how our ad / SwanDesk AI offering fits what we noticed. Take a look at the demo attached in the meantime.`;
     const body = [(sebOut && sebOut.findings) || "", cta].filter(Boolean).join("\n\n");
     return { subject: (sebOut && sebOut.subject) || ("A quick look for " + (c.business || "your business")), body };
   }
   // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action
   // together in the exact order Tania asked for. No markdown headers; three plain paragraphs.
-  const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " with " + c.business : ""} to go over the full report with Jonathan, our Compliance Intelligence Director, and find a solution that prevents the state penalty and lawsuit risk.`;
+  const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " for " + c.business : ""} with Jonathan, our Compliance Intelligence Director, to go over the full report and find a solution that prevents the state penalty and lawsuit risk.`;
   const body = [lawPara || "", (sebOut && sebOut.findings) || "", cta].filter(Boolean).join("\n\n");
   return { subject: (sebOut && sebOut.subject) || ("A quick note about " + (c.business || "your website")), body };
 }
