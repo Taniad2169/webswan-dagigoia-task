@@ -57,6 +57,16 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
     </div>
   </section>
   <section class="card">
+    <h2>What those calls were about</h2>
+    <p class="muted">Rachel's one real line is shared on purpose across The WebSwan, WebSwan Digital Solutions and WebSwan Media Network, so there's no "which website" field to read off a phone call -- this reads what was actually talked about instead, so it's a close read, not a literal site log.</p>
+    <div class="stat-row">
+      <div class="stat"><b id="tWsmn">--</b><span>Media Network (WSMN) · advertising</span></div>
+      <div class="stat"><b id="tWd">--</b><span>Digital Solutions (WD) · compliance</span></div>
+      <div class="stat"><b id="tWs">--</b><span>The WebSwan · website/design</span></div>
+      <div class="stat"><b id="tUnclear">--</b><span>Not clear / mixed</span></div>
+    </div>
+  </section>
+  <section class="card">
     <h2>Rachel's outbound follow-up calls (rachelout)</h2>
     <div class="stat-row">
       <div class="stat"><b id="oTotal">--</b><span>Total calls</span></div>
@@ -91,6 +101,11 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
       $("rBooked").textContent = r.booked || 0;
       $("rVoicemail").textContent = r.voicemail || 0;
       $("rUnanswered").textContent = r.unanswered || 0;
+      var t = r.topics || {};
+      $("tWsmn").textContent = t.wsmn || 0;
+      $("tWd").textContent = t.wd || 0;
+      $("tWs").textContent = t.ws || 0;
+      $("tUnclear").textContent = t.unclear || 0;
       $("oTotal").textContent = o.total || 0;
       $("oAnswered").textContent = o.answered || 0;
       $("oBooked").textContent = o.booked || 0;

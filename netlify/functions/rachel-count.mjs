@@ -4,6 +4,11 @@
 // budget page (netlify/lib/budget.mjs) -- no new Cartesia calls, no new storage, nothing extra for Netlify
 // to bill. "Talked to Rachel" = calls Cartesia marked answered (a real back-and-forth), separate from
 // voicemail and unanswered so the number isn't inflated by rings nobody picked up.
+// Dec 3 2026: "is there a way you can make me recognize which one was from the webswan, WSMN or WD" --
+// Rachel's one real number is shared on purpose across all three brands, so there's no "which website"
+// field to read. Closest honest answer: what the call was actually ABOUT, read from the transcript by
+// budget.mjs's topicOf() and stored on each call as .topic ("wsmn" / "wd" / "ws" / unclassified). Broken
+// out below so it's never presented as "which site they called from" -- only "what they talked about."
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { budgetStore, loadBudget } from "../lib/budget.mjs";
 
@@ -18,7 +23,7 @@ export default async (req) => {
   if (body.action !== "stats") return reply(400, { error: "Unknown action." }, origin);
 
   const { ledger } = await loadBudget(budgetStore());
-  const blank = () => ({ total: 0, answered: 0, voicemail: 0, unanswered: 0, booked: 0, inProgress: 0 });
+  const blank = () => ({ total: 0, answered: 0, voicemail: 0, unanswered: 0, booked: 0, inProgress: 0, topics: { wsmn: 0, wd: 0, ws: 0, unclear: 0 } });
   const by = { rachel: blank(), rachelout: blank() };
   for (const c of Object.values(ledger.calls || {})) {
     const row = by[c.agent]; if (!row) continue;
@@ -26,6 +31,7 @@ export default async (req) => {
     if (!c.done) { row.inProgress++; continue; }
     if (c.outcome && row[c.outcome] !== undefined) row[c.outcome]++;
     if (c.booked) row.booked++;
+    if (c.outcome === "answered") row.topics[c.topic && row.topics[c.topic] !== undefined ? c.topic : "unclear"]++;
   }
   return reply(200, { cycle: ledger.cycle, syncedAt: ledger.syncedAt || 0, rachel: by.rachel, rachelout: by.rachelout }, origin);
 };

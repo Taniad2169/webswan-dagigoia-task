@@ -111,6 +111,21 @@ export async function budgetRecord(store, info) {
 
 const VM = /voice ?mail|leave (a|your) (message|name)|after the (tone|beep)|mailbox|answering machine|record your message|not available.{0,40}message/i;
 const NOANS = /no[_ -]?answer|unanswer|not[_ -]?answer|busy|fail|reject|cancel|timeout|unreachable/i;
+// Tania, Dec 3 2026: "is there a way you can make me recognize which one was from the webswan, WSMN or WD" --
+// Rachel's one real phone line (316-248-6839) is shared on purpose across all three brands, so Cartesia's call
+// record carries no "which website" field at all. The closest honest signal is what was actually TALKED ABOUT,
+// read from the same transcript/summary text classify() already builds -- reusing the same keyword approach
+// rachel-pipeline.mjs's kindOf() already uses for her follow-up calls, so a call is called the same thing
+// everywhere in this codebase. "" means the talk never said enough to tell (too short, or genuinely mixed).
+const TOPIC_WSMN = /\bwsmn\b|media network|directory|listing|advertis|visibility|promot(e|ing)|get found|new patients|new clients|ads?\b.{0,20}(doctor|attorney|practice)/i;
+const TOPIC_WD = /\bada\b|wcag|hipaa|accessib|cookie (banner|consent|polic)|compliance|complian(t|ce)|audit|lawsuit|penalt|privacy polic|bar rules?/i;
+const TOPIC_WS = /website|web site|web design|landing page|\bpwa\b|wsbpa|phone app|e-?card|business card|redesign|\bseo\b|logo/i;
+function topicOf(text) {
+  const wsmn = TOPIC_WSMN.test(text), wd = TOPIC_WD.test(text), ws = TOPIC_WS.test(text);
+  const hits = [wsmn, wd, ws].filter(Boolean).length;
+  if (hits !== 1) return ""; // nothing said, or more than one topic came up -- don't guess
+  return wsmn ? "wsmn" : wd ? "wd" : "ws";
+}
 function classify(c, bookedIds) {
   const t = c.telephony_params || {};
   const start = Date.parse(c.start_time || ""), end = Date.parse(c.end_time || "");
@@ -120,11 +135,12 @@ function classify(c, bookedIds) {
   const tr = Array.isArray(c.transcript) ? c.transcript : [];
   const userTurns = tr.filter((x) => x && x.role === "user" && String(x.text || "").trim()).length;
   const text = [why, c.summary || "", ...tr.map((x) => (x && x.text) || "")].join(" ");
+  const topic = topicOf(text);
   let outcome = "answered";
   if (VM.test(text)) outcome = "voicemail";
   else if (NOANS.test(status + " " + why) || (!userTurns && secs < 8)) outcome = "unanswered";
   const id = c.id || c.agent_call_id || "";
-  return { done, secs, outcome, booked: bookedIds.has(id), status, endReason: why.slice(0, 80), to: t.to || "", from: t.from || "",
+  return { done, secs, outcome, booked: bookedIds.has(id), status, endReason: why.slice(0, 80), to: t.to || "", from: t.from || "", topic,
     dir: t.direction === "inbound" || /inbound/i.test(String(c.direction || "")) ? "in" : null };
 }
 
@@ -148,8 +164,10 @@ export async function budgetSync(store, agentIds) {
     const placed = Date.parse(c.start_time || c.created_at || "") || Date.now();
     if (placed < cycleStart) return;
     const k = classify(c, bookedIds), old = L.calls[id];
+    // k.topic only overwrites a call's remembered topic when this pass actually heard enough to classify it
+    // (an earlier sync's topic, from a fuller transcript, is never erased by a later pass that caught less).
     L.calls[id] = Object.assign(old || { id, dir: k.dir || "in", agent: agentName, by: "outside Voice Studio", placedAt: placed, maxMin: 10 },
-      { done: k.done, secs: k.secs, outcome: k.outcome, booked: k.booked, status: k.status, endReason: k.endReason }, k.dir ? { dir: k.dir } : {});
+      { done: k.done, secs: k.secs, outcome: k.outcome, booked: k.booked, status: k.status, endReason: k.endReason }, k.dir ? { dir: k.dir } : {}, k.topic ? { topic: k.topic } : {});
   };
   // 1. finish the calls we know about
   for (const c of Object.values(L.calls).filter((x) => !x.done).slice(0, 40)) {
