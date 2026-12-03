@@ -84,7 +84,7 @@ export async function readChatStats(store) {
 // (no payment, no lead queued) is deleted outright. Converted sessions are left alone -- by then the
 // buyer is a real customer with a real lead record in WorkPilot, which is the proper home for it.
 // Throttled to once every 24h via a stored marker, so it costs no extra scheduled invocations.
-export async function purgeOldSessions(store, { prefix = "sess/", days = 90 } = {}) {
+export async function purgeOldSessions(store, { prefix = "sess/", days = 90, keepIf } = {}) {
   try {
     const markKey = "last-session-purge";
     const last = await store.get(markKey, { type: "json" }).catch(() => null);
@@ -98,8 +98,9 @@ export async function purgeOldSessions(store, { prefix = "sess/", days = 90 } = 
       const s = await store.get(b.key, { type: "json" }).catch(() => null);
       if (!s) continue;
       const converted = !!(s.approved || s.leadQueued || (s.payLink && s.payLink.paid));
+      const exempt = converted || (typeof keepIf === "function" && !!keepIf(s));
       const when = Date.parse(s.updatedAt || s.createdAt || "") || 0;
-      if (!converted && when && when < cutoff) { await store.delete(b.key).catch(() => {}); removed++; }
+      if (!exempt && when && when < cutoff) { await store.delete(b.key).catch(() => {}); removed++; }
       else kept++;
     }
     return { removed, kept };

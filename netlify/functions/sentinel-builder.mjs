@@ -18,6 +18,7 @@ const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" })
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 // Tania, Dec 3 2026: refuse phone numbers/emails that can't be real, and ask again.
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
+import { sessionProgress } from "../lib/diy-session.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 const newSessionId = () => "sv" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex");
@@ -436,8 +437,10 @@ export default async (req, context) => {
   try { await logVisitorMessage(analyticsStore(), "sentinell-diy", message); } catch (e) {}
   // Once every 24h, delete abandoned sessions older than 90 days (Tania, Dec 3 2026: was 30; she wants
   // 90 so she has time to follow up with people who stopped mid-build) -- never a converted one, those are
-  // real customers whose record lives in WorkPilot). Costs no extra scheduled invocation.
-  try { await purgeOldSessions(store, { prefix: "sess/", days: 90 }); } catch (e) {}
+  // real customers whose record lives in WorkPilot. Also never one that got to 50% or more through the
+  // build (Tania, Dec 3 2026: "if they do start at 50% and above let's keep the information") -- that's
+  // real intent worth holding onto past 90 days, whether or not they'd given a phone/email yet.
+  try { await purgeOldSessions(store, { prefix: "sess/", days: 90, keepIf: (s) => sessionProgress(s.fields) >= 50 }); } catch (e) {}
   session.messages.push({ role: "user", content: message });
   const history = session.messages.slice(-16);
 

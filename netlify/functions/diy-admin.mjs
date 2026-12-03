@@ -8,6 +8,7 @@ import { readChatStats } from "../lib/chat-privacy.mjs";
 // list -- those aren't real people to call, they're QA runs. Same check Sentinell itself uses to
 // refuse fake contact info going forward; this just also keeps old test sessions out of the list.
 import { checkPhone, checkEmail } from "../lib/contact-check.mjs";
+import { sessionProgress } from "../lib/diy-session.mjs";
 
 const store = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" });
@@ -23,11 +24,6 @@ const KEY = "counts";
 // has before it ages out, so Tania can reach out herself. "progress" is a rough count of the build
 // questions answered (business name, color, graphics choice, contact info, delivery choice), not an
 // exact percentage.
-function sessionProgress(f) {
-  const steps = [!!f.businessName, !!f.color, !!f.graphicsChoice, !!(f.phone || f.email), !!f.deliveryChoice];
-  const done = steps.filter(Boolean).length;
-  return Math.round((done / steps.length) * 100);
-}
 async function stuckSessions() {
   const st = diyStore();
   const { blobs } = await st.list({ prefix: "sess/" });
