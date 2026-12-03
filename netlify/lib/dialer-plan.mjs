@@ -16,32 +16,28 @@
 // to her rather than guessed at. Monica is NOT on TRAINING_FOCUS.paused below while this plan is active (PLAN_EXEMPT
 // doesn't cover her, but callerAllowed() checks DIALER_PLAN.agents first via planActive(), so being listed here is
 // what lets her dial this week even though the Dec 1 training-focus pause still names her for after this plan ends).
+// HISTORY (lapsed, kept for reference): Nov 23 - Nov 30 this was the Black Friday $499 website-redesign plan
+// (George/Rebecca/Jenna, 24/window). It ran its course and planActive() has returned false since Dec 1, so the
+// standing Tue-Thu 100/day schedule below (STANDING_PLAN, Jenna+George, 25/window x 2 windows x 2 agents) has
+// been the real pace since then -- confirmed against Tania's own words Dec 3: "I do 100 per day."
+// Tania, Dec 3 2026, her exact words: "let's continue the 100 per day close to christmas we will drop it to 52
+// or 60 per day because who will listen to us around the holidays" -- same shape as the dated plans above:
+// while this is active it overrides STANDING_PLAN's 100/day, then automatically falls back to STANDING_PLAN the
+// moment it lapses (end date passes), no redeploy needed to go back to full pace. Went with 60/day (15/window,
+// same clean per-window math as STANDING_PLAN's 25) rather than 52 -- an easy one-line change to 13/window (52/day)
+// if she'd rather have that number instead. Window: Dec 22 (the Monday before Christmas week) through Jan 2 (the
+// Friday after New Year's -- the dialer doesn't run Fri/Sat/Sun anyway, so the real next live day is Mon Jan 4,
+// back on the full 100/day standing pace automatically). Same hours, same two callers, same scripts -- only the
+// volume drops.
 export const DIALER_PLAN = {
-  start: "2026-11-23", end: "2026-11-30",          // Mon Nov 23 -- Mon Nov 30 (Tania, Nov 23: extended through next Monday)
+  start: "2026-12-22", end: "2027-01-02",
   tz: "America/Los_Angeles",
   agents: {
-    jenna: { windows: [["07:00", "09:00"]], perWindow: 24, lang: "en", takes: ["jenna"], campaign: "Doctor compliance outreach" }, // Dec 1: Black Friday retired -- label changed so nothing reads it back
-    // Tania, Nov 24: George kept speaking Spanish to people who answered in English (forceLang "es" sent every lead,
-    // even English-speaking GA law firms, to his Spanish agent). Now each lead uses its own language: English leads go
-    // to his English agent (English first), Spanish leads to his Spanish agent -- and he always follows the greeting.
-    // Tania, Nov 24 (later, same day): pulled George's SCRIPT back off Black Friday and onto his own standing
-    // bilingual doctor/lawyer compliance scripts (see planTaskFor below) -- Netlify's paused, and by the time it's
-    // back up and he's dialing again the Black Friday promo will likely already be over. He keeps this same window,
-    // cap and lead pool for now; only which script he reads changed. Campaign label below is for call-log/huddle
-    // display only -- it is NOT what picks his script anymore (planTaskFor special-cases "george" before any
-    // campaign check, on purpose, so re-labeling this string can never silently put him back on Black Friday).
-    george: { windows: [["09:00", "11:00"]], perWindow: 24, lang: "any",
-      takes: ["george"], campaign: "Doctor/attorney compliance outreach (standing bilingual script)" },
-    // Tania, Nov 25: "remove rebecca completely... when monica comes back i can handle jenna george monica alek
-    // without rebecca" -- her Black Friday window is removed (not just paused) so she can never get a calling
-    // window from this plan again, even the one day (Mon Nov 30) that would otherwise have sat between this
-    // weekend's blackout ending and TRAINING_FOCUS.paused below taking effect on Dec 1. Her old line is being
-    // freed up for Mariska's new on-demand dial feature (separate build).
-    // Monica, Nov 23: brought onto this week's Black Friday push for the new 75-lead Base44 doctor/chiro/dental batch.
-    // Tania, Dec 1 2026 ("put alek monica and rebecca idle fully off ... remove them from the dialer completely,
-    // no campaign for them"): her window is REMOVED, not paused -- same treatment Rebecca got on Nov 25, so this
-    // dated plan can never hand her a calling window again even if its dates are ever extended. DIALER_OFF below
-    // is the real guarantee; this removal just means the dated plan agrees with it instead of fighting it.
+    // Same two windows as STANDING_WINDOW_A/B below (7-11am, 11am-3pm PT) -- written out literally here rather
+    // than referencing those consts, since this object is declared above them in the file and a const can't be
+    // read before its own declaration runs.
+    jenna: { windows: [["07:00", "11:00"], ["11:00", "15:00"]], perWindow: 15, lang: "en", takes: ["jenna"], campaign: "Doctor compliance outreach (holiday slowdown)" },
+    george: { windows: [["07:00", "11:00"], ["11:00", "15:00"]], perWindow: 15, lang: "any", takes: ["george"], campaign: "Doctor/attorney compliance outreach (holiday slowdown)" }
   }
 };
 
