@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Rachel Calls | WebSwan</title>
+<link rel="icon" href="img/webswan-logo.webp">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script type="module">
+  // Tania, Dec 2 2026: same owner-gate pattern as diy-starter/admin.html -- her own Google
+  // sign-in, checked against the same OWNERS list the backend uses.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+  const app = initializeApp({ apiKey: "AIzaSyBxuPZnF8rSZPkmoeqNR_9PQtFUJNKU3JM", authDomain: "webswan-gigoia-task.firebaseapp.com", projectId: "webswan-gigoia-task", appId: "1:970866236717:web:63ddb5c2557d083b8bc7a4" });
+  const auth = getAuth(app);
+  const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com"];
+  window._auth = { signIn: () => signInWithPopup(auth, new GoogleAuthProvider()), signOut: () => signOut(auth), token: async () => auth.currentUser ? auth.currentUser.getIdToken() : null };
+  onAuthStateChanged(auth, (u) => window.dispatchEvent(new CustomEvent("auth", { detail: { user: u, ok: !!u && OWNERS.includes((u.email || "").toLowerCase()) } })));
+</script>
+<style>
+:root{--blue:#339cde;--blue-dk:#1d6fa5;--teal:#1fa8a3;--sky:#5dc7f0;--navy:#0c2d48;--ink:#14243a;--muted:#55657a;--bg:#f1f8fc;--line:#d9e7f1}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+button{font:inherit}
+header{background:linear-gradient(120deg,var(--navy),#13608f 55%,var(--blue));color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;background:var(--blue);color:#fff;min-height:42px}
+.btn:hover{background:var(--blue-dk)}.btn.wh{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);color:#fff}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 10px;font-size:1.05rem;color:var(--navy)}
+.stat-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.stat{flex:1;min-width:120px;background:#f7fbfe;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+.stat b{display:block;font-size:2rem;color:var(--navy)}
+.stat span{color:var(--muted);font-size:.85rem}
+.muted{color:var(--muted);font-size:.85rem}
+.err{color:#b42318;font-weight:600}
+.gate{max-width:420px;margin:60px auto;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>☎️ Rachel &middot; Calls</h1>
+  <div class="r"><button class="btn wh" id="authBtn" type="button">Sign in</button></div></header>
+<div id="gate" class="gate card"><h2>Private dashboard</h2><p class="muted" id="gateMsg">Sign in with your WebSwan Google account.</p><button class="btn" id="gateBtn" type="button">Sign in with Google</button></div>
+<main class="wrap" id="app" hidden>
+  <section class="card">
+    <h2>Rachel (inbound line, thewebswan.com)</h2>
+    <div class="stat-row">
+      <div class="stat"><b id="rTotal">--</b><span>Total calls</span></div>
+      <div class="stat"><b id="rAnswered">--</b><span>People she actually talked to</span></div>
+      <div class="stat"><b id="rBooked">--</b><span>Booked</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><b id="rVoicemail">--</b><span>Went to voicemail</span></div>
+      <div class="stat"><b id="rUnanswered">--</b><span>No answer / missed</span></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Rachel's outbound follow-up calls (rachelout)</h2>
+    <div class="stat-row">
+      <div class="stat"><b id="oTotal">--</b><span>Total calls</span></div>
+      <div class="stat"><b id="oAnswered">--</b><span>People she actually talked to</span></div>
+      <div class="stat"><b id="oBooked">--</b><span>Booked</span></div>
+    </div>
+  </section>
+  <p class="muted" id="cycleNote"></p>
+  <p class="err" id="err"></p>
+  <p class="muted"><button class="btn" id="refresh" type="button">Refresh</button></p>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = "https://webswan-billing.netlify.app/.netlify/functions/rachel-count";
+
+  async function call(body) {
+    var tok = await window._auth.token();
+    var r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok }, body: JSON.stringify(body) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || "Request failed");
+    return j;
+  }
+
+  async function load() {
+    $("err").textContent = "";
+    try {
+      var j = await call({ action: "stats" });
+      var r = j.rachel || {}, o = j.rachelout || {};
+      $("rTotal").textContent = r.total || 0;
+      $("rAnswered").textContent = r.answered || 0;
+      $("rBooked").textContent = r.booked || 0;
+      $("rVoicemail").textContent = r.voicemail || 0;
+      $("rUnanswered").textContent = r.unanswered || 0;
+      $("oTotal").textContent = o.total || 0;
+      $("oAnswered").textContent = o.answered || 0;
+      $("oBooked").textContent = o.booked || 0;
+      $("cycleNote").textContent = "Billing cycle " + (j.cycle || "") + (j.syncedAt ? " · last synced " + new Date(j.syncedAt).toLocaleString() : "") + " -- counts reset each new Cartesia billing cycle, same as the Voice Studio Usage page.";
+    } catch (e) { $("err").textContent = e.message; }
+  }
+  $("refresh").onclick = load;
+
+  function doSignIn() { window._auth.signIn().catch(function () { $("gateMsg").textContent = "Sign-in didn't finish. Try again."; }); }
+  $("gateBtn").onclick = doSignIn;
+  var signed = false;
+  $("authBtn").onclick = function () { if (signed) window._auth.signOut(); else doSignIn(); };
+  window.addEventListener("auth", function (ev) {
+    signed = !!ev.detail.user;
+    $("authBtn").textContent = signed ? "Sign out" : "Sign in";
+    $("app").hidden = !ev.detail.ok;
+    $("gate").hidden = ev.detail.ok;
+    if (ev.detail.user && !ev.detail.ok) $("gateMsg").textContent = "This account doesn't have access.";
+    if (ev.detail.ok) load();
+  });
+})();
+</script>
+</body>
+</html>
