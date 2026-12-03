@@ -208,6 +208,13 @@ export default async (req) => {
     // Mariska's slice is the mirror image of Eva's: PUSH only (pull a Prospector lead she cherry-picked into
     // WorkPilot), never create/comment/assign -- ongoing lead notes and profiling stay Sebastien's job.
     if (by === "mariska" && kind !== "push") return { error: "Mariska can only push a Lead Prospector lead she can already see into WorkPilot, not " + kind + " one." };
+    // Tania, Dec 3 2026, her exact words: "jonathan needs to give me the orange code hot leads after he speaks
+    // to them if they want an appointment with me" -- Jonathan's slice is the narrowest of all three: ONE tag,
+    // ONE reason, after HE personally spoke to the prospect on his own compliance callback call. He still never
+    // profiles, never creates, assigns or pushes a lead, and never writes any other note -- Sebastien (and
+    // Jonathan's law paragraph work through Sebastien) still owns the rest of this. Sebastien messages him the
+    // leadId before the call (see Sebastien's brain), so Jonathan never has to invent one.
+    if (by === "linda" && (kind !== "comment")) return { error: "Jonathan can only flag a lead hot after speaking to them, not " + kind + " one." };
     const item = { id: "sq" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind, at: new Date().toISOString(), status: "pending", by };
     if (kind === "create") {
       const name = clean(f.name, 160).trim(), phone = clean(f.phone, 40).trim(), email = clean(f.email, 160).trim();
@@ -224,7 +231,8 @@ export default async (req) => {
       if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
       const text = clean(f.text, 3000).trim();
       if (!text) return { error: "Missing comment text." };
-      const tag = ["note", "research", "nextaction", "script", "approved"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
+      const tag = ["note", "research", "nextaction", "script", "approved", "hot"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
+      if (by === "linda" && tag !== "hot") return { error: "Jonathan can only use the hot tag -- flagging a lead that asked for an appointment with Tania, nothing else." };
       Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
     } else if (kind === "assign") {
       const leadId = clean(f.leadId || f.leadid, 80).trim();
@@ -1033,20 +1041,27 @@ Never invent a source that is not in the research above. If the research above c
       // Eva, Nov 23 (team.mjs job 15): the SAME ((LEAD COMMENT: ...)) directive, but only that one kind -- CRM-hygiene
       // flags only, never create/assign/push. Enforced twice: the regex below only even looks for it from her when
       // it's the COMMENT form, and queueSebastienAction itself rejects any other kind tagged by="eva".
-      // Reconfirmed Nov 23: Jonathan ("linda") is legal/compliance only -- never profiles, never writes a
-      // WorkPilot lead. This stays Sebastien's (and Eva's one narrow CRM-hygiene slice) alone.
+      // Reconfirmed Nov 23, narrowed Dec 3 2026: Jonathan ("linda") is still legal/compliance only -- never
+      // profiles, never creates/assigns/pushes a lead, and never writes any other note. His ONE exception, added
+      // Dec 3 (her exact words: "jonathan needs to give me the orange code hot leads after he speaks to them if
+      // they want an appointment with me"): after HIS OWN compliance callback call, if the prospect asks for an
+      // appointment with Tania directly, he flags that lead hot with the same ((LEAD COMMENT: ...)) form Eva uses
+      // for her CRM-hygiene slice -- enforced the same two ways: the regex below only looks for the COMMENT form
+      // from him, and queueSebastienAction rejects anything from him that isn't kind=comment, tag=hot.
       if (
         (agent === "sebastien" && /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:/i.test(outText)) ||
         (agent === "eva" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
+        (agent === "linda" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
         (agent === "mariska" && /\(\(\s*LEAD\s+PUSH\s*:/i.test(outText))
       ) {
-        const tagPattern = agent === "eva" ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
+        const tagPattern = (agent === "eva" || agent === "linda") ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
         const matches = [...outText.matchAll(tagPattern)];
         for (const m of matches.slice(0, 5)) {
           const kind = m[1].toLowerCase();
           const f = {};
           m[2].split("|").forEach((pair) => { const i = pair.indexOf("="); if (i > -1) f[pair.slice(0, i).trim().toLowerCase()] = pair.slice(i + 1).trim(); });
           if (agent === "eva") f.__by = "eva";
+          if (agent === "linda") f.__by = "linda";
           if (agent === "mariska") f.__by = "mariska";
           let note;
           try {
