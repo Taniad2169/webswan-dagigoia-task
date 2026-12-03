@@ -12,7 +12,7 @@ const KEY = "counts";
 // Tania, Dec 3 2026: "is there a way that we can get the person who started building with sentinel
 // at 50% their information to find out if we can help them" -- someone who gave Sentinell their
 // business name, phone/email etc but never reached "approved" or paid still has a real session
-// sitting in Blobs (sentinel-builder.mjs writes it as they go), kept for 30 days before
+// sitting in Blobs (sentinel-builder.mjs writes it as they go), kept for 90 days before
 // purgeOldSessions() in chat-privacy.mjs quietly deletes it (Tania's own Dec 1 rule: an abandoned
 // chat doesn't live forever). This reads those still-alive, not-yet-converted sessions that DO have
 // a phone or email on file -- nothing new is collected, this just surfaces what Sentinell already

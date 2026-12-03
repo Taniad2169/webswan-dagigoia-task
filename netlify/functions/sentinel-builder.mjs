@@ -16,6 +16,8 @@ const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" })
 // in short, she wants a COUNT of real conversations and the QUESTIONS people ask, with nothing that
 // identifies the person, and no abandoned chat left sitting in storage forever.
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
+// Tania, Dec 3 2026: refuse phone numbers/emails that can't be real, and ask again.
+import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 const newSessionId = () => "sv" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex");
@@ -79,7 +81,7 @@ Part 1 -- collect the design, ONE question at a time, reacting naturally (never 
 2. A one-line tagline or description of what they offer (what should the headline say).
 3. Their brand color -- when you ask this, a row of named color swatches pops up on their screen for them to tap, so NEVER ask for or require a hex code. Just ask what color they'd like in plain words ("what color feels right for your brand?"); they can tap a swatch or describe a color themselves ("ocean blue", "a warm red"), and either way you'll get back a name and/or hex code to use.
 4. Photos or custom graphics -- ask whether they'd rather upload up to 8 of their own photos/graphics themselves (there's a photo button right in the chat for this), or have WebSwan's team create custom graphics for them instead. If they want custom graphics, ask (in one natural question, not a form) what they're picturing -- what pieces they need (logo, banner, product shots, icons, etc.), the style, and any colors or ideas in mind -- and let them know clearly that custom graphics aren't ready immediately: they get created after the project is sent to the WebSwan team, as part of the build.
-5. A phone number or email so WebSwan can reach them about the page (at least one is required; if only phone was given, ask for an email too since the finished design gets sent by email).
+5. A phone number or email so WebSwan can reach them about the page (at least one is required; if only phone was given, ask for an email too since the finished design gets sent by email). Their contact details must be real: if a number or email looks made up (555 numbers, 123-456-7890, all the same digit, "test@test.com", a misspelled domain like gmial.com), kindly ask them to double-check it -- never put a made-up one in the STATE block and never treat it as collected. The system also rejects fake ones automatically.
 Once you have all five, summarize the design back to them in one short paragraph -- including that it'll come with SEO, UX/UI design, and (mention it as an option) a booking calendar -- and ask them to confirm it's right.
 Part 2 -- once they confirm the design, explain (in your own words, naturally, not a copy-paste script) that this now goes to Tania, WebSwan's founder and certified human web designer, who personally completes it. There are two ways to get the finished design -- ask which they'd prefer:
   (a) Set a free appointment with Tania. On the day of the appointment, the finished design is emailed to them, they make their payment and the project is completed together, then it moves forward to getting their domain. If they pick this, get a day and time that works for them AND which time zone they're in (Pacific, Eastern, Central or Mountain) -- ask both together, naturally.
@@ -432,9 +434,10 @@ export default async (req, context) => {
   // and card digits BEFORE anything is written down (chat-privacy.mjs). Best-effort and never awaited
   // in a way that could fail the visitor's reply.
   try { await logVisitorMessage(analyticsStore(), "sentinell-diy", message); } catch (e) {}
-  // Once every 24h, delete abandoned sessions older than 30 days (never a converted one -- those are
+  // Once every 24h, delete abandoned sessions older than 90 days (Tania, Dec 3 2026: was 30; she wants
+  // 90 so she has time to follow up with people who stopped mid-build) -- never a converted one, those are
   // real customers whose record lives in WorkPilot). Costs no extra scheduled invocation.
-  try { await purgeOldSessions(store, { prefix: "sess/", days: 30 }); } catch (e) {}
+  try { await purgeOldSessions(store, { prefix: "sess/", days: 90 }); } catch (e) {}
   session.messages.push({ role: "user", content: message });
   const history = session.messages.slice(-16);
 
@@ -445,6 +448,22 @@ export default async (req, context) => {
   const { clean: visibleText, state } = parseState(aiText);
   session.messages.push({ role: "assistant", content: aiText });
   session.messages = session.messages.slice(-16);
+
+  // Contact sanity check before anything is saved: a fake phone/email is dropped (so the chat can't
+  // be approved on it) and the visitor is asked again under Sentinell's reply.
+  const nudges = [];
+  if (state && typeof state === "object") {
+    const newPhone = clean(state.phone, 40);
+    if (newPhone && newPhone !== session.fields.phone) {
+      const c = checkPhone(newPhone, lang);
+      if (c.ok) state.phone = c.value; else { state.phone = ""; nudges.push(contactNudge("phone", lang)); }
+    }
+    const newEmail = clean(state.email, 160);
+    if (newEmail && newEmail.toLowerCase() !== String(session.fields.email || "").toLowerCase()) {
+      const c = await checkEmail(newEmail);
+      if (c.ok) state.email = c.value; else { state.email = ""; nudges.push(contactNudge("email", lang, c.suggest)); }
+    }
+  }
 
   if (state && typeof state === "object") {
     const dc = ["appointment", "pay"].includes(state.deliveryChoice) ? state.deliveryChoice : (session.fields.deliveryChoice || "");
@@ -508,7 +527,7 @@ export default async (req, context) => {
   await store.setJSON("sess/" + sessionId, session);
 
   return reply(200, {
-    reply: visibleText || "Got it.", sessionId, fields: session.fields, approved: session.approved, leadQueued: session.leadQueued,
+    reply: [visibleText || "Got it.", ...nudges].join("\n\n"), sessionId, fields: session.fields, approved: session.approved, leadQueued: session.leadQueued,
     payLink: session.payLink && !session.payLink.paid ? { url: session.payLink.url, amount: session.payLink.amount } : null,
     disclaimerText: session.payLink && !session.payLink.paid ? disclaimerText(session.payLink.amount) : null,
     founderTest: !!(session.payLink && session.payLink.founderTest),
