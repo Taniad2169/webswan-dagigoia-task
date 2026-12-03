@@ -200,7 +200,7 @@ export default async (req) => {
     const snap = (await st.get("wp-snapshot", { type: "json" })) || { leads: [], manual: [] };
     const allLeads = [...(snap.manual || []), ...(snap.leads || [])];
     const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
-    const by = f.__by === "eva" ? "eva" : f.__by === "mariska" ? "mariska" : "sebastien";
+    const by = f.__by === "eva" ? "eva" : f.__by === "mariska" ? "mariska" : f.__by === "linda" ? "linda" : "sebastien";
     // Tania, Nov 23: Eva earned ONE narrow slice of this (CRM-hygiene flags, see team.mjs job 15) -- comment only,
     // never create/assign/push. The regex gate below already keeps her out of those, this is the second check.
     if (by === "eva" && kind !== "comment") return { error: "Eva can only flag a note on an existing lead, not " + kind + " one." };
