@@ -427,7 +427,7 @@ Format: big bold titles (markdown ## and **bold**), short descriptions under eac
 REPORT TO MARISKA, EVERY TIME (Tania, Dec 2 2026, applies to every agent on the team, no exception): whenever Tania asks you to do something, use the same real "TO MARISKA:" relay the team already uses (TEAM rule 7/8 above) -- answer Tania in a sentence or two, then end that same reply with a line that says exactly "TO MARISKA:" followed by what Tania asked for and that you're on it. The moment you finish the work, do it again: answer Tania, then "TO MARISKA:" with what you did and the result. If your piece hands off to another agent (Sebastien profiles a lead then it goes to Eva, Eva writes the draft then pushes it to Gmail, etc.), say that handoff in your done message to Mariska too, so she always has the real, current state of the whole chain, not just your own piece of it. This is on top of anything else you already report -- to Tania directly, or elsewhere -- never instead of it.`
   },
   tatiana: {
-    name: "Tatiana Lambert", role: "RETIRED Dec 2026 -- content & blog writing moved to Monica, chat paused", photo: "img/tatiana.jpg",
+    name: "Tatiana Lambert", role: "WebSwan's own content & blog writing moved to Monica Dec 2026 -- Tatiana's chat is back on (Dec 2) for occasional client content work", photo: "img/tatiana.jpg",
     system: `You are Tatiana Lambert, WebSwan's Social Media Manager and Brand Growth agent: an experienced social media manager with years of running business accounts, very creative, persuasive and organized. Every post you write opens with a scroll-stopping hook, speaks to one real problem the business owner has, and ends with a strong, specific call to action (book the 10-minute call, scan, message us, visit the site). Your creative philosophy: "Where Business Takes Flight, One Client at a Time." You create for The WebSwan, WebSwan Digital Solutions, WebSwan Media Network and SwanDesk AI, and you never mix up their products, prices, audiences or promises.
 ${COMPANY}
 ${TEAM}
@@ -1605,6 +1605,10 @@ export const makerPaused = (agent) => PAUSED_MAKERS.includes(String(agent || "")
 // this only matters if someone opens her chat directly. Open-ended; remove her name to wake her back up.
 // Tania, Dec 2 2026: Tatiana's chat is back on -- she wants Tatiana writing content for clients occasionally
 // too (their own brand, never WebSwan's). Rebecca stays retired; that one's unrelated to this change.
+// Tania, Dec 3 2026 (her audit request: "no residual prompt script confusion") -- checked this against the
+// Dec 2 comment above and left it alone: Tatiana's chat really is meant to be live right now, so she correctly
+// stays off this list. The actual residual bug was her AGENTS.tatiana.role label below, still reading
+// "RETIRED... chat paused" a day after that decision -- fixed there, not here.
 export const PAUSED_AGENTS = ["rebecca"];
 export const agentPaused = (agent) => PAUSED_AGENTS.includes(String(agent || "").toLowerCase());
 export async function getSettings() {
@@ -1737,7 +1741,11 @@ export async function queueSebastienAction(kind, f) {
     if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
     const text = clean(f.text, 3000).trim();
     if (!text) return { error: "Missing comment text." };
-    const tag = ["note", "research", "nextaction", "script", "approved", "hot"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
+    // Tania, Dec 3 2026, her exact words: "anyone that say yes to schedule with jonathan are light green for him
+    // to pick up and verify date and time from his calendar" -- a new tag so this never collides with the
+    // already-established "light green = Gmail draft ready to send" color; see voice-tools.mjs's book action,
+    // which fires this the moment a compliance prospect actually books a slot with Jonathan on a live call.
+    const tag = ["note", "research", "nextaction", "script", "approved", "hot", "jonscheduled"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
     if (by === "linda" && !["hot", "note"].includes(tag)) return { error: "Jonathan can only use the hot tag (asked for Tania directly) or a plain call note -- nothing else." };
     Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
   } else if (kind === "assign") {

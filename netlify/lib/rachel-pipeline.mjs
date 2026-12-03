@@ -374,15 +374,18 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
       name: clean(name, 120), business: clean(business, 160), phone: clean(phone, 40), email: clean(email, 160), state: clean(state, 2).toUpperCase(),
       website: clean(website, 300), note: clean(note, 900), kind: kind || "compliance", callAt: c.callAt || nextRachelSlot(),
       emailText: clean(emailText, 3000), script: clean(script, 1800) || c.script || "", brief: clean(brief, 2400) || c.brief || "",
-      scriptBy: "sebastien", preparedAt: new Date().toISOString(), approved: false, approvedAt: null, notifiedAt: null
+      // Tania, Dec 3 2026, her exact words: "i don't need to give rachel the ok to call love she just need to
+      // follow the work flow" -- marking the lead Done IS her approval now; the separate "reply OK in Rachel's
+      // chat" gate (Nov 24) is gone. New records go straight to approved so rachel-followups.mjs dials them at
+      // the scheduled time with no extra step; anything already waiting under the old gate still needs it
+      // cleared by hand (or just re-mark that lead Done once to recreate it approved).
+      scriptBy: "sebastien", preparedAt: new Date().toISOString(), approved: true, approvedAt: new Date().toISOString(), notifiedAt: new Date().toISOString()
     });
     await st.setJSON("rachel-followups", list.slice(-500));
     const body = c.brief || ("SCRIPT:\n" + (c.script || fallbackRachelScript(c)));
     try { await addMessages("sebastien", [{ role: "agent", kind: "rachel_script", text: `## 📞 Prepared for Rachel (automatic -- lead sent, marked Done)\n${titleOf(c)}\n\n${body}` }]); } catch (e) {}
     try {
-      await addMessages("rachel", [{ role: "agent", kind: "rachel_approval", text: `## 📋 New call script for your OK\n${titleOf(c)}\n${c.phone} · Compliance lead → appointment with Jonathan · I call ${ptTime(c.callAt)} once you approve\n\n${body.replace(/^(CALLS \(Sebastien's screening\)|SCRIPT):/gm, "**$1:**")}\n\n➡️ Reply **OK** here to approve every script waiting, or **skip ${c.business || "practice name"}** to remove one. I only dial what you approve.` }]);
-      c.notifiedAt = new Date().toISOString();
-      await st.setJSON("rachel-followups", list.slice(-500));
+      await addMessages("rachel", [{ role: "agent", kind: "rachel_script", text: `## 📋 Script ready, call scheduled\n${titleOf(c)}\n${c.phone} · Compliance lead → appointment with Jonathan · I call ${ptTime(c.callAt)}, following this script:\n\n${body.replace(/^(CALLS \(Sebastien's screening\)|SCRIPT):/gm, "**$1:**")}` }]);
     } catch (e) {}
     return { ok: true, id: c.id, callAt: c.callAt };
   } catch (e) { return { ok: false, why: String(e.message || e).slice(0, 200) }; }

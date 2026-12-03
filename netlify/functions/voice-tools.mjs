@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { emailPractice, e164 } from "../lib/central.mjs";
 import { sanitizeCal, callScript, openSlots, pickChoices, say, slotAllowed, busyWindow, tzFor } from "../lib/cal.mjs";
+import { queueSebastienAction } from "../lib/team.mjs";
 
 const text = (s, status = 200) => new Response(s, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -83,6 +84,16 @@ export default async (req) => {
               subject: "Booked 10-minute compliance review", script: ["Booked 10-minute compliance review (they chose this time on a call).", practice && "Practice: " + practice, name && "Contact: " + name, email && "Email: " + email, note && "Notes: " + note].filter(Boolean).join(" ").slice(0, 900), lang: "en", status: "scheduled", createdAt: new Date().toISOString(), source: "booking" });
             await store.setJSON("callbacks", cbs.slice(-500));
           }
+          // Tania, Dec 3 2026, her exact words: "anyone that say yes to schedule with jonathan are light green
+          // for him to pick up and verify date and time from his calendar" -- the WorkPilot-side half of the
+          // same event that just put this on Jonathan's calendar above. Only fires when the booking tool was
+          // actually given a WorkPilot lead id (b.lead_id); silently skipped otherwise, same as this whole block.
+          try {
+            const leadId = clean(b.lead_id, 60);
+            if (leadId) {
+              await queueSebastienAction("comment", { leadId, tag: "jonscheduled", text: `Prospect said yes on the call to an appointment with Jonathan: ${say(start, leadTz)}${practice ? " · " + practice : ""}. Ready for his calendar pickup -- verify the day/time on his calendar.` });
+            }
+          } catch (e) {}
         }
       } catch (e) {}
     } catch (e) { return text("Booking didn't go through. Don't confirm a time. Tell them Tania will email them a link to pick a time, and confirm their best email."); }

@@ -111,6 +111,27 @@ If someone asks whether you are an AI, a robot, a computer or a recording:
 ${AI_END}`;
 const AI_AGENTS = [["rebecca", "WebSwan (Mariska Verna)"], ["rebecca_es", "WebSwan (Mariska Verna)"], ["monica", "WebSwan Digital Solutions"], ["monica_es", "WebSwan Digital Solutions"], ["george", "WebSwan Digital Solutions"], ["george_es", "WebSwan Digital Solutions"], ["alek", "The WebSwan"], ["alek_es", "The WebSwan"], ["alek_pt", "The WebSwan"]];
 
+// Tania, Dec 3 2026, her exact words: "jenna can't be talking over phone rings or recording out loud she
+// needs to keep her thoughts to herself someone hang up on her today because she was talking to herself when
+// the phone was ringing by the time the person answered she was still talking to herself" -- and, team-wide:
+// "make sure when they ask a question they shutup to wait for the answer if the person is talking they don't
+// cut them off they listen and answer accordingly they ask one question at a time" plus the name-handling fix
+// ("if the person says doctor thomas office this is barbara... they need to greet by the name hi barbara and
+// REMEMBER the person's name so they don't have to ask who am i speaking with"). Jenna has no script of her
+// own synced from this codebase at all (she runs on her own floating/objective brain, not CALL_BLOCKS), so a
+// marked, additive block via syncBlock is the only way to actually reach her -- it changes nothing else about
+// her prompt. The other agents already have most of this in their own HOW/SCRIPT text (see call-scripts.mjs);
+// this is reinforcement for them and the one real fix for her.
+const MANNERS_START = "### CALL MANNERS (WebSwan)", MANNERS_END = "### END CALL MANNERS";
+const CALL_MANNERS = `${MANNERS_START}
+This wins over anything else in your prompt that conflicts with it.
+1. SILENT UNTIL THEY'VE ACTUALLY ANSWERED AND GREETED YOU. Say nothing at all -- not a greeting, not a thought, not a word -- while the phone is ringing, during hold music, menus, recordings, or before a live person has spoken first. Wait for them to say "Hello" or their own greeting, THEN start. Never think out loud or rehearse your opening while the call is connecting; if you have nothing to say yet, say nothing.
+2. ONE QUESTION AT A TIME, THEN STOP AND WAIT. Ask one thing, then go silent until they answer it in full. Never ask a second question before they've answered the first, and never stack two questions in the same turn.
+3. NEVER TALK OVER THEM. The moment they start speaking, you stop -- even mid-word. Let them finish completely before you say anything back, and answer what they actually said, not what you expected them to say.
+4. USE THE NAME THEY ALREADY GAVE YOU. If the person tells you their name when they answer (for example "Doctor Thomas's office, this is Barbara"), you already have it -- greet them by it ("Hi Barbara") and never ask "who am I speaking with" later in the call. Only ask that question once, if you truly never caught a name, right before your closing line: ask, pause, let them answer, then say "Thank you, [their name], for your time" before your last line.
+${MANNERS_END}`;
+const MANNERS_AGENTS = ["jenna", "rebecca", "rebecca_es", "monica", "monica_es", "george", "george_es", "alek", "alek_es", "alek_pt"];
+
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
   const s = getStore({ name: "voice-studio", consistency: "strong" });
@@ -123,6 +144,7 @@ export default async () => {
   // Tania, Nov 9: the Brain page is the master. This only fills in a missing block; it never changes what is already there.
   for (const k of Object.keys(CALL_BLOCKS)) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
+  for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
   const cal = sanitizeCal(await s.get("calendar", { type: "json" })), secret = await s.get("cal-secret");
   if (!cal.scriptUrl || !secret) return new Response("email bridge not connected · rules " + rules);
   const to = String(process.env.RACHEL_NOTIFY_EMAIL || "thewebswann@gmail.com").trim();
