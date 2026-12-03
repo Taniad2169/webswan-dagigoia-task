@@ -617,7 +617,13 @@ working well; keep both exactly as they are. These fix the parts that were not w
    the call is in: thank them by name, then "Rachel will be following up to set an appointment with [the
    doctor's or attorney's name] to go over the findings and the solutions to prevent state penalty and
    lawsuit." Do not drift into your own improvised version of this, in either language -- this exact close,
-   every time.`;
+   every time
+13. NAME RETENTION -- IF THEY ALREADY GAVE IT, YOU HAVE IT (Tania, Dec 2 2026). People often give their name
+   unprompted right at the greeting -- "Hi, this is Maria" or "Smith and Associates, this is John speaking."
+   That IS their name. Actually listen for it being stated naturally, not only when you explicitly ask "who am
+   I speaking with" -- step 4 already tells you to skip that question if you have the name from the greeting,
+   but you have to have actually caught it first. If a name was given anywhere earlier on the call, in any
+   form, never ask for it again later.`;
 
 const JENNA_CORRECTIONS = `
 
@@ -673,7 +679,12 @@ that part worked. These fix what didn't:
    never something to decline. Give Rachel's -- (316) 248-6839, slowly, repeated once -- same as anywhere else
    in this script, then keep going naturally toward the email: something like "Sure, it's (316) 248-6839 --
    that's Rachel, she can go over it. And while I have you, what's the best email to send the findings to?"
-   Taking the callback number and still getting the email are not either/or -- do both.`;
+   Taking the callback number and still getting the email are not either/or -- do both
+9. NAME RETENTION -- IF THEY ALREADY GAVE IT, YOU HAVE IT (Tania, Dec 2 2026). People often give their name
+   unprompted right at the greeting -- "Hi, this is Maria" or "Dr. Herman's office, this is John speaking."
+   That IS their name. Actually listen for it being stated naturally, not only when you explicitly ask "who am
+   I speaking with" -- the point of not inventing a name (rule 2 above) is matched by not losing a real one
+   either: if a name was given anywhere earlier on the call, in any form, never ask for it again later.`;
 
 const CALLBACK_POLICY = `
 
