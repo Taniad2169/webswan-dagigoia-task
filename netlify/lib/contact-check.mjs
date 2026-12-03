@@ -30,7 +30,7 @@ export function checkPhone(raw, lang) {
   const area = d.slice(0, 3), exch = d.slice(3, 6), line = d.slice(6);
   if (!/^[2-9]\d\d$/.test(area) || /^[2-9]11$/.test(area)) return { ok: false, reason: "area" };
   if (!/^[2-9]\d\d$/.test(exch) || /^[2-9]11$/.test(exch)) return { ok: false, reason: "exchange" };
-  if (exch === "555") return { ok: false, reason: "fictional" };
+  if (exch === "555" || area === "555") return { ok: false, reason: "fictional" };
   if (/^(\d)\1{9}$/.test(d) || /^(\d)\1{6}$/.test(exch + line)) return { ok: false, reason: "pattern" };
   if ("01234567890".includes(d) || "98765432109".includes(d)) return { ok: false, reason: "pattern" };
   if (line === "0000" && /^(\d)\1\1$/.test(exch)) return { ok: false, reason: "pattern" };

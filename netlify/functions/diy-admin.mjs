@@ -4,6 +4,10 @@
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { readChatStats } from "../lib/chat-privacy.mjs";
+// Tania, Dec 3 2026: don't show her test/fake sessions (555 numbers, @example.com) in the stuck
+// list -- those aren't real people to call, they're QA runs. Same check Sentinell itself uses to
+// refuse fake contact info going forward; this just also keeps old test sessions out of the list.
+import { checkPhone, checkEmail } from "../lib/contact-check.mjs";
 
 const store = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" });
@@ -35,6 +39,9 @@ async function stuckSessions() {
     const converted = !!(s.approved || s.leadQueued || (s.payLink && s.payLink.paid));
     if (converted) continue; // already a real lead in WorkPilot -- that's the right home for it, not this list
     if (!f.phone && !f.email) continue; // nothing to reach them with
+    const realPhone = f.phone ? checkPhone(f.phone).ok : false;
+    const realEmail = f.email ? (await checkEmail(f.email, { dnsCheck: false })).ok : false;
+    if (!realPhone && !realEmail) continue; // both look fake (test data, QA runs) -- not a real lead
     out.push({
       businessName: f.businessName || "(no business name yet)", phone: f.phone || "", email: f.email || "",
       percent: sessionProgress(f), deliveryChoice: f.deliveryChoice || "", createdAt: s.createdAt || "", updatedAt: s.updatedAt || ""
