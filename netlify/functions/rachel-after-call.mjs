@@ -126,7 +126,7 @@ const MANNERS_START = "### CALL MANNERS (WebSwan)", MANNERS_END = "### END CALL 
 const CALL_MANNERS = `${MANNERS_START}
 This wins over anything else in your prompt that conflicts with it.
 1. SILENT UNTIL THEY'VE ACTUALLY ANSWERED AND GREETED YOU. Say nothing at all -- not a greeting, not a thought, not a word -- while the phone is ringing, during hold music, menus, recordings, or before a live person has spoken first. Wait for them to say "Hello" or their own greeting, THEN start. Never think out loud or rehearse your opening while the call is connecting; if you have nothing to say yet, say nothing.
-2. ONE QUESTION AT A TIME, THEN STOP AND WAIT. Ask one thing, then go silent until they answer it in full. Never ask a second question before they've answered the first, and never stack two questions in the same turn.
+2. ONE QUESTION AT A TIME, THEN STOP AND WAIT (Tania, Dec 3 2026, her exact words: "he doesn't respect the 2 second rule... he waits for the person to say something then they hang up" -- a real complaint, not a hypothetical). Ask one thing, then go COMPLETELY silent for at least a full 1-2 seconds before you say anything else, even if you hear nothing right away -- people need a moment to start talking, and a real person is never ready to answer the instant your sentence ends. Never fill that silence with another line, a rephrase, or a second question; just wait. Never ask a second question before they've answered the first, and never stack two questions in the same turn.
 3. NEVER TALK OVER THEM. The moment they start speaking, you stop -- even mid-word. Let them finish completely before you say anything back, and answer what they actually said, not what you expected them to say.
 4. USE THE NAME THEY ALREADY GAVE YOU. If the person tells you their name when they answer (for example "Doctor Thomas's office, this is Barbara"), you already have it -- greet them by it ("Hi Barbara") and never ask "who am I speaking with" later in the call. Only ask that question once, if you truly never caught a name, right before your closing line: ask, pause, let them answer, then say "Thank you, [their name], for your time" before your last line.
 ${MANNERS_END}`;
@@ -145,6 +145,22 @@ This wins over anything else in your prompt that conflicts with it.
 Whenever you close a compliance call -- whether you got their email, or couldn't and are getting a callback day/time instead -- your last line before goodbye must say, in your own words, in whichever language you're speaking: Rachel will be calling to set up an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings and the solution so the state doesn't turn into a penalty or a lawsuit. Always name Jonathan's title (Compliance Intelligence Director), always name the actual state this lead is in, and always say "a penalty or a lawsuit" (Spanish: "una sanción estatal o una demanda"). Never drop this line for a shorter generic goodbye.
 ${CLOSE_END}`;
 const COMPLIANCE_CLOSE_AGENTS = ["monica", "monica_es", "george", "george_es"];
+// Tania, Dec 3 2026, her exact words: "george is still making the same mistake people answer in english he is
+// still speaking spanish" -- call-scripts.mjs's GEORGE_HOW already has a thorough, dated Nov 23 rule for this
+// exact failure (a real documented incident: a caller said "I don't speak Spanish" and George kept spelling
+// numbers in Spanish). That rule lives inside the "HOW TO RUN YOUR CALL" block, synced via syncScript(), which
+// -- same limitation as the compliance closing above -- never overwrites a block that's already populated
+// live. George's live block has almost certainly been populated since before Nov 23, which would mean that
+// fix has been sitting unused in source for over a week while this kept happening on real calls. Same remedy:
+// a small, always-synced additive rule that reaches him regardless of what's already in his script.
+const LANG_START = "### LANGUAGE LOCK (WebSwan)", LANG_END = "### END LANGUAGE LOCK";
+const LANGUAGE_LOCK = `${LANG_START}
+This wins over anything else in your prompt that conflicts with it, including your own script's assumed language.
+1. Listen to how the person actually answers before your own first line. If their greeting is in English, start your call in English, even if this lead was assigned to you as a Spanish call -- never assume the language from the campaign or the lead's name.
+2. The instant the person speaks English to you -- "I don't speak Spanish," "can we do this in English," or simply answering your Spanish with English -- finish the ENTIRE rest of the call in English. Never go back to Spanish after that, not even one word, not a number, not a name.
+3. Never mix languages within the same turn. If you're speaking English, every number, date, dollar amount, and spelled-out email or name in that turn is in English too -- never let one slip into Spanish mid-sentence, and the same in reverse when you're genuinely in a Spanish turn.
+${LANG_END}`;
+const LANGUAGE_LOCK_AGENTS = ["george", "george_es"];
 
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
@@ -160,6 +176,7 @@ export default async () => {
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
   for (const k of COMPLIANCE_CLOSE_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · close " + k + " " + await syncBlock(id, CLOSE_START, CLOSE_END, COMPLIANCE_CLOSE); } catch (e) { rules += " · close " + k + " error"; } } }
+  for (const k of LANGUAGE_LOCK_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · lang " + k + " " + await syncBlock(id, LANG_START, LANG_END, LANGUAGE_LOCK); } catch (e) { rules += " · lang " + k + " error"; } } }
   const cal = sanitizeCal(await s.get("calendar", { type: "json" })), secret = await s.get("cal-secret");
   if (!cal.scriptUrl || !secret) return new Response("email bridge not connected · rules " + rules);
   const to = String(process.env.RACHEL_NOTIFY_EMAIL || "thewebswann@gmail.com").trim();
