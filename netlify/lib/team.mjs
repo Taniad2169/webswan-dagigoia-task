@@ -1306,7 +1306,17 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
     }
     if (!r.ok) throw new Error("Claude: " + lastErr);
   }
-  return { text: (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n"), provider: p };
+  // Tania, Dec 3 2026 ("claude should have credit i added last week, only 1 or 2 of them are using claude"):
+  // Sentinel is the one "claude-only" agent (strict mode, no fallback), and this was coming back as a plain
+  // 200 OK with zero text content -- upstream in askAI() that just logs as "returned no text", which reads
+  // like a credits/outage problem but isn't one (the key is good, the call succeeded). Log the real shape of
+  // a textless-but-successful response once, so the next time this happens we have stop_reason and the actual
+  // content block types to go on instead of guessing.
+  const claudeText = (j.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  if (!claudeText.trim()) {
+    console.log("Claude 200 OK but no text content -- stop_reason:", j.stop_reason, "block types:", (j.content || []).map((c) => c.type).join(",") || "(none)", "model:", j.model);
+  }
+  return { text: claudeText, provider: p };
 }
 
 // Web research for briefings and Jonathan (Brave Search). Returns [{ title, url, snippet }].
