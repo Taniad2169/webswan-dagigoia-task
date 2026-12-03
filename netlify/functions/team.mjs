@@ -162,6 +162,20 @@ async function verifyOwnerEither(req) {
   catch (e) { return await verifyVoiceStudioOwner(req); }
 }
 
+// Tania, Dec 2 2026 ("Jacob Kirsch, we should not call anymore because that's a do not call. So we
+// should not be doing email or anything for him"): a lead she's marked do-not-call/unsubscribed must
+// be refused at the backend, not just by the UI button-click guards in Daily-task's evaReady()/
+// sebastienLavenderReady(). Checks every text field WorkPilot actually sends for a lead, using the
+// same "do not call" / "unsubscribe" language already trusted elsewhere in this codebase
+// (ai-calls-workpilot.mjs's outcome() categorizer, voice-calls.mjs's DNC regex).
+const DNC_RE = /do\s*not\s*call|don'?t\s*call\s*(me|us|her|him|them)?|take\s*(me|us)\s*off|remove\s*(me|us|our)|stop\s*calling|unsubscrib/i;
+function leadIsDoNotCall(lead) {
+  const hay = [lead.category, lead.status, lead.notes, lead.myNotes, lead.comment, lead.findings, lead.tag, lead.tags]
+    .map((x) => clean(Array.isArray(x) ? x.join(" ") : x, 2000)).join(" ");
+  return DNC_RE.test(hay) || lead.unsubscribed === true || lead.doNotCall === true || lead.dnc === true;
+}
+
+
 export default async (req) => {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
@@ -1480,6 +1494,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
     // chat, no 90-second queue poll. Synchronous: WorkPilot applies the returned script to the lead itself.
     if (b.action === "sebastien_profile_lead") {
       const lead = b.lead || {};
+      if (leadIsDoNotCall(lead)) return reply(403, { error: "This lead is marked do-not-call/unsubscribed -- Sebastien will not profile, call, or email them." }, origin);
       const name = clean(lead.contact || lead.name, 160).trim();
       const business = clean(lead.business || lead.company, 200).trim();
       if (!name && !business) return reply(400, { error: "Need at least a name or a business name to profile this lead." }, origin);
@@ -1521,6 +1536,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
     // the existing auto-handoff (Eva -> Sebastien writes Rachel's script -> Rachel calls next day 8am PT).
     if (b.action === "sebastien_draft_email") {
       const lead = b.lead || {};
+      if (leadIsDoNotCall(lead)) return reply(403, { error: "This lead is marked do-not-call/unsubscribed -- Sebastien will not draft an email to them." }, origin);
       const to = clean(lead.to || lead.email, 200).trim();
       const name = clean(lead.contact || lead.name, 160).trim();
       const business = clean(lead.business || lead.company || lead.practice, 200).trim();
