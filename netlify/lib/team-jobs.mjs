@@ -901,6 +901,21 @@ async function agentReply(agent, hop = 0) {
   if (agent === "sebastien" && /lead|huddle|prospect|workpilot|approach|jenna/i.test(String(last.text || ""))) {
     try { const { leadsBrief } = await import("./call-data.mjs"); const lb = await leadsBrief(14000); if (lb) extra += "\n\n" + lb; } catch (e) {}
   }
+  // Tania, Dec 3 2026 ("Mariska and eva should have all access on WP Mariska should be able to see all
+  // highlighted colors in my WP"): in live chat (team.mjs) Mariska already gets the full leads brief when
+  // Tania's own message mentions leads/WorkPilot -- but a RELAYED message (e.g. Eva: "TO MARISKA: ...") or any
+  // other background-triggered reply runs through agentReply() here, which never attached it. That gap is why
+  // Mariska couldn't tell Eva which leads were light green or what was in the work-plan list. Always attach it
+  // for her here -- unconditional, not keyword-gated, since a teammate's question about a lead rarely repeats
+  // the word "lead".
+  if (agent === "mariska") {
+    try {
+      const { leadsBrief } = await import("./call-data.mjs");
+      const lb = await leadsBrief(18000);
+      extra += lb ? "\n\n" + lb + "\nThis IS your WorkPilot access, every source including the Lead Prospector, with every lead's highlighted color (lightgrey/lightgreen/sky/lavender/orange) and Tania's notes. Never say you can't see WorkPilot or her leads. A teammate asking about a lead's color, status, or what's in the work-plan list -- answer from this data directly. Queuing a ((LEAD PUSH: ...)) only works when Tania is chatting with you directly, not in this background reply."
+        : "\n\n(WorkPilot hasn't sent its lead list yet: Tania just needs to open WorkPilot once, signed in, and it sends automatically. Say that in one line.)";
+    } catch (e) {}
+  }
   const notes = (((await st.get("brain-notes", { type: "json" })) || {})[agent] || []).map((n) => "- " + n.note).join("\n");
   const ans = await askAI(brainFor(s, agent), AGENTS[agent].system + (notes ? "\n\nTANIA'S COACHING NOTES:\n" + notes : "") + actionsHelp(agent) + (last.kind === "agentmsg" ? "\n\nThe last message is from a TEAMMATE, not Tania. Answer them directly and completely (your answer goes back to them automatically). Do your part now; ask another teammate only if you truly need them." : "") + "\nToday is " + ptDate() + ".", [...past, { role: "user", content: String(last.text || "") + extra }]);
   let outText = ans.text;
