@@ -3,7 +3,7 @@
 // and the 3-day "time to call" reminders after an audit email.
 import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote } from "./team.mjs";
-import { callScript, sanitizeCal } from "./cal.mjs";
+import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
@@ -15,6 +15,16 @@ export async function scriptCall(body) {
   const cal = sanitizeCal(await vs.get("calendar", { type: "json" })), secret = await vs.get("cal-secret");
   if (!cal.scriptUrl || !secret) throw new Error("Google isn't connected yet: set up the Calendar Bridge in Voice Studio first.");
   return callScript(cal, secret, body);
+}
+
+// Tania, Dec 3 2026: lead/prospect outreach drafts (audit emails, SwanDesk demos) go to her business inbox
+// (thewebswann@gmail.com) instead of her personal one -- same bridge setup, second deployment. Falls back to
+// the personal one automatically (see callMailScript) until she's deployed the business-inbox script.
+export async function scriptCallBiz(body) {
+  const vs = getStore({ name: "voice-studio", consistency: "strong" });
+  const cal = sanitizeCal(await vs.get("calendar", { type: "json" })), secret = await vs.get("cal-secret");
+  if (!cal.scriptUrl || !secret) throw new Error("Google isn't connected yet: set up the Calendar Bridge in Voice Studio first.");
+  return callMailScript(cal, secret, body);
 }
 
 const ptDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
@@ -790,7 +800,7 @@ async function evaQueue() {
         const subject = String(pkg.subject || "Your website audit report").slice(0, 200), body = String(pkg.body || "").trim();
         if (!body) throw new Error("Sebastien and Jonathan's content came out empty");
         const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
-        const r = await scriptCall({ action: "draft", to: pkg.to, subject, text: body, html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
+        const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: body, html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
         if (!r || !r.ok) throw new Error((r && r.error) || "Gmail gave no confirmation");
         Object.assign(it, { status: "done", subject, draftId: r.draftId || "", doneAt: new Date().toISOString(), error: "" });
         const fu = (await st.get("followups", { type: "json" })) || [];
@@ -824,7 +834,7 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const subject = String(j.subject || pkg.subject || "Your website audit report").slice(0, 200), body = String(j.body || pkg.body || "").slice(0, 30000).trim();
       if (!body) throw new Error("the email came out empty");
       const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
-      const r = await scriptCall({ action: "draft", to: pkg.to, subject, text: body, html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
+      const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: body, html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gmail gave no confirmation");
       // Tania, Nov 16: "she's supposed to send an email and be able to book it in my calendar as well" -- Eva's queue only
       // ever drafted the email; it never booked. Now, when Tania's notes give a day and time, Eva books it on her Google

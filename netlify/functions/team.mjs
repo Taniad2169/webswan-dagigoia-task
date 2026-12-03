@@ -5,7 +5,7 @@ import { getStore } from "@netlify/blobs";
 import { reply, cors, verifyOwner, ALLOWED_ORIGINS, OWNERS } from "../lib/auth.mjs";
 import { AGENTS, PROVIDERS, providerReady, askAI, brainFor, history, addMessages, getSettings, teamStore, readSite, siteStyle, webSearch, fmtResults, readPage, researchWeb, readImage, LIKE_JONATHAN, apolloLookup, formatApolloResult, clayLookup, intentSearch, formatIntentResult, makerPaused, agentPaused, PHONE, cart, phoneIds, liveScript, getNotes, getArchive, syncPhone, addBrainNote } from "../lib/team.mjs";
 import { readSwanBudget, formatSwanBudget, addSwanExpense, formatExpenseAdd } from "../lib/swan-budget.mjs";
-import { JOBS, scriptCall, getPlan, savePlan, targetMonth, videoStore, attachChatPicture, screenSourceFromText, hotLeadsRequested } from "../lib/team-jobs.mjs";
+import { JOBS, scriptCall, scriptCallBiz, getPlan, savePlan, targetMonth, videoStore, attachChatPicture, screenSourceFromText, hotLeadsRequested } from "../lib/team-jobs.mjs";
 import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } from "../lib/content360.mjs";
 import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
@@ -1286,7 +1286,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       }
       const pdf = b.pdfBase64 ? String(b.pdfBase64).replace(/^data:[^,]+,/, "") : "";
       if (pdf.length > 9_000_000) return reply(413, { error: "The PDF is too large to attach." }, origin);
-      const r = await scriptCall({ action: "draft", to, subject, text, html, pdfBase64: pdf, filename: clean(b.filename || "Website-Audit-Report.pdf", 120), fromName: "Tania | WebSwan Digital Solutions" });
+      const r = await scriptCallBiz({ action: "draft", to, subject, text, html, pdfBase64: pdf, filename: clean(b.filename || "Website-Audit-Report.pdf", 120), fromName: "Tania | WebSwan Digital Solutions" });
       if (!r || !r.ok || !r.draftId) return reply(502, { error: "Gmail didn't save the draft: " + ((r && r.error) || "no draft ID came back") }, origin);
       await addMessages("eva", [{ role: "agent", text: `## ✉️ Draft ready in Gmail\n**To:** ${to}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + clean(b.filename || "Website-Audit-Report.pdf", 120) : ""}\n\n${text}\n\n*Open Gmail → Drafts to review and send.*` }]);
       const fu = (await teamStore().get("followups", { type: "json" })) || [];

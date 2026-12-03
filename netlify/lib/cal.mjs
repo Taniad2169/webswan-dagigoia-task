@@ -9,7 +9,7 @@ export const STATE_TZ = { AL: "America/Chicago", AK: "America/Anchorage", AZ: "A
 const TZ_NAME = { "America/New_York": "Eastern", "America/Detroit": "Eastern", "America/Indiana/Indianapolis": "Eastern", "America/Chicago": "Central", "America/Denver": "Mountain", "America/Boise": "Mountain", "America/Phoenix": "Arizona", "America/Los_Angeles": "Pacific", "America/Anchorage": "Alaska", "Pacific/Honolulu": "Hawaii" };
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-export const DEFAULT_CAL = { scriptUrl: "", days: ["mon", "tue", "wed", "thu", "fri"], start: "09:00", end: "16:00", tz: "America/Los_Angeles", minutes: 10, gap: 10, noticeHours: 3, daysAhead: 5, title: "WebSwan onboarding with Tania (10 min)" };
+export const DEFAULT_CAL = { scriptUrl: "", mailScriptUrl: "", days: ["mon", "tue", "wed", "thu", "fri"], start: "09:00", end: "16:00", tz: "America/Los_Angeles", minutes: 10, gap: 10, noticeHours: 3, daysAhead: 5, title: "WebSwan onboarding with Tania (10 min)" };
 
 export function tzFor(stateOrTz) {
   const s = String(stateOrTz || "").trim();
@@ -48,16 +48,31 @@ export function sanitizeCal(c) {
   out.daysAhead = Math.max(1, Math.min(14, parseInt(out.daysAhead, 10) || 5));
   out.title = String(out.title || DEFAULT_CAL.title).slice(0, 120);
   out.scriptUrl = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(out.scriptUrl || "").trim()) ? String(out.scriptUrl).trim() : "";
+  // Tania, Dec 3 2026: "i want both email connected" -- thewebswann@gmail.com (her real business inbox) is a SECOND,
+  // separate Apps Script deployment (same code as the one below, same secret, just deployed from that other Google
+  // account), used only so Eva's lead/prospect outreach drafts land in her business inbox instead of her personal one.
+  // Calendar, tasks and Eva's own inbox reading/cleanup stay on the main scriptUrl above -- nothing there moves.
+  out.mailScriptUrl = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(String(out.mailScriptUrl || "").trim()) ? String(out.mailScriptUrl).trim() : "";
   return out;
 }
 
-export async function callScript(cal, secret, body) {
-  if (!cal.scriptUrl) throw new Error("The calendar isn't connected yet.");
-  const r = await fetch(cal.scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ secret }, body)), redirect: "follow" });
+async function callScriptUrl(url, secret, body) {
+  if (!url) throw new Error("The calendar isn't connected yet.");
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ secret }, body)), redirect: "follow" });
   const text = await r.text();
   let d; try { d = JSON.parse(text); } catch (e) { throw new Error("The calendar script didn't answer correctly (is it deployed as a web app for 'Anyone'?)."); }
   if (d.error) throw new Error("Calendar: " + d.error);
   return d;
+}
+
+export async function callScript(cal, secret, body) {
+  return callScriptUrl(cal.scriptUrl, secret, body);
+}
+
+// Tania's business inbox (thewebswann@gmail.com) bridge -- same script, same secret, a second deployment.
+// Falls back to the personal scriptUrl if she hasn't deployed the second one yet, so nothing breaks in the meantime.
+export async function callMailScript(cal, secret, body) {
+  return callScriptUrl(cal.mailScriptUrl || cal.scriptUrl, secret, body);
 }
 
 // every open start time in the next daysAhead allowed days, as Date objects
