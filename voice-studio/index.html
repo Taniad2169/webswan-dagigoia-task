@@ -2253,6 +2253,26 @@ function teamAgentsCard() {
 <script>
 /* ---------- 🧠 Brain: each phone agent's live Cartesia script, split into the parts Tania cares about ---------- */
 const BR = { agent: 'monica', text: '', loading: false, err: '', scriptExpiry: null, scriptExpireHours: 0 };
+// Tania, Dec 3 2026 ("george's free voice is female in studio, change that to the free male voice"): a small
+// voice-changer for whichever agent is open on the Brain page -- reuses the same 'voices' action the create-
+// agent form already calls (the one voice pool this whole app treats as free to use), plus the existing but
+// never-wired 'agent_voice' backend action that actually patches a live Cartesia agent's voice.
+const VC = { gender: 'masculine', voices: [], loading: false, picked: '' };
+async function vcLoad(gender) {
+  VC.gender = gender; VC.loading = true; VC.voices = []; render();
+  try { const r = await voiceApi({ action: 'voices', gender }); VC.voices = r.voices || []; VC.picked = (VC.voices[0] || {}).id || ''; }
+  catch (e) { toast(e.message); }
+  VC.loading = false; render();
+}
+async function vcApply() {
+  const sel = $('vcSelect'); const voiceId = sel ? sel.value : VC.picked;
+  if (!voiceId) return toast('Pick a voice first.');
+  const name = BR.agent[0].toUpperCase() + BR.agent.slice(1);
+  const label = (VC.voices.find(v => v.id === voiceId) || {}).name || voiceId;
+  if (!confirm('Switch ' + name + '\'s LIVE voice to "' + label + '"? Her/his next real call uses it.')) return;
+  try { await voiceApi({ action: 'agent_voice', agent: BR.agent, voiceId }); toast(name + '\'s voice is now "' + label + '".'); }
+  catch (e) { toast(e.message); }
+}
 const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel']];
 // Tania, Nov 15: how long a freshly-saved campaign script stays live before it clears itself (script box only —
 // personality, rebuttals and the rest of the prompt are never touched). 0 = no expiry (stays until she changes it).
@@ -2311,6 +2331,9 @@ function renderBrain(c) {
   const notes = brSection(t, "=== TANIA'S COACHING NOTES", '=== END OF TANIA');
   const box = (title, body, hint) => `<div class="card section"><h2 style="margin:0 0 6px">${title}</h2>${hint ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${hint}</p>` : ''}<div style="white-space:pre-wrap;font-size:14px;line-height:1.5;background:#f7fbfe;border:1px solid #e1edf5;border-radius:10px;padding:12px;max-height:340px;overflow:auto">${body ? esc(body) : '<span class="muted">(none)</span>'}</div></div>`;
   c.innerHTML = `<div class="row section"><p>Everything your phone agents know, straight from their live Cartesia voice. Pick an agent.</p><div class="toolbar">${BR_AGENTS.map(([k, n]) => `<button class="btn ${BR.agent === k ? '' : 'outline'} small" onclick="brLoad('${k}')">${n}</button>`).join('')}<button class="btn outline small" onclick="brLoad(BR.agent)">↻ Refresh</button></div></div>
+  <div class="card section"><h2 style="margin:0 0 6px">🎙️ Voice</h2><p class="muted" style="margin:0 0 8px;font-size:13px">Pick a gender to browse voices, then apply one to ${esc(BR.agent[0].toUpperCase() + BR.agent.slice(1))}'s live Cartesia agent.</p>
+  <div class="toolbar"><button class="btn ${VC.gender === 'masculine' ? '' : 'outline'} small" onclick="vcLoad('masculine')">Male voices</button><button class="btn ${VC.gender === 'feminine' ? '' : 'outline'} small" onclick="vcLoad('feminine')">Female voices</button></div>
+  ${VC.loading ? '<p class="muted">Loading voices…</p>' : VC.voices.length ? `<div class="toolbar" style="margin-top:8px;align-items:center"><select id="vcSelect">${VC.voices.map(v => `<option value="${esc(v.id)}">${esc(v.name)}${v.description ? ' — ' + esc(v.description.slice(0, 60)) : ''}</option>`).join('')}</select><button class="btn green small" onclick="vcApply()">Apply to ${esc(BR.agent)}</button></div>` : '<p class="muted">Press Male or Female voices to browse.</p>'}</div>
   ${BR.loading ? '<div class="card empty">Loading her brain…</div>' : BR.err ? `<div class="card empty">⚠️ ${esc(BR.err)}<br><br>Sign in with Google at the top, then press Refresh.</div>` : `
   ${box('💫 Personality', persona, 'How she sounds on every call (tone, confidence, natural delivery).')}
   ${BR.draft && BR.draft.agent === BR.agent && brDraftText() ? `<div class="card section" style="border:2px solid #f3d38a;background:#fffaf0" role="region" aria-label="Script coach suggestion"><h2 style="margin:0 0 6px">✦ Script coach suggestion <small class="muted" style="font-weight:400">not saved, not live</small></h2><p class="muted" style="margin:0 0 8px;font-size:13px">Compare it with her live script below. Putting it in the Script box does not save it. Her live script uses numbered lines in quotation marks with [PAUSE] between them, and Monica’s also holds the Spanish copy: “Replace” removes those unless you add them back.</p><div style="white-space:pre-wrap;font-size:14px;line-height:1.5;background:#fff;border:1px solid #f3d38a;border-radius:10px;padding:12px;max-height:260px;overflow:auto">${esc(brDraftText())}</div><div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn small" onclick="brDraftUse('add')">⬇ Add below her current script</button><button class="btn secondary small" onclick="brDraftUse('replace')">Replace the Script box with this</button><button class="btn outline small" onclick="brDraftDrop()">✕ Dismiss</button></div></div>` : ''}
