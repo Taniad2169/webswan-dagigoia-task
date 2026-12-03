@@ -6,7 +6,43 @@ import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { readChatStats } from "../lib/chat-privacy.mjs";
 
 const store = () => getStore({ name: "diy-analytics", consistency: "strong" });
+const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" });
 const KEY = "counts";
+
+// Tania, Dec 3 2026: "is there a way that we can get the person who started building with sentinel
+// at 50% their information to find out if we can help them" -- someone who gave Sentinell their
+// business name, phone/email etc but never reached "approved" or paid still has a real session
+// sitting in Blobs (sentinel-builder.mjs writes it as they go), kept for 30 days before
+// purgeOldSessions() in chat-privacy.mjs quietly deletes it (Tania's own Dec 1 rule: an abandoned
+// chat doesn't live forever). This reads those still-alive, not-yet-converted sessions that DO have
+// a phone or email on file -- nothing new is collected, this just surfaces what Sentinell already
+// has before it ages out, so Tania can reach out herself. "progress" is a rough count of the build
+// questions answered (business name, color, graphics choice, contact info, delivery choice), not an
+// exact percentage.
+function sessionProgress(f) {
+  const steps = [!!f.businessName, !!f.color, !!f.graphicsChoice, !!(f.phone || f.email), !!f.deliveryChoice];
+  const done = steps.filter(Boolean).length;
+  return Math.round((done / steps.length) * 100);
+}
+async function stuckSessions() {
+  const st = diyStore();
+  const { blobs } = await st.list({ prefix: "sess/" });
+  const out = [];
+  for (const b of (blobs || [])) {
+    const s = await st.get(b.key, { type: "json" }).catch(() => null);
+    if (!s || !s.fields) continue;
+    const f = s.fields;
+    const converted = !!(s.approved || s.leadQueued || (s.payLink && s.payLink.paid));
+    if (converted) continue; // already a real lead in WorkPilot -- that's the right home for it, not this list
+    if (!f.phone && !f.email) continue; // nothing to reach them with
+    out.push({
+      businessName: f.businessName || "(no business name yet)", phone: f.phone || "", email: f.email || "",
+      percent: sessionProgress(f), deliveryChoice: f.deliveryChoice || "", createdAt: s.createdAt || "", updatedAt: s.updatedAt || ""
+    });
+  }
+  out.sort((a, b) => b.percent - a.percent || String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  return out.slice(0, 200);
+}
 
 export default async (req, context) => {
   const origin = req.headers.get("origin") || "";
@@ -16,6 +52,10 @@ export default async (req, context) => {
   try { await verifyOwner(req); } catch (e) { return reply(403, { error: "Not authorized." }, origin); }
 
   let body; try { body = await req.json(); } catch (e) { body = {}; }
+  if (body.action === "stuck") {
+    try { return reply(200, { sessions: await stuckSessions() }, origin); }
+    catch (e) { return reply(500, { error: "Couldn't read sessions just now." }, origin); }
+  }
   if (body.action !== "stats") return reply(400, { error: "Unknown action." }, origin);
 
   const cur = (await store().get(KEY, { type: "json" })) || { visit: 0, landingPage: 0, analysis: 0, compliance: 0 };

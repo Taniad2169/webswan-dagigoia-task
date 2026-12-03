@@ -63,6 +63,12 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
     </div>
     <p class="err" id="err"></p>
   </section>
+  <section class="card">
+    <h2>Stuck builds you can help finish</h2>
+    <p class="muted">People who gave Sentinell a phone or email but never finished or paid. A session like this ages out and disappears after 30 days with no activity, so reach out while it's still here.</p>
+    <div id="stuckList"></div>
+    <p class="err" id="stuckErr"></p>
+  </section>
   <p class="muted"><button class="btn" id="refresh" type="button">Refresh</button></p>
 </main>
 <script>
@@ -108,6 +114,25 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
     }).join("");
   }
 
+  function escH(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function drawStuck(list) {
+    var box = $("stuckList");
+    if (!list.length) { box.innerHTML = '<p class="muted">None right now -- nobody mid-build with contact info on file.</p>'; return; }
+    box.innerHTML = list.map(function (s) {
+      var tel = s.phone ? '<a href="tel:' + escH(s.phone.replace(/[^0-9+]/g, "")) + '">📞 ' + escH(s.phone) + '</a>' : "";
+      var mail = s.email ? '<a href="mailto:' + escH(s.email) + '">✉️ ' + escH(s.email) + '</a>' : "";
+      var when = s.updatedAt ? new Date(s.updatedAt).toLocaleString() : "";
+      return '<div class="card" style="margin-bottom:10px;padding:14px"><b>' + escH(s.businessName) + '</b> &middot; ' + s.percent + '% through'
+        + '<div class="muted" style="margin-top:4px">' + [tel, mail].filter(Boolean).join(" &middot; ") + '</div>'
+        + '<div class="muted" style="margin-top:4px">Last active ' + escH(when) + (s.deliveryChoice ? ' &middot; wanted to ' + (s.deliveryChoice === "pay" ? "pay now" : "book an appointment") : '') + '</div></div>';
+    }).join("");
+  }
+  async function loadStuck() {
+    $("stuckErr").textContent = "";
+    try { drawStuck((await call({ action: "stuck" })).sessions || []); }
+    catch (e) { $("stuckErr").textContent = e.message; }
+  }
+
   async function load() {
     $("err").textContent = "";
     try {
@@ -116,6 +141,7 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
       $("sinceNote").textContent = j.since ? ("Tracking since " + new Date(j.since).toLocaleDateString() + (j.updatedAt ? " · last updated " + new Date(j.updatedAt).toLocaleString() : "")) : "";
       drawPie(j);
     } catch (e) { $("err").textContent = e.message; }
+    loadStuck();
   }
   $("refresh").onclick = load;
 
