@@ -12,6 +12,7 @@ import { leadMemoryText } from "./lead-memory.mjs";
 
 const vs = () => getStore({ name: "voice-studio", consistency: "strong" });
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+const stripTeamRelay = (s) => String(s || "").replace(/(?:^|\n)[*_#>\s]*TO\s+[A-Za-z]+\s*:[\s\S]*$/i, "").trim();
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, n);
 export const titleOf = (c) => `**${c.name ? c.name + " — " : ""}${c.business || c.email || "Prospect"}**`;
 export const ptTime = (iso) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
@@ -313,8 +314,8 @@ Keep the whole answer under 2,000 characters.`;
     const scriptI = out.search(/SCRIPT:/i);
     return {
       subject: clean(subjM ? subjM[1] : "", 160),
-      findings: clean(findM ? findM[1] : "", 900),
-      script: clean(scriptI >= 0 ? out.slice(scriptI + 7) : out, 1800),
+      findings: clean(stripTeamRelay(findM ? findM[1] : ""), 900),
+      script: clean(stripTeamRelay(scriptI >= 0 ? out.slice(scriptI + 7) : out), 1800),
       brief: (screen ? "CALLS (Sebastien's screening): " + screen + "\n" : "") + out.slice(0, 2400),
       scan
     };
@@ -334,7 +335,7 @@ Research this for real (Perplexity / your own live web search; never invent a li
 - A real lawsuit or enforcement action under that law, with its own clickable source link, showing this actually happens in ${c.state || "their state"} -- not a hypothetical.
 Write 2 to 4 plain sentences, warm but direct, no legal-advice disclaimers, no headers -- just the paragraph itself, with the two clickable links inline. Never invent a statute, dollar figure, case name or link: if you can't confirm a real one, state the general risk plainly in your own words and leave out the unconfirmed specific instead of making one up.`;
     const a = await askAI(brainFor(s, "linda"), AGENTS.linda.system, [{ role: "user", content: ask }], 500);
-    return String((a && a.text) || "").replace(/```[a-z]*|```/g, "").trim().slice(0, 1400);
+    return stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).slice(0, 1400);
   } catch (e) { return ""; }
 }
 

@@ -101,6 +101,10 @@ async function reportFinished(store, list) {
     const summary = String(call.summary || "").trim();
     const text = "## 📞 Call report\n" + titleOf(c) + " · " + c.phone + "\n" + outcome + (summary ? "\n\n**Summary:** " + summary.slice(0, 700) : "") + (humans ? "\n\n**Last lines:**\n" + tr.slice(-6).join("\n").slice(0, 900) : "");
     try { await addMessages("rachel", [{ role: "agent", kind: "rachel_report", text }]); c.reportedAt = new Date().toISOString(); c.outcome = outcome.replace(/\*\*/g, ""); changed = true; } catch (e) {}
+    // Tania, Dec 3 2026, her exact words: "rachel makes the calls she let mariska know" -- her unread dot only
+    // ever watches Mariska's own chat (not Rachel's), so without this relay Tania would never see Rachel's call
+    // reports unless she happened to open Rachel's tab herself.
+    try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- call report):\n\n" + titleOf(c) + " \u00b7 " + c.phone + "\n" + outcome + (summary ? "\n\n**Summary:** " + summary.slice(0, 500) : "") }]); } catch (e) {}
   }
   return changed;
 }

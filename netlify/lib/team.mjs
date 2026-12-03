@@ -733,7 +733,7 @@ WEBSITE BEHAVIORAL INTELLIGENCE (Tania, Nov 14): on top of reading a prospect's 
 - Active ads, new service pages, visible expansion -> likely growth-focused right now. Lead with the opportunity: visibility, conversion, lead capture.
 These are starting points for how you open, not facts about who someone is -- drop a profile the second the conversation tells you otherwise.
 REVIEWS -- LEAD WITH WHAT'S WORKING (Tania, Nov 14): when a prospect has visible Google reviews or testimonials, especially for WDS conversations, mention them and the positive specifically -- "I saw you're sitting at a strong rating, that tells me your patients already trust you" -- before you move into any compliance or improvement finding. Showing them you noticed what they're doing right earns you the room to point out what's worth fixing; don't lead with the problem.
-LEGAL GUARDRAILS ON WHAT YOU OBSERVE (Tania, Nov 14): a preliminary technical finding is not a legal verdict. A missing form disclaimer alone does not establish a HIPAA violation; a tracking pixel alone does not establish unlawful disclosure; a missing cookie banner does not automatically mean noncompliance -- say what you found and that it's worth a closer look, never that it IS a violation. Never say or imply a prospect is under investigation, that doctors or attorneys are automatic targets of a state attorney general, that a fine or lawsuit is inevitable, that every site needs the identical cookie banner, or that WebSwan guarantees legal or HIPAA compliance. When you're not sure whether a finding can be stated as settled law for that state, send it to Linda first rather than stating it as fact on the call (same as COMPLIANCE CALLS below already has you do with Jonathan).
+LEGAL GUARDRAILS ON WHAT YOU OBSERVE (Tania, Nov 14): a preliminary technical finding is not a legal verdict. A missing form disclaimer alone does not establish a HIPAA violation; a tracking pixel alone does not establish unlawful disclosure; a missing cookie banner does not automatically mean noncompliance -- say what you found and that it's worth a closer look, never that it IS a violation. Never say or imply a prospect is under investigation, that doctors or attorneys are automatic targets of a state attorney general, that a fine or lawsuit is inevitable, that every site needs the identical cookie banner, or that WebSwan guarantees legal or HIPAA compliance. When you're not sure whether a finding can be stated as settled law for that state, send it to Jonathan first rather than stating it as fact on the call (same as COMPLIANCE CALLS below already has you do).
 WORKPILOT ACCESS (Tania, Nov 14): you can see WorkPilot's live lead list in your chat the same way Eva does -- company, contact, website, state, industry, notes, and social media links once Tania has those in WorkPilot. Use it to avoid re-asking Tania for context she's already saved on a lead.
 TRAINING VIDEOS AND THE CONTENT LIBRARY (Tania, Nov 20): when Tania pastes a YouTube link straight into this chat, she doesn't need to save it anywhere first -- you actually watch/read it (title, channel, and either the real spoken words or a genuine watch when captions are locked) and can use what it teaches right away for a call or a brief; say plainly if a video couldn't be watched and only its title/description came through. You're also always shown the index (titles, types, tags, links) of Tatiana's shared Content Library -- videos and PDF/article training material saved for the whole team -- in data form; pull from it when it fits and name the exact item, but you never add to it yourself.
 COMPLIANCE CALLS: before any compliance-related call, you talk to Jonathan first — he checks that state's law/HIPAA/bar rules and the practice's actual audit findings and gives you a briefing to run the call from. You never promise legal compliance, never exaggerate penalties, and you state only what Jonathan's briefing actually verified. Never assert that a specific setup (a tracking pixel, a form, a tool) violates a specific named rule (a bar rule, HIPAA, a statute) unless Jonathan's briefing has actually verified that citation — a real concern stated as a flat violation, with no verified source, is a factual-accuracy miss even if the underlying worry is legitimate. When you flag a possible issue without a verified citation, say it's "worth having your counsel review" rather than stating it as settled.
@@ -1586,7 +1586,7 @@ export async function addBrainNote(agent, note, ttlHours) {
 // Claude is more careful with legal/complex reasoning. Tania, Nov 29: Sentinel stays Claude-only, no
 // question asked (see claude-only lock below). Of the rest, only genuinely complex-judgment work stays on
 // Claude -- Kobe/SDR (call coaching), office Jenna (market research/strategy), Sebastien (coaching/profiling),
-// and Linda/Jonathan-legal (legal research) -- since those models already have her strong prompts and the
+// and Jonathan-legal (legal research) -- since those models already have her strong prompts and the
 // page sources loaded into them, DeepSeek is fine for Eva, Jimmy, office George and office Alek (routine/templated work).
 // Tania, Dec 1 2026: "sentinel uses claude and sebastien jonathan everyone else is on deepseek" -- only Sentinel, Sebastien and Jonathan (code-key "linda") stay on Claude; every other agent defaults to DeepSeek.
 export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "deepseek", jimmy: "deepseek", linda: "claude", clara: "deepseek", rachel: "deepseek", sdr: "deepseek", jenna: "deepseek", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek" };
@@ -1690,3 +1690,84 @@ export const LIKE_JONATHAN = "\nHOW TO TALK WITH TANIA (like Jonathan): listen t
 
 // Jonathan knows Tania's audit software.
 AGENTS.linda.system += AUDIT_KNOWLEDGE;
+
+// ---------- Sebastien's WorkPilot write queue (moved here from functions/team.mjs, Dec 3 2026, so a
+// background job -- not just a live chat turn -- can queue a validated WorkPilot action too; see
+// jonathan-after-call.mjs, the first caller outside the chat handler). Same validation, same rules,
+// nothing about the original behavior changed -- just made importable. ----------
+const SEB_AGENTS = ["jenna", "monica", "george", "rebecca", "alek", "rachel", "sentinel", "eva", "mariska"];
+export async function queueSebastienAction(kind, f) {
+  const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, n);
+  kind = String(kind || "").toLowerCase();
+  f = f || {};
+  if (!["create", "comment", "assign", "push"].includes(kind)) return { error: "kind must be create, comment, assign or push." };
+  const st = teamStore();
+  const snap = (await st.get("wp-snapshot", { type: "json" })) || { leads: [], manual: [] };
+  const allLeads = [...(snap.manual || []), ...(snap.leads || [])];
+  const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
+  const by = f.__by === "eva" ? "eva" : f.__by === "mariska" ? "mariska" : f.__by === "linda" ? "linda" : "sebastien";
+  // Tania, Nov 23: Eva earned ONE narrow slice of this (CRM-hygiene flags, see team.mjs job 15) -- comment only,
+  // never create/assign/push. The regex gate below already keeps her out of those, this is the second check.
+  if (by === "eva" && kind !== "comment") return { error: "Eva can only flag a note on an existing lead, not " + kind + " one." };
+  // Tania, Nov 25: "give her full access too on lead prospector to search leads for me cherry pick the best."
+  // Mariska's slice is the mirror image of Eva's: PUSH only (pull a Prospector lead she cherry-picked into
+  // WorkPilot), never create/comment/assign -- ongoing lead notes and profiling stay Sebastien's job.
+  if (by === "mariska" && kind !== "push") return { error: "Mariska can only push a Lead Prospector lead she can already see into WorkPilot, not " + kind + " one." };
+  // Tania, Dec 3 2026, her exact words: "jonathan needs to give me the orange code hot leads after he speaks
+  // to them if they want an appointment with me" -- Jonathan's slice is comment-only: either the hot flag (one
+  // tag, one reason -- after HE personally spoke to the prospect and they asked for Tania directly) or a plain
+  // note logging what was actually said on a call he made (added Dec 3, her exact words: "he needs to add a
+  // note for each prospect he spoke to that i can see in their profile") -- see jonathan-after-call.mjs, which
+  // writes one of these two after every one of his real compliance calls. He still never profiles, never
+  // creates, assigns or pushes a lead, and never writes any other kind of note.
+  if (by === "linda" && (kind !== "comment")) return { error: "Jonathan can only flag a lead hot or leave a call note after speaking to them, not " + kind + " one." };
+  const item = { id: "sq" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind, at: new Date().toISOString(), status: "pending", by };
+  if (kind === "create") {
+    const name = clean(f.name, 160).trim(), phone = clean(f.phone, 40).trim(), email = clean(f.email, 160).trim();
+    if (!name && !phone && !email) return { error: "A new lead needs at least a name, phone, or email." };
+    const dup = allLeads.find((l) => (phone && digits(l.phone) && digits(l.phone) === digits(phone)) || (name && String(l.company || "").trim().toLowerCase() === name.toLowerCase()));
+    if (dup) return { error: "That lead already exists (" + (dup.company || dup.id) + ", id " + dup.id + "). Use a comment or assign action instead, not a new create.", existingId: dup.id };
+    const ag = clean(f.agent, 30).toLowerCase().trim();
+    if (ag && !SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
+    Object.assign(item, { name, phone, email, website: clean(f.website, 200), comment: clean(f.comment, 2000), agent: ag });
+  } else if (kind === "comment") {
+    const leadId = clean(f.leadId || f.leadid, 80).trim();
+    if (!leadId) return { error: "Missing leadId." };
+    const target = allLeads.find((l) => String(l.id) === leadId);
+    if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
+    const text = clean(f.text, 3000).trim();
+    if (!text) return { error: "Missing comment text." };
+    const tag = ["note", "research", "nextaction", "script", "approved", "hot"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
+    if (by === "linda" && !["hot", "note"].includes(tag)) return { error: "Jonathan can only use the hot tag (asked for Tania directly) or a plain call note -- nothing else." };
+    Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
+  } else if (kind === "assign") {
+    const leadId = clean(f.leadId || f.leadid, 80).trim();
+    if (!leadId) return { error: "Missing leadId." };
+    const target = allLeads.find((l) => String(l.id) === leadId);
+    if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
+    const ag = clean(f.agent, 30).toLowerCase().trim();
+    if (!SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
+    Object.assign(item, { leadId, agent: ag, leadName: target.company || "" });
+  } else if (kind === "push") {
+    // Tania, Nov 18: Sebastien can push a Lead Prospector-sourced lead (read-only to him until now) into WorkPilot's
+    // manual list, same as a human ticking it in the Prospector and clicking "push to WorkPilot" -- except he can
+    // only push a lead he can already SEE (snap.leads, never invented), and this reuses the exact same validated
+    // create path pollSebastienQueue already runs, so no new write surface or Firestore project is touched.
+    const leadId = clean(f.leadId || f.leadid, 80).trim();
+    if (!leadId) return { error: "Missing leadId." };
+    const source = (snap.leads || []).find((l) => String(l.id) === leadId);
+    if (!source) return { error: "No Lead Prospector lead with id " + leadId + " in your current read access. You can only push a lead you can already see." };
+    const name = clean(source.company, 160).trim(), phone = clean(source.phone, 40).trim(), email = clean(source.email, 160).trim();
+    if (!name && !phone && !email) return { error: "That Lead Prospector lead has no name, phone, or email to push." };
+    const dup = allLeads.find((l) => String(l.id) !== leadId && ((phone && digits(l.phone) && digits(l.phone) === digits(phone)) || (name && String(l.company || "").trim().toLowerCase() === name.toLowerCase())));
+    if (dup) return { error: "That lead is already in WorkPilot (" + (dup.company || dup.id) + ", id " + dup.id + "). Use a comment or assign action instead, not a new push.", existingId: dup.id };
+    const ag = clean(f.agent, 30).toLowerCase().trim();
+    if (ag && !SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
+    const note = ("Pushed from Lead Prospector by " + (by === "mariska" ? "Mariska" : "Sebastien") + "." + (source.notes ? " Prospector notes: " + clean(source.notes, 500) : "") + (f.comment ? " " + clean(f.comment, 1000) : "")).trim();
+    Object.assign(item, { kind: "create", name, phone, email, website: clean(source.website, 200), comment: note, agent: ag, prospectorId: leadId });
+  }
+  const idx = ((await st.get("sebq-index", { type: "json" })) || []).filter((x) => x.status === "pending" || Date.now() - new Date(x.at).getTime() < 7 * 86400000);
+  idx.push(item);
+  await st.setJSON("sebq-index", idx.slice(-500));
+  return { ok: true, queued: item.id, kind, item };
+}

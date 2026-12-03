@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, verifyOwner, ALLOWED_ORIGINS, OWNERS } from "../lib/auth.mjs";
-import { AGENTS, PROVIDERS, providerReady, askAI, brainFor, history, addMessages, getSettings, teamStore, readSite, siteStyle, webSearch, fmtResults, readPage, researchWeb, readImage, LIKE_JONATHAN, apolloLookup, formatApolloResult, clayLookup, intentSearch, formatIntentResult, makerPaused, agentPaused, PHONE, cart, phoneIds, liveScript, getNotes, getArchive, syncPhone, addBrainNote } from "../lib/team.mjs";
+import { AGENTS, PROVIDERS, providerReady, askAI, brainFor, history, addMessages, getSettings, teamStore, readSite, siteStyle, webSearch, fmtResults, readPage, researchWeb, readImage, LIKE_JONATHAN, apolloLookup, formatApolloResult, clayLookup, intentSearch, formatIntentResult, makerPaused, agentPaused, PHONE, cart, phoneIds, liveScript, getNotes, getArchive, syncPhone, addBrainNote, queueSebastienAction } from "../lib/team.mjs";
 import { readSwanBudget, formatSwanBudget, addSwanExpense, formatExpenseAdd } from "../lib/swan-budget.mjs";
 import { JOBS, scriptCall, scriptCallBiz, getPlan, savePlan, targetMonth, videoStore, attachChatPicture, screenSourceFromText, hotLeadsRequested } from "../lib/team-jobs.mjs";
 import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } from "../lib/content360.mjs";
@@ -191,80 +191,6 @@ export default async (req) => {
   // No Firebase Admin credential exists anywhere server-side, so this only QUEUES the action in
   // Netlify Blobs; WorkPilot's own signed-in browser session (sebq-index polling) applies it and
   // reports back via sebastien_actions_ack. Eva's separate queue (evaq-index) is untouched.
-  const SEB_AGENTS = ["jenna", "monica", "george", "rebecca", "alek", "rachel", "sentinel", "eva", "mariska"];
-  async function queueSebastienAction(kind, f) {
-    kind = String(kind || "").toLowerCase();
-    f = f || {};
-    if (!["create", "comment", "assign", "push"].includes(kind)) return { error: "kind must be create, comment, assign or push." };
-    const st = teamStore();
-    const snap = (await st.get("wp-snapshot", { type: "json" })) || { leads: [], manual: [] };
-    const allLeads = [...(snap.manual || []), ...(snap.leads || [])];
-    const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
-    const by = f.__by === "eva" ? "eva" : f.__by === "mariska" ? "mariska" : f.__by === "linda" ? "linda" : "sebastien";
-    // Tania, Nov 23: Eva earned ONE narrow slice of this (CRM-hygiene flags, see team.mjs job 15) -- comment only,
-    // never create/assign/push. The regex gate below already keeps her out of those, this is the second check.
-    if (by === "eva" && kind !== "comment") return { error: "Eva can only flag a note on an existing lead, not " + kind + " one." };
-    // Tania, Nov 25: "give her full access too on lead prospector to search leads for me cherry pick the best."
-    // Mariska's slice is the mirror image of Eva's: PUSH only (pull a Prospector lead she cherry-picked into
-    // WorkPilot), never create/comment/assign -- ongoing lead notes and profiling stay Sebastien's job.
-    if (by === "mariska" && kind !== "push") return { error: "Mariska can only push a Lead Prospector lead she can already see into WorkPilot, not " + kind + " one." };
-    // Tania, Dec 3 2026, her exact words: "jonathan needs to give me the orange code hot leads after he speaks
-    // to them if they want an appointment with me" -- Jonathan's slice is the narrowest of all three: ONE tag,
-    // ONE reason, after HE personally spoke to the prospect on his own compliance callback call. He still never
-    // profiles, never creates, assigns or pushes a lead, and never writes any other note -- Sebastien (and
-    // Jonathan's law paragraph work through Sebastien) still owns the rest of this. Sebastien messages him the
-    // leadId before the call (see Sebastien's brain), so Jonathan never has to invent one.
-    if (by === "linda" && (kind !== "comment")) return { error: "Jonathan can only flag a lead hot after speaking to them, not " + kind + " one." };
-    const item = { id: "sq" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind, at: new Date().toISOString(), status: "pending", by };
-    if (kind === "create") {
-      const name = clean(f.name, 160).trim(), phone = clean(f.phone, 40).trim(), email = clean(f.email, 160).trim();
-      if (!name && !phone && !email) return { error: "A new lead needs at least a name, phone, or email." };
-      const dup = allLeads.find((l) => (phone && digits(l.phone) && digits(l.phone) === digits(phone)) || (name && String(l.company || "").trim().toLowerCase() === name.toLowerCase()));
-      if (dup) return { error: "That lead already exists (" + (dup.company || dup.id) + ", id " + dup.id + "). Use a comment or assign action instead, not a new create.", existingId: dup.id };
-      const ag = clean(f.agent, 30).toLowerCase().trim();
-      if (ag && !SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
-      Object.assign(item, { name, phone, email, website: clean(f.website, 200), comment: clean(f.comment, 2000), agent: ag });
-    } else if (kind === "comment") {
-      const leadId = clean(f.leadId || f.leadid, 80).trim();
-      if (!leadId) return { error: "Missing leadId." };
-      const target = allLeads.find((l) => String(l.id) === leadId);
-      if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
-      const text = clean(f.text, 3000).trim();
-      if (!text) return { error: "Missing comment text." };
-      const tag = ["note", "research", "nextaction", "script", "approved", "hot"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
-      if (by === "linda" && tag !== "hot") return { error: "Jonathan can only use the hot tag -- flagging a lead that asked for an appointment with Tania, nothing else." };
-      Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
-    } else if (kind === "assign") {
-      const leadId = clean(f.leadId || f.leadid, 80).trim();
-      if (!leadId) return { error: "Missing leadId." };
-      const target = allLeads.find((l) => String(l.id) === leadId);
-      if (!target) return { error: "No lead with id " + leadId + " in the current WorkPilot list." };
-      const ag = clean(f.agent, 30).toLowerCase().trim();
-      if (!SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
-      Object.assign(item, { leadId, agent: ag, leadName: target.company || "" });
-    } else if (kind === "push") {
-      // Tania, Nov 18: Sebastien can push a Lead Prospector-sourced lead (read-only to him until now) into WorkPilot's
-      // manual list, same as a human ticking it in the Prospector and clicking "push to WorkPilot" -- except he can
-      // only push a lead he can already SEE (snap.leads, never invented), and this reuses the exact same validated
-      // create path pollSebastienQueue already runs, so no new write surface or Firestore project is touched.
-      const leadId = clean(f.leadId || f.leadid, 80).trim();
-      if (!leadId) return { error: "Missing leadId." };
-      const source = (snap.leads || []).find((l) => String(l.id) === leadId);
-      if (!source) return { error: "No Lead Prospector lead with id " + leadId + " in your current read access. You can only push a lead you can already see." };
-      const name = clean(source.company, 160).trim(), phone = clean(source.phone, 40).trim(), email = clean(source.email, 160).trim();
-      if (!name && !phone && !email) return { error: "That Lead Prospector lead has no name, phone, or email to push." };
-      const dup = allLeads.find((l) => String(l.id) !== leadId && ((phone && digits(l.phone) && digits(l.phone) === digits(phone)) || (name && String(l.company || "").trim().toLowerCase() === name.toLowerCase())));
-      if (dup) return { error: "That lead is already in WorkPilot (" + (dup.company || dup.id) + ", id " + dup.id + "). Use a comment or assign action instead, not a new push.", existingId: dup.id };
-      const ag = clean(f.agent, 30).toLowerCase().trim();
-      if (ag && !SEB_AGENTS.includes(ag)) return { error: "Unknown agent " + JSON.stringify(ag) + ". Use one of: " + SEB_AGENTS.join(", ") + "." };
-      const note = ("Pushed from Lead Prospector by " + (by === "mariska" ? "Mariska" : "Sebastien") + "." + (source.notes ? " Prospector notes: " + clean(source.notes, 500) : "") + (f.comment ? " " + clean(f.comment, 1000) : "")).trim();
-      Object.assign(item, { kind: "create", name, phone, email, website: clean(source.website, 200), comment: note, agent: ag, prospectorId: leadId });
-    }
-    const idx = ((await st.get("sebq-index", { type: "json" })) || []).filter((x) => x.status === "pending" || Date.now() - new Date(x.at).getTime() < 7 * 86400000);
-    idx.push(item);
-    await st.setJSON("sebq-index", idx.slice(-500));
-    return { ok: true, queued: item.id, kind, item };
-  }
 
 
   try {
