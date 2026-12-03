@@ -1223,6 +1223,20 @@ if (!b.roleplay && !b.rpEnd && !meeting) { try { outText = (await runActions(age
           outText += "\n\n📨 Delivered to " + firstName(mates.to) + "'s chat" + (pass ? ", with the file 📎 " + pass.name + "." : att && !fileKept ? ". ⚠️ The attachment could not be read, so it did NOT go with it." : ".");
         } catch (e) { outText += "\n\n⚠️ This did NOT reach " + firstName(mates.to) + " (" + String(e.message || e).slice(0, 120) + "). Please ask me again."; }
       } else if (mates.to) outText += "\n\n(Nothing was delivered to " + firstName(mates.to) + " yet.)";
+      // Tania, Dec 2 2026 ("all of them need to report to mariska on anything I ask them to do, all of them no
+      // exception"): every agent's brain now ends a status update with "TO MARISKA:" on its own initiative, not
+      // only when Tania's own wording happens to trip the ad-hoc mates.to relay above (that one only fires when
+      // she explicitly says "tell/send this to X" in her message). This check is independent of mates.to, so it
+      // fires on its own line whenever an agent actually writes one, every turn, for every agent except Mariska
+      // herself -- and skipped for roleplay/meeting turns, where an inline status line would just be noise.
+      if (agent !== "mariska" && !b.roleplay && !b.rpEnd && !meeting && mates.to !== "mariska") {
+        const mTo = outText.match(/(?:^|\n)[*_#>\s]*TO\s+MARISKA\s*:[*_\s]*\n?([\s\S]+)$/i);
+        if (mTo && mTo[1].trim()) {
+          try {
+            await addMessages("mariska", [{ role: "user", kind: "handoff", from: agent, text: "\uD83D\uDCE8 From " + firstName(agent) + " (status update):\n\n" + clean(mTo[1].trim(), 1200) }]);
+          } catch (e) {}
+        }
+      }
       if (attached) outText += "\n\n" + attached;
       // Tania, Dec 2 2026 (voice briefing hiccup -- agents talking out of turn, answers delayed, and in the Brain
       // Room/on calls an agent would literally say out loud "Tania is talking to Jonathan, I will wait in
