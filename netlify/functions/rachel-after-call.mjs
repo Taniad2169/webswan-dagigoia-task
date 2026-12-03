@@ -98,6 +98,27 @@ async function syncGreeting(agent) {
   const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: { initial_message: RACHEL_GREETING } }) });
   return u.ok ? "greeting updated" : "greeting patch " + u.status;
 }
+// Tania, Dec 3 2026 ("check every where... if we have to bypass cartesia let's do that"): Rachel is the only
+// agent whose Cartesia initial_message field this codebase has ever touched -- George, George_es and Jenna's
+// instructions have been updated (the MUST-SAY block above, synced the same proven way), but if any of their
+// agents also has a STATIC initial_message set (a separate Cartesia field from instructions, the literal first
+// words said on the call before the LLM reasoning engages), that field would say whatever it says regardless
+// of what the instructions tell them to open with -- which would fully explain a greeting fix that keeps not
+// holding on real calls. READ-ONLY, deliberately: a static field can't correctly branch between "the doctor" /
+// "the attorney" / "the owner" across George's three call types the way his own instructions already do, so
+// this only reports what's actually set (check Netlify's function logs for this run's response text) rather
+// than guessing a one-size value and risking making 2 of his 3 call types worse. Once we see what it says, the
+// fix is either clearing it (so instructions alone drive the opening, like every other outbound agent already
+// does) or setting it, deliberately, informed by what's actually there.
+async function checkInitialMessage(agent, label) {
+  const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
+  const g = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
+  if (!g.ok) return label + " initial_message read " + g.status;
+  const d = await g.json(), cfg = (d.config || (d.agent && d.agent.config)) || {};
+  const im = cfg.initial_message;
+  if (!im) return label + " initial_message: (empty -- instructions alone drive the opening, as expected)";
+  return label + ' initial_message SET: "' + String(im).slice(0, 200) + '"';
+}
 // Every calling agent: how to answer "are you an AI / a robot / a recording?" and keep going with the script.
 const AI_START = "### AI QUESTION RULE (WebSwan)", AI_END = "### END AI QUESTION RULE";
 const aiRule = (brand) => `${AI_START}
@@ -161,6 +182,31 @@ This wins over anything else in your prompt that conflicts with it, including yo
 3. Never mix languages within the same turn. If you're speaking English, every number, date, dollar amount, and spelled-out email or name in that turn is in English too -- never let one slip into Spanish mid-sentence, and the same in reverse when you're genuinely in a Spanish turn.
 ${LANG_END}`;
 const LANGUAGE_LOCK_AGENTS = ["george", "george_es"];
+// Tania, Dec 3 2026, her exact words: "we updated that yesterday because he was doing it he is not even
+// respecting the must say... put that exactly in his brain babe Jenna too under no circumstances i want to
+// hear they decided on their own script for greeting and closing in between they can say what ever the goal
+// is to get the email check every where if we have to bypass cartesia let's do that." Confirms the suspicion
+// on LANGUAGE LOCK above wasn't a one-off: a script fix landed in source yesterday and still isn't holding on
+// real calls, so this is the same syncScript() gap, now twice-confirmed by her own ears. This is the bypass --
+// locking ONLY the opening and closing lines word-for-word via the proven always-synced syncBlock() mechanism
+// (not a blind full-script overwrite, which would also wipe George's three-call-type logic, objection
+// handling, etc. -- everything in between the two locked lines stays his to run naturally, exactly as she
+// asked: "in between they can say what ever the goal is to get the email"). The closing keeps naming Jonathan
+// and his title, per her earlier instruction today, folded into her new exact wording.
+const MUST_SAY_START = "### MUST-SAY GREETING AND CLOSING (WebSwan)", MUST_SAY_END = "### END MUST-SAY GREETING AND CLOSING";
+const mustSayBlock = (name) => `${MUST_SAY_START}
+This wins over anything else in your prompt that conflicts with it, including your own script's opening and closing lines, and over any opening/closing you've used before. Say these two parts exactly as written, word for word, every single call -- never reword, shorten, skip, or improvise your own version of either one. Everything in between them is still yours to run naturally; the goal there is just to get the email.
+OPENING (the very first thing you say, once they've answered and greeted you): "Hi, this is ${name}, is [the doctor's/attorney's name if you have it, otherwise "the doctor"/"the attorney"] available?"
+[PAUSE -- go silent, wait for their answer]
+They'll probably say no. Then say exactly: "Ok, what's the best email to send the HIPAA and ADA compliance audit report to?"
+[PAUSE -- go silent, wait for the email]
+Get the email, repeat it back letter by letter to confirm it.
+NAME CHECK (only if you still don't have the name of the person you're actually talking to): "May I ask who I am speaking with?"
+[PAUSE -- go silent, wait for their name]
+CLOSING (the very last thing you say, once you have the email): "Thank you, [their name]. Rachel will call to schedule a 10-minute review with Jonathan, our Compliance Intelligence Director, to go over the findings and the solutions, so [the doctor/the attorney] doesn't run into a state penalty or a lawsuit. Have a nice day."
+Never skip a [PAUSE] -- go completely silent and actually wait for them to answer before your next line, every time.
+${MUST_SAY_END}`;
+const MUST_SAY_AGENTS = [["george", "George"], ["george_es", "George"], ["jenna", "Jenna"]];
 
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
@@ -177,6 +223,8 @@ export default async () => {
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
   for (const k of COMPLIANCE_CLOSE_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · close " + k + " " + await syncBlock(id, CLOSE_START, CLOSE_END, COMPLIANCE_CLOSE); } catch (e) { rules += " · close " + k + " error"; } } }
   for (const k of LANGUAGE_LOCK_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · lang " + k + " " + await syncBlock(id, LANG_START, LANG_END, LANGUAGE_LOCK); } catch (e) { rules += " · lang " + k + " error"; } } }
+  for (const [k, nm] of MUST_SAY_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · mustsay " + k + " " + await syncBlock(id, MUST_SAY_START, MUST_SAY_END, mustSayBlock(nm)); } catch (e) { rules += " · mustsay " + k + " error"; } } }
+  for (const k of ["george", "george_es", "jenna"]) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + await checkInitialMessage(id, k); } catch (e) { rules += " · " + k + " initial_message check error"; } } }
   const cal = sanitizeCal(await s.get("calendar", { type: "json" })), secret = await s.get("cal-secret");
   if (!cal.scriptUrl || !secret) return new Response("email bridge not connected · rules " + rules);
   const to = String(process.env.RACHEL_NOTIFY_EMAIL || "thewebswann@gmail.com").trim();
