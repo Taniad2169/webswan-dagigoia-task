@@ -131,6 +131,20 @@ This wins over anything else in your prompt that conflicts with it.
 4. USE THE NAME THEY ALREADY GAVE YOU. If the person tells you their name when they answer (for example "Doctor Thomas's office, this is Barbara"), you already have it -- greet them by it ("Hi Barbara") and never ask "who am I speaking with" later in the call. Only ask that question once, if you truly never caught a name, right before your closing line: ask, pause, let them answer, then say "Thank you, [their name], for your time" before your last line.
 ${MANNERS_END}`;
 const MANNERS_AGENTS = ["jenna", "rebecca", "rebecca_es", "monica", "monica_es", "george", "george_es", "alek", "alek_es", "alek_pt"];
+// Tania, Dec 3 2026, her exact words: "make sure boo the state jonathan's title to whom ever they are talking
+// to" -- Monica/George's "YOUR SCRIPT" closing line in call-scripts.mjs now has this, but that block only
+// syncs via syncScript(), which refuses to overwrite a block that's already populated live -- so on their
+// already-live agents this source fix alone would silently never take effect. This is the fix: a small,
+// always-synced additive rule (same syncBlock() mechanism as CALL MANNERS above, proven to reach an
+// already-live agent), so the closing line lands on their real calls starting with the very next sync run,
+// with no manual Cartesia-dashboard step and no risk to any of Tania's own live hand-edits elsewhere in
+// their script.
+const CLOSE_START = "### COMPLIANCE CLOSING (WebSwan)", CLOSE_END = "### END COMPLIANCE CLOSING";
+const COMPLIANCE_CLOSE = `${CLOSE_START}
+This wins over anything else in your prompt that conflicts with it.
+Whenever you close a compliance call -- whether you got their email, or couldn't and are getting a callback day/time instead -- your last line before goodbye must say, in your own words, in whichever language you're speaking: Rachel will be calling to set up an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings and the solution so the state doesn't turn into a penalty or a lawsuit. Always name Jonathan's title (Compliance Intelligence Director), always name the actual state this lead is in, and always say "a penalty or a lawsuit" (Spanish: "una sanción estatal o una demanda"). Never drop this line for a shorter generic goodbye.
+${CLOSE_END}`;
+const COMPLIANCE_CLOSE_AGENTS = ["monica", "monica_es", "george", "george_es"];
 
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
@@ -145,6 +159,7 @@ export default async () => {
   for (const k of Object.keys(CALL_BLOCKS)) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
+  for (const k of COMPLIANCE_CLOSE_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · close " + k + " " + await syncBlock(id, CLOSE_START, CLOSE_END, COMPLIANCE_CLOSE); } catch (e) { rules += " · close " + k + " error"; } } }
   const cal = sanitizeCal(await s.get("calendar", { type: "json" })), secret = await s.get("cal-secret");
   if (!cal.scriptUrl || !secret) return new Response("email bridge not connected · rules " + rules);
   const to = String(process.env.RACHEL_NOTIFY_EMAIL || "thewebswann@gmail.com").trim();
