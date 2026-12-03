@@ -501,7 +501,7 @@ export default async (req) => {
     // unlike Jimmy, her whole chat is paused, not just one generation call -- there's a real completion-call
     // cost to short-circuit here, and nothing left only she can do. A canned reply, no LLM call made.
     if (agentPaused("tatiana") && b.action === "chat" && agent === "tatiana") {
-      const saved = await addMessages("tatiana", [{ role: "user", text: clean(b.text, 4000).trim() }, { role: "agent", text: "💤 I'm asleep for now -- Sentinel handles content and graphics these days. Head to his chat and he'll take care of it." }]);
+      const saved = await addMessages("tatiana", [{ role: "user", text: clean(b.text, 4000).trim() }, { role: "agent", text: "💤 I'm asleep for now -- Monica handles content and blog writing these days. Head to her chat and she'll take care of it." }]);
       return reply(200, { messages: saved.slice(-2) }, origin);
     }
     // Tania, Nov 25 ("remove rebecca completely... when monica comes back i can handle jenna george monica
@@ -520,7 +520,7 @@ export default async (req) => {
     }
     // Jimmy: make a picture or a video (from his panels, or when Tania asks for one in his chat). Done in the background.
     // Jimmy + Sentinel (Tania, Nov 9; content/graphics moved from Tatiana to Sentinel Nov 24): asking Jimmy for the pictures for Sentinel's posts really starts them. They land on the post cards in Sentinel's chat.
-    if (b.action === "chat" && agent === "jimmy" && !b.voice && !b.roleplay && /\b(sentinel|tatiana|posts?|templates?|content|this week)\b/i.test(String(b.text || "")) && /\b(graphics?|pictures?|images?|photos?|visuals?)\b/i.test(String(b.text || "")) && /\b(all|every|each|\d{1,2}|posts|templates|this week)\b/i.test(String(b.text || "")) && !/\?\s*$/.test(String(b.text || "").trim())) {
+    if (b.action === "chat" && agent === "jimmy" && !b.voice && !b.roleplay && /\b(sentinel|tatiana|monica|posts?|templates?|content|this week)\b/i.test(String(b.text || "")) && /\b(graphics?|pictures?|images?|photos?|visuals?)\b/i.test(String(b.text || "")) && /\b(all|every|each|\d{1,2}|posts|templates|this week)\b/i.test(String(b.text || "")) && !/\?\s*$/.test(String(b.text || "").trim())) {
       const text = clean(b.text, 4000).trim(), today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
       const months = [...new Set([today.slice(0, 7), targetMonth()])]; let need = 0; const run = [];
       for (const m of months) { const n = ((await getPlan(m)).items || []).filter((x) => x.kind !== "blog" && !x.aiImage && x.image !== "own" && !["scheduled", "skip"].includes(x.status) && x.date >= today).length; if (n) { need += n; run.push("tatiana_pics:" + m); } }
