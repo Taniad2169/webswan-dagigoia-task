@@ -10,7 +10,11 @@
 import { getDoc, patchDocFields } from "./workpilot-firestore.mjs";
 import { addMessages } from "./team.mjs";
 
-export const REQUIRED_FOR_HANDOFF = ["sebastienProspectIntelligence", "evaEmailContent", "rachelFollowupScript"];
+// CEO's correction, Dec 4: Sebastien's general prospect profile is separate from his 3 mandatory
+// deliverables -- the workflow (Lavender -> Light Gray) must not advance until the profile AND all 3
+// deliverables are saved. That is 4 fields total, not 3 -- Jonathan's compliance briefing was wrongly
+// omitted from this list before.
+export const REQUIRED_FOR_HANDOFF = ["sebastienProspectIntelligence", "evaEmailContent", "rachelFollowupScript", "jonathanComplianceBriefing"];
 
 // Call after ANY successful write to one of REQUIRED_FOR_HANDOFF. Idempotent: notifies Mariska exactly once
 // per lead (a "handoffNotified" marker field), never re-fires on a later edit to an already-complete lead.
