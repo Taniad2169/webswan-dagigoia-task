@@ -9,6 +9,7 @@
 // file only ever notifies Mariska; it never sets a color.
 import { getDoc, patchDocFields } from "./workpilot-firestore.mjs";
 import { addMessages } from "./team.mjs";
+import { setWorkflowStatus } from "./workpilot-workflow-status.mjs";
 
 // CEO's correction, Dec 4: Sebastien's general prospect profile is separate from his 3 mandatory
 // deliverables -- the workflow (Lavender -> Light Gray) must not advance until the profile AND all 3
@@ -26,8 +27,11 @@ export async function checkAndNotifyHandoff(leadId) {
   if (doc.fields.handoffNotified === "true") return { ready: true, notified: false, missing: [] };
   await patchDocFields("leads/" + leadId, { handoffNotified: "true" }, 10);
   const label = doc.fields.companyName || doc.fields.name || leadId;
+  // CEO's operating vision, Dec 4: Lavender -> Light Gray is automatic the instant all 4 are complete -- the
+  // centralized workflowStatus is now the authoritative color source, not a manual click.
+  try { await setWorkflowStatus(leadId, "light-gray", { reason: "auto: Sebastien's profile + all 3 deliverables (email, script, compliance briefing) are complete" }); } catch (e) { /* best-effort: the deliverables are genuinely complete either way */ }
   try {
-    await addMessages("mariska", [{ role: "agent", kind: "success", text: "📋 All 3 deliverables are ready for " + label + " (Sebastien's profile, Eva's email, Rachel's follow-up script) — ready for the next step." }]);
+    await addMessages("mariska", [{ role: "agent", kind: "success", text: "📋 All deliverables are ready for " + label + " (Sebastien's profile, Eva's email, Rachel's follow-up script, Jonathan's compliance briefing) — ready for Eva." }]);
   } catch (e) { /* notification is best-effort; the real completion state above is what matters */ }
   return { ready: true, notified: true, missing: [] };
 }
