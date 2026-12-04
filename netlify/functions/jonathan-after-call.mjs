@@ -17,6 +17,7 @@
 // writes) only happens on the runs where one of his calls has actually just finished.
 import { getStore } from "@netlify/blobs";
 import { addMessages, getSettings, askAI, brainFor, teamStore, queueSebastienAction } from "../lib/team.mjs";
+import { setWorkflowStatus } from "../lib/workpilot-workflow-status.mjs";
 
 export const config = { schedule: "*/15 13-23,0 * * 1-5" };
 const API = "https://api.cartesia.ai";
@@ -82,6 +83,18 @@ export default async () => {
             const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + ".", tag: "hot", __by: "linda" });
             wpNote += r2 && r2.ok ? " · flagged hot/orange" : " · hot flag failed: " + ((r2 && r2.error) || "unknown error");
           }
+          // CEO's operating vision, Dec 4: "Light green. Jonathan, conduct the compliance consultation...
+          // Secure the CEO appointment. Orange, hot lead CEO appointment confirmed... Charcoal gray CEO
+          // appointment not secured. Document reason and next action." This call's own hot/not-hot outcome
+          // IS that documented reason, so the centralized status advances the instant it's known -- its own
+          // try/catch, same as every other workflowStatus call, so it can never affect the note/flag above.
+          try {
+            if (hot) {
+              await setWorkflowStatus(lead.id, "orange", { reason: "auto: asked for an appointment with Tania directly during Jonathan's consultation call" + (hotWhy ? " (" + hotWhy + ")" : "") });
+            } else {
+              await setWorkflowStatus(lead.id, "charcoal-gray", { reason: "auto: Jonathan completed the consultation call; no appointment with Tania was requested -- " + noteText.slice(0, 300) });
+            }
+          } catch (e3) {}
         } catch (e) { wpNote = "couldn't write to WorkPilot: " + String(e.message || e).slice(0, 140); }
       }
 
