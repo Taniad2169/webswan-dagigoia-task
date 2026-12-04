@@ -233,7 +233,16 @@ export default async () => {
   try { rules += " · " + await syncGreeting(agent); } catch (e) { rules += " · greeting error"; }
   // Tania, Nov 8: Monica, George and Rebecca get "HOW TO RUN YOUR CALL" (prompt) + "YOUR SCRIPT" (only the words); old opening blocks are removed.
   // Tania, Nov 9: the Brain page is the master. This only fills in a missing block; it never changes what is already there.
-  for (const k of Object.keys(CALL_BLOCKS)) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
+  // Tania, Dec 5 2026 CEO Deployment Authorization: rebecca's HOW/SCRIPT/REBUTTALS were just entirely rebuilt
+  // (campaign-gated BDR identity) and have never been live-tested. Rebecca has an actively-running live
+  // Cartesia agent (she's been taking real calls all session under the prior "Mariska Verna merge" identity),
+  // so this loop would otherwise overwrite her live prompt with the brand-new content the very next time this
+  // already-scheduled function runs after today's deploy -- before anyone has heard it on a real call. Tania's
+  // own standing rule all session has been "no live Cartesia prompt saves yet," and her pre-push check #6 asks
+  // to confirm this deploy won't auto-overwrite a live prompt. HOLD rebecca out of this automatic sync until she
+  // explicitly says to sync her -- remove this one line (or add "rebecca" to an allow-list) once she does.
+  const SYNC_HOLD = new Set(["rebecca"]);
+  for (const k of Object.keys(CALL_BLOCKS)) { if (SYNC_HOLD.has(k)) { rules += " · " + k + " HELD (not auto-synced -- awaiting Tania's go-ahead, Dec 5 2026)"; continue; } const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
   for (const k of COMPLIANCE_CLOSE_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · close " + k + " " + await syncBlock(id, CLOSE_START, CLOSE_END, COMPLIANCE_CLOSE); } catch (e) { rules += " · close " + k + " error"; } } }
