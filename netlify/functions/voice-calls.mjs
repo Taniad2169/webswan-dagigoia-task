@@ -13,7 +13,7 @@
 import { startWatch } from "../lib/call-watch.mjs";
 import { leadMemoryText, getLeadMemory, getIdentityMemory, isDuplicateContact } from "../lib/lead-memory.mjs";
 import { runWorkpilotSync, recentProspectorLeads } from "./ai-calls-workpilot.mjs";
-import { askAI, webSearch, fmtResults, researchWeb, getSettings, brainFor, teamStore, addMessages } from "../lib/team.mjs";
+import { askAI, webSearch, fmtResults, researchWeb, getSettings, brainFor, teamStore, addMessages, phoneNotes } from "../lib/team.mjs";
 import { startJobs } from "./team-daily.mjs";
 import crypto from "node:crypto";
 import { verifyOwner } from "../lib/auth.mjs";
@@ -1036,7 +1036,11 @@ export default async (req) => {
       const a = ins.indexOf(NS), z = ins.indexOf(NE);
       const base = (a >= 0 && z > a ? ins.slice(0, a) + ins.slice(z + NE.length) : ins).trim();
       let notes = [];
-      try { const all = (await teamStore().get("brain-notes", { type: "json" })) || {}; notes = (all[name] || []).filter((n) => n && n.note); } catch (e) {}
+      // Tania, Dec 4 2026: same filter as the automated sync (syncPhone/phoneNotes in lib/team.mjs) -- a note
+      // tagged category:"knowledge" (paid-source sales intelligence, vendor research, methodology) is for the AI
+      // Office chat persona only and never gets written into a phone agent's live Cartesia call script, even on
+      // a manual Voice Studio save.
+      try { const all = (await teamStore().get("brain-notes", { type: "json" })) || {}; notes = phoneNotes(all[name] || []); } catch (e) {}
       if (notes.length) { ins = base + "\n\n" + NS + "\n" + notes.map((n) => "- " + n.note).join("\n") + "\n" + NE; notesKept = notes.length; }
       else ins = base;
     }

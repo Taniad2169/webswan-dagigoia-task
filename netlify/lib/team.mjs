@@ -1573,7 +1573,9 @@ export async function getNotes() {
 export async function getArchive() { return (await teamStore().get("brain-notes-archive", { type: "json" })) || {}; }
 export async function syncPhone(name, notes) {
   if (!PHONE.includes(name) || !process.env.CARTESIA_API_KEY) return { updated: 0, errors: [] };
-  const block = notes.length ? NOTES_START + "\n" + notes.map((n) => "- " + n.note).join("\n") + "\n" + NOTES_END : "";
+  // Tania, Dec 4 2026: only operational notes ever reach her live call script -- see phoneNotes() above.
+  const forPhone = phoneNotes(notes);
+  const block = forPhone.length ? NOTES_START + "\n" + forPhone.map((n) => "- " + n.note).join("\n") + "\n" + NOTES_END : "";
   let updated = 0; const errors = [];
   for (const id of await phoneIds(name)) {
     try {
@@ -1581,7 +1583,15 @@ export async function syncPhone(name, notes) {
       const a = ins.indexOf(NOTES_START), z = ins.indexOf(NOTES_END);
       const base = (a >= 0 && z > a ? ins.slice(0, a) + ins.slice(z + NOTES_END.length) : ins).trim();
       if (!base) { errors.push("empty script"); continue; }
-      await cart("PATCH", "/v1/agents/" + encodeURIComponent(id), { config: { instructions: block ? base + "\n\n" + block : base } });
+      const next = block ? base + "\n\n" + block : base;
+      if (next.length > 30000) {
+        // Reject and leave Cartesia's current (last-validated) instructions exactly as they were -- never a
+        // partial or silently truncated write. "errors" surfaces this back through brain_add/brain_remove's
+        // response (the "live" field Voice Studio shows), which is the one administrator who can act on it.
+        errors.push(name + "'s notes would make her live prompt " + next.length + " characters, over the 30,000 limit by " + (next.length - 30000) + " -- not saved. Remove or recategorize a note to fix it.");
+        continue;
+      }
+      await cart("PATCH", "/v1/agents/" + encodeURIComponent(id), { config: { instructions: next } });
       updated++;
     } catch (e) { errors.push(e.message); }
   }
@@ -1591,19 +1601,36 @@ export async function syncPhone(name, notes) {
 // scheduled job (Eva's Monday briefing) write straight into another agent's brain -- the exact same path as a
 // manual brain_add click in the UI (cap at 40, archive uncapped, phone-sync for Jenna/Rachel included) -- so one
 // research finding can land in several agents' brains at once instead of Tania adding it to each by hand.
-export async function addBrainNote(agent, note, ttlHours) {
+// Tania, Dec 4 2026 ("a recurring research update must replace or consolidate the previous active version
+// rather than continuously append duplicate information"): optional 5th arg replacePrefix -- when given, any
+// EXISTING live note whose text starts with that exact prefix is dropped before the new one is added, so a
+// recurring job (like Eva's Monday "NICHE COMPLIANCE STATES" push) updates its one standing note in place
+// instead of piling up a fresh near-duplicate every time it fires. The dropped note's own history stays in the
+// permanent archive exactly as it already was when it was first added -- this never touches the archive.
+// Optional category: "knowledge" marks a note as research/reference material for the AI Office chat persona
+// only -- see phoneNotes() below -- never written into a phone agent's live Cartesia call script. Omitted (or
+// any other value) keeps the old behavior: a plain operational note that DOES sync to the live phone script.
+export async function addBrainNote(agent, note, ttlHours, replacePrefix, category) {
   const clean = String(note == null ? "" : note).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 1200).replace(/\s*\n\s*/g, " ").trim();
   if (clean.length < 4) return { ok: false, error: "empty note" };
   const all = await getNotes(); let list = all[agent] || [];
+  if (replacePrefix) list = list.filter((n) => !String((n && n.note) || "").startsWith(replacePrefix));
   const ttl = Math.max(0, Math.min(Number(ttlHours) || 0, 24 * 90));
   const expiresAt = ttl ? new Date(Date.now() + ttl * 3600 * 1000).toISOString() : null;
-  const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), note: clean, at: new Date().toISOString(), expiresAt };
+  const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), note: clean, at: new Date().toISOString(), expiresAt, ...(category ? { category } : {}) };
   list = list.concat([entry]).slice(-40);
   try { const arc = await getArchive(); arc[agent] = (arc[agent] || []).concat([entry]).slice(-2000); await teamStore().setJSON("brain-notes-archive", arc); } catch (e) {}
   all[agent] = list; await teamStore().setJSON("brain-notes", all);
   const live = await syncPhone(agent, list);
   return { ok: true, notes: list, live };
 }
+// Tania, Dec 4 2026 ("separate Jenna's operational calling instructions from her research and intelligence
+// knowledge... she does not need every piece of research loaded into her telephone prompt during every outbound
+// call"): the one filter every path that writes notes into a LIVE Cartesia phone script goes through. A note
+// tagged category:"knowledge" (paid-source sales intelligence, vendor research, methodology, market research)
+// stays visible in Brain Room and in the AI Office chat persona, archived forever like any other note -- it is
+// simply never one of the notes concatenated into the phone agent's own call instructions.
+export function phoneNotes(list) { return (list || []).filter((n) => n && n.note && n.category !== "knowledge"); }
 // Each agent has her own default "brain": DeepSeek is cheapest for drafting and content,
 // Claude is more careful with legal/complex reasoning. Tania, Nov 29: Sentinel stays Claude-only, no
 // question asked (see claude-only lock below). Of the rest, only genuinely complex-judgment work stays on

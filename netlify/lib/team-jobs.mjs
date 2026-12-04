@@ -121,7 +121,13 @@ ${research.join("\n\n").slice(0, 26000)}`;
     const statesNote = String((statesAns && statesAns.text) || "").trim();
     if (statesNote && !/doesn'?t (actually )?name specific states/i.test(statesNote.slice(0, 80))) {
       const tagged = "NICHE COMPLIANCE STATES -- current enforcement hot-spots (auto-refreshed every Monday from live research, " + ptDate() + "): " + statesNote;
-      for (const who of ["sebastien", "sdr", "eva", "rachel", "linda", "mariska", "jenna"]) await addBrainNote(who, tagged, 24 * 9).catch(() => {});
+      // Tania, Dec 4 2026: replacePrefix ("NICHE COMPLIANCE STATES") drops last week's version of this exact
+      // note before adding the fresh one, so it updates in place instead of stacking a new near-duplicate every
+      // time this job runs (its own history still lives on in the permanent archive either way). category:
+      // "knowledge" keeps it out of every phone agent's live Cartesia call script -- it's market/compliance
+      // research for the AI Office chat persona, not something Jenna (or anyone else) needs loaded for every
+      // outbound call. See addBrainNote/phoneNotes in lib/team.mjs.
+      for (const who of ["sebastien", "sdr", "eva", "rachel", "linda", "mariska", "jenna"]) await addBrainNote(who, tagged, 24 * 9, "NICHE COMPLIANCE STATES", "knowledge").catch(() => {});
     }
   } catch (e) { /* the main briefing above already went out either way */ }
 }

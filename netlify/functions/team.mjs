@@ -383,14 +383,22 @@ export default async (req) => {
     // history isn't rewritten, it just gains a line.
     if (b.action === "brain_edit") {
       if (!agent) return reply(400, { error: "Unknown agent." }, origin);
-      const note = clean(b.note, 1200).replace(/\s*\n\s*/g, " ").trim();
-      if (note.length < 4) return reply(400, { error: "The note is empty." }, origin);
       const all = await getNotes(); let list = all[agent] || [];
       const i = list.findIndex((n) => n.id === b.id);
       if (i < 0) return reply(400, { error: "That note isn't live anymore -- it may already be in Full history only." }, origin);
-      list[i] = { ...list[i], note, at: new Date().toISOString() };
+      // Tania, Dec 4 2026: recategorizing a note (moving it between her live calling script and her
+      // knowledge-only brain) is its own, lighter edit -- send category with no note text to just retag it,
+      // same id, same spot, no new archive entry (the wording hasn't changed, only where it's used).
+      const hasCategory = Object.prototype.hasOwnProperty.call(b, "category");
+      const noteGiven = Object.prototype.hasOwnProperty.call(b, "note");
+      const note = noteGiven ? clean(b.note, 1200).replace(/\s*\n\s*/g, " ").trim() : list[i].note;
+      if (noteGiven && note.length < 4) return reply(400, { error: "The note is empty." }, origin);
+      if (!noteGiven && !hasCategory) return reply(400, { error: "Nothing to change." }, origin);
+      const category = hasCategory ? (b.category || undefined) : list[i].category;
+      list[i] = { ...list[i], note, at: noteGiven ? new Date().toISOString() : list[i].at, ...(category ? { category } : { category: undefined }) };
+      if (!category) delete list[i].category;
       all[agent] = list; await teamStore().setJSON("brain-notes", all);
-      try { const arc = await getArchive(); arc[agent] = (arc[agent] || []).concat([{ id: Date.now().toString(36), note, at: new Date().toISOString(), editedFrom: b.id }]).slice(-2000); await teamStore().setJSON("brain-notes-archive", arc); } catch (e) {}
+      if (noteGiven) { try { const arc = await getArchive(); arc[agent] = (arc[agent] || []).concat([{ id: Date.now().toString(36), note, at: new Date().toISOString(), editedFrom: b.id }]).slice(-2000); await teamStore().setJSON("brain-notes-archive", arc); } catch (e) {} }
       const live = await syncPhone(agent, list);
       return reply(200, { notes: list, phone: PHONE.includes(agent), live }, origin);
     }
@@ -404,7 +412,10 @@ export default async (req) => {
         // 24*90 (90 days) so a typo can't silently create a note that outlives any real need for one.
         const ttl = Math.max(0, Math.min(Number(b.ttlHours) || 0, 24 * 90));
         const expiresAt = ttl ? new Date(Date.now() + ttl * 3600 * 1000).toISOString() : null;
-        const entry = { id: Date.now().toString(36), note, at: new Date().toISOString(), expiresAt };
+        // Tania, Dec 4 2026: category "knowledge" (sales intelligence, vendor research, methodology, market
+        // research) keeps a note out of the live phone script -- see phoneNotes() in lib/team.mjs. Added here
+        // from Brain Room's own UI so Tania can mark a note this way by hand, same as the scheduled jobs do.
+        const entry = { id: Date.now().toString(36), note, at: new Date().toISOString(), expiresAt, ...(b.category === "knowledge" ? { category: "knowledge" } : {}) };
         list = list.concat([entry]).slice(-40);
         // Archive every approved note, uncapped by Cartesia's limit -- this is "she just remembers", forever,
         // whether or not it stays in the live 40 that actually get written into her phone script.
@@ -619,8 +630,21 @@ Never invent a source that is not in the research above. If the research above c
       }
       const evaBriefingJob = !evaReportJob && agent === "eva" && /\b(monday|research|algorithm|competitor|2027|2028|regulation|new laws?|compliance (news|changes?|updates?))\b/i.test(text);
       if (evaBriefingJob) {
-        let started = true; try { await startJobs(["eva_monday"]); } catch (e) { started = false; }
-        extra += started ? "\n\n(Your full research briefing with live web search has started and will appear in this chat in about 2 minutes. Tell Tania that in one line, then answer the rest of her message from what you have. Never say research isn't your job.)" : "\n\n(The research job couldn't start just now. Say so plainly and ask her to try again in a minute.)";
+        // Tania, Dec 4 2026: this used to restart the FULL Monday briefing (web searches plus the
+        // "NICHE COMPLIANCE STATES" push to all 7 agents' brains) every single time one of those common words
+        // came up in chat -- with no rate limit, that fired almost daily instead of weekly (the actual cause of
+        // 13 near-duplicate NICHE notes piling up in Jenna's live Cartesia prompt). The note push itself now
+        // replaces its old entry instead of stacking a new one (see addBrainNote's replacePrefix in lib/team.mjs),
+        // but re-running the whole expensive briefing that often was still pure wasted search/AI cost for no new
+        // behavior. This now starts the job from chat at most once per Pacific calendar day.
+        const todayPT = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+        const lastFired = await teamStore().get("eva-monday-chat-fired").catch(() => null);
+        if (lastFired === todayPT) {
+          extra += "\n\n(Your research briefing already ran today -- don't start it again. Answer from what you already know and your own prompt, same as any other message.)";
+        } else {
+          let started = true; try { await startJobs(["eva_monday"]); await teamStore().set("eva-monday-chat-fired", todayPT); } catch (e) { started = false; }
+          extra += started ? "\n\n(Your full research briefing with live web search has started and will appear in this chat in about 2 minutes. Tell Tania that in one line, then answer the rest of her message from what you have. Never say research isn't your job.)" : "\n\n(The research job couldn't start just now. Say so plainly and ask her to try again in a minute.)";
+        }
       }
       // Tania, Nov 12: Eva could only reach the web through the briefing job above, and only when her message
       // happened to carry one of its keywords. Ask her to look something up any other way and she had no web

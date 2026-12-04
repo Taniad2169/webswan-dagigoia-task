@@ -94,6 +94,25 @@ function e164(p) {
   if (d.length === 10) d = "1" + d;
   return /^1[2-9]\d{2}[2-9]\d{6}$/.test(d) ? "+" + d : "";
 }
+// Tania, Dec 4 2026 ("time-stamped operational logging... when a lead was evaluated, which agent was assigned,
+// whether the lead was called or skipped, why it was skipped, and which configuration version was active. Do
+// not include sensitive patient information or unnecessary personal data"): one line per decision, straight to
+// Netlify's own function logs (no new store, no extra cost) -- never the lead's name, business or full phone,
+// just enough to answer exactly those questions. configVersion is the live deploy's own commit (Netlify sets
+// COMMIT_REF automatically) so a log line always says which code was running when it fired.
+const CONFIG_VERSION = String(process.env.COMMIT_REF || "").slice(0, 7) || "dev";
+function logDecision(lead, agent, decision, reason) {
+  try {
+    console.log(JSON.stringify({
+      at: new Date().toISOString(),
+      leadId: lead && lead.id ? lead.id : (lead && lead.phone ? "***" + String(lead.phone).replace(/\D/g, "").slice(-4) : "unknown"),
+      agent: agent || "",
+      decision, // "called" | "skipped" | "error"
+      reason: reason || "",
+      configVersion: CONFIG_VERSION,
+    }));
+  } catch (e) {}
+}
 // Tania, Nov 11: the last call of the day goes out at 4:45 PM in the LEAD's own time zone, never later.
 // That stops East Coast prospects being rung as they walk out, and still leaves the West Coast open.
 const LAST_CALL_MINS = 16 * 60 + 45;
@@ -226,7 +245,7 @@ export default async () => {
     if (agentSilencedToday(PLAN ? planName : (lead.agent || s.agent || ""), q.silencedAgents)) continue;
     if (COMPLIANCE_CALLERS.has(String(lead.agent || s.agent || "").toLowerCase())) {
       const chk = industryCheck(lead);
-      if (!chk.ok) { lead.status = "skipped"; lead.note = chk.reason; continue; } // Tania, Nov 12 / Dec 3 2026
+      if (!chk.ok) { lead.status = "skipped"; lead.note = chk.reason; logDecision(lead, lead.agent || s.agent, "skipped", chk.reason); continue; } // Tania, Nov 12 / Dec 3 2026
     }
     if (lead.notBefore && Date.now() < lead.notBefore) continue; // Eva follow-up: waits 24 hours after her email
     if (allowance <= 0) { q.paused = true; q.pauseReason = "budget"; break; }
@@ -236,11 +255,11 @@ export default async () => {
     if (winCap && (winCounts[wk] || 0) >= winCap) continue; // this caller is done for this window
     if (Object.keys(placedBy).length && placed >= perRun * 4) break;
     const to = e164(lead.phone);
-    if (!to) { lead.status = "skipped"; lead.note = "invalid number"; continue; }
-    if (dnc.includes(to)) { lead.status = "skipped"; lead.note = "Do Not Call"; continue; }
+    if (!to) { lead.status = "skipped"; lead.note = "invalid number"; logDecision(lead, lead.agent || s.agent, "skipped", "invalid number"); continue; }
+    if (dnc.includes(to)) { lead.status = "skipped"; lead.note = "Do Not Call"; logDecision(lead, lead.agent || s.agent, "skipped", "Do Not Call"); continue; }
     if (dialed.includes(to)) continue; // try again another day
     const memo = await getLeadMemory(to); // Nov 17: what earlier calls to this number taught us
-    if (memo && memo.dnc) { lead.status = "skipped"; lead.note = "Asked not to be called (lead memory)"; continue; }
+    if (memo && memo.dnc) { lead.status = "skipped"; lead.note = "Asked not to be called (lead memory)"; logDecision(lead, lead.agent || s.agent, "skipped", "Asked not to be called (lead memory)"); continue; }
     if (!leadOpen(lead)) continue; // outside the lead's business hours; stays in the queue
     const name = PLAN ? planName : String(lead.agent || s.agent || "").toLowerCase(), lang = (PLAN && ACTIVE_PLAN.agents[planName].forceLang) || (["es", "pt"].includes(lead.lang) ? lead.lang : "en"), aid = agentId(lang === "en" ? name : name + "_" + lang) || (lang === "es" || (name === "alek" && lang === "pt") ? agentId(name) : "");
     // Tania, Nov 23: Monica called a practice on Nov 10, then Jenna called the SAME number again on Nov 18 with the
@@ -250,11 +269,13 @@ export default async () => {
     // name"), since a re-entered lead can carry a different phone number for the same practice.
     if (isDuplicateContact(memo, name)) {
       lead.status = "skipped"; lead.note = `Already called by ${memo.lastAgent} on ${new Date(memo.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} -- skipping to avoid a duplicate cold call`;
+      logDecision(lead, name, "skipped", "duplicate contact (phone)");
       continue;
     }
     const idMemo = await getIdentityMemory(lead.business, lead.name);
     if (isDuplicateContact(idMemo, name)) {
       lead.status = "skipped"; lead.note = `Already called by ${idMemo.lastAgent} on ${new Date(idMemo.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} (same business/doctor name, different number) -- skipping to avoid a duplicate cold call`;
+      logDecision(lead, name, "skipped", "duplicate contact (business/doctor name)");
       continue;
     }
     if (!aid) continue; // agent not connected yet; stays in the queue
@@ -280,11 +301,12 @@ export default async () => {
       });
       const d = await r.json().catch(() => ({}));
       const c0 = (d.calls || [])[0] || {};
-      if (!r.ok || !c0.agent_call_id) { lead.status = "error"; lead.note = String((d && (d.message || d.error)) || (c0.error && (c0.error.message || c0.error)) || ("HTTP " + r.status)).slice(0, 160); continue; }
+      if (!r.ok || !c0.agent_call_id) { lead.status = "error"; lead.note = String((d && (d.message || d.error)) || (c0.error && (c0.error.message || c0.error)) || ("HTTP " + r.status)).slice(0, 160); logDecision(lead, name, "error", lead.note); continue; }
       allowance--; await budgetRecord(store, { id: c0.agent_call_id, agent: name, by: "auto-dialer", maxMin: 6 }); await startWatch(c0.agent_call_id, name, to, { business: lead.business || "", docName: lead.name || "" });
       lead.status = "called"; lead.callId = c0.agent_call_id; lead.calledAt = Date.now(); lead.note = "";
+      logDecision(lead, name, "called", PLAN ? ("plan:" + planName) : "");
       if (!(floating && ALEK_NUM())) counts[pick.id] = (counts[pick.id] || 0) + 1; dialed.push(to); placed++; placedBy[ln] = (placedBy[ln] || 0) + 1; winCounts[wk] = (winCounts[wk] || 0) + 1;
-    } catch (e) { lead.status = "error"; lead.note = String(e.message || e).slice(0, 160); }
+    } catch (e) { lead.status = "error"; lead.note = String(e.message || e).slice(0, 160); logDecision(lead, name, "error", lead.note); }
   }
   q.lastRun = Date.now();
   await store.setJSON("queue", q);
