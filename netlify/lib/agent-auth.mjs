@@ -21,8 +21,20 @@
 // What this file deliberately does NOT do yet (named here, not hidden): it does not eliminate the single shared
 // Firestore identity underneath WorkPilot's EXISTING 4 note boxes -- that remains Deck-4-plus, later-phase work,
 // per the CEO's own correction tonight. This only guards the NEW gated endpoint for the 5 dedicated fields.
+//
+// CEO's operating vision, Dec 4: "complete the authentication security review. Verify individual credentials,
+// login rate limiting, token expiration, revocation, secure storage, and backend authorization." Added this
+// pass (token expiration and secure storage already existed above): per-agent login rate limiting (a small
+// in-memory-of-Blobs failure counter, not a new service) and per-agent token revocation (an epoch counter --
+// bumping it instantly invalidates every token issued before the bump, without needing a list of individual
+// tokens to track and clean up). Both read/write the same small "agent-auth-security" Blobs store. Still named
+// here as unresolved, exactly as the CEO asked: the legacy single shared Firestore identity underneath
+// WorkPilot's original 4 note boxes.
 
 import crypto from "node:crypto";
+import { getStore } from "@netlify/blobs";
+
+function securityStore() { return getStore({ name: "agent-auth-security", consistency: "strong" }); }
 
 // ---- Who exists, and what they're allowed to touch -------------------------------------------------------
 // Internal ids match the rest of the codebase exactly (e.g. Jonathan is "linda" everywhere else -- see
@@ -90,12 +102,13 @@ function signingSecret() {
 
 const DEFAULT_TTL_SECONDS = 12 * 3600; // one working day
 
-export function issueAgentToken(agent, ttlSeconds) {
+export async function issueAgentToken(agent, ttlSeconds) {
   if (!AGENT_IDS.includes(agent)) throw new Error("Unknown agent id: " + agent);
   const secret = signingSecret();
   const now = Math.floor(Date.now() / 1000);
+  const epoch = await currentEpoch(agent);
   const header = { alg: "HS256", typ: "AGT" };
-  const payload = { agent, iat: now, exp: now + Math.max(300, Math.min(86400, Number(ttlSeconds) || DEFAULT_TTL_SECONDS)) };
+  const payload = { agent, epoch, iat: now, exp: now + Math.max(300, Math.min(86400, Number(ttlSeconds) || DEFAULT_TTL_SECONDS)) };
   const signingInput = b64urlJson(header) + "." + b64urlJson(payload);
   const sig = crypto.createHmac("sha256", secret).update(signingInput).digest("base64url");
   return { token: signingInput + "." + sig, exp: payload.exp };
@@ -104,7 +117,7 @@ export function issueAgentToken(agent, ttlSeconds) {
 // Verifies signature + expiry + that the agent id is one we know about. Returns the VERIFIED agent id -- this
 // is the only place a caller's identity should ever come from in the new gated endpoint; never trust a
 // request body's own "agent" field, which is exactly the hole the CEO flagged.
-export function verifyAgentToken(token) {
+export async function verifyAgentToken(token) {
   const secret = signingSecret();
   const parts = String(token || "").split(".");
   if (parts.length !== 3) throw new Error("Malformed session token.");
@@ -118,30 +131,81 @@ export function verifyAgentToken(token) {
   const now = Math.floor(Date.now() / 1000);
   if (!(payload.exp > now)) throw new Error("Session token expired -- please log in again.");
   if (!AGENT_IDS.includes(payload.agent)) throw new Error("Session token names an unknown agent.");
+  // Revocation: a token's embedded epoch (0 if it predates this feature) must match or exceed the agent's
+  // CURRENT epoch. revokeAgentSessions() bumps the current epoch, which instantly makes every token issued
+  // before that bump fail here, with no list of individual tokens to track or clean up.
+  const nowEpoch = await currentEpoch(payload.agent);
+  if ((payload.epoch || 0) < nowEpoch) throw new Error("Session token was revoked -- please log in again.");
   return payload.agent;
 }
 
+// ---- Revocation: a per-agent epoch counter in Blobs. Bumping it instantly invalidates every token issued
+// for that agent before the bump (verifyAgentToken checks a token's embedded epoch against this). Read
+// failures degrade to epoch 0 (i.e. "nothing revoked") rather than blocking every login/verification during a
+// transient Blobs hiccup -- a security CHECK should never itself become a new way to lock everyone out.
+async function currentEpoch(agent) {
+  try { const v = await securityStore().get("epoch:" + agent); return Number(v) || 0; } catch (e) { return 0; }
+}
+export async function revokeAgentSessions(agent) {
+  if (!AGENT_IDS.includes(agent)) throw new Error("Unknown agent id: " + agent);
+  const next = (await currentEpoch(agent)) + 1;
+  await securityStore().set("epoch:" + agent, String(next));
+  return { agent, epoch: next };
+}
+
+// ---- Login rate limiting: a sliding window of failed attempts per agent id, same degrade-gracefully
+// philosophy as revocation above -- a Blobs read/write failure here fails OPEN (login proceeds on the
+// passcode check alone) rather than locking out every agent whenever Blobs has a transient problem.
+const MAX_ATTEMPTS = Number(process.env.AGENT_LOGIN_MAX_ATTEMPTS) || 5;
+const WINDOW_MS = (Number(process.env.AGENT_LOGIN_WINDOW_MINUTES) || 15) * 60e3;
+const LOCKOUT_MS = (Number(process.env.AGENT_LOGIN_LOCKOUT_MINUTES) || 15) * 60e3;
+// Read-only: is this agent currently locked out from a prior burst of failures? Never records anything --
+// callers check this FIRST, before touching the passcode at all, then separately report the outcome below.
+async function loginLockout(agent) {
+  let rec;
+  try { rec = (await securityStore().get("attempts:" + agent, { type: "json" })) || null; } catch (e) { return { blocked: false }; }
+  const now = Date.now();
+  if (rec && rec.lockedUntil && rec.lockedUntil > now) return { blocked: true, retryAfterSeconds: Math.ceil((rec.lockedUntil - now) / 1000) };
+  return { blocked: false };
+}
+// Records the actual outcome of a passcode check. A success clears the counter entirely; a failure increments
+// it within a sliding window and locks the agent out once MAX_ATTEMPTS is reached within WINDOW_MS.
+async function recordLoginResult(agent, succeeded) {
+  if (succeeded) { try { await securityStore().delete("attempts:" + agent); } catch (e) {} return; }
+  let rec;
+  try { rec = (await securityStore().get("attempts:" + agent, { type: "json" })) || null; } catch (e) { return; }
+  const now = Date.now();
+  const withinWindow = rec && rec.firstAt && now - rec.firstAt < WINDOW_MS;
+  const count = (withinWindow ? rec.count : 0) + 1;
+  const firstAt = withinWindow ? rec.firstAt : now;
+  const next = { count, firstAt, lockedUntil: count >= MAX_ATTEMPTS ? now + LOCKOUT_MS : 0 };
+  try { await securityStore().setJSON("attempts:" + agent, next); } catch (e) {}
+}
+
 // ---- Login: passcode in, short-lived session token out -----------------------------------------------------
-export function agentLogin(agentClaim, passcode) {
+export async function agentLogin(agentClaim, passcode) {
   const agent = String(agentClaim || "").toLowerCase().trim();
   if (!AGENT_IDS.includes(agent)) return { error: "Unknown agent." };
+  const gate = await loginLockout(agent);
+  if (gate.blocked) return { error: "Too many failed login attempts for " + agent + ". Try again in about " + Math.ceil(gate.retryAfterSeconds / 60) + " minute(s)." };
   const creds = loadCredentials();
   const stored = creds[agent];
   if (!stored) return { error: "No passcode is configured for " + agent + " yet." };
   const got = hashPasscode(passcode);
   const a = Buffer.from(got, "hex"); const b = Buffer.from(String(stored), "hex");
   const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+  await recordLoginResult(agent, ok);
   if (!ok) return { error: "Incorrect passcode." };
-  const { token, exp } = issueAgentToken(agent);
+  const { token, exp } = await issueAgentToken(agent);
   return { agent, token, exp };
 }
 
 // ---- Request-level helper for the new gated endpoint ---------------------------------------------------------
 // Pulls the bearer token off the request, verifies it, and returns the VERIFIED agent id. Deliberately takes no
 // "claimed agent" parameter at all -- there is nothing here for a caller to spoof.
-export function verifiedAgentFromRequest(req) {
+export async function verifiedAgentFromRequest(req) {
   const auth = req.headers.get("authorization") || "";
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   if (!token) throw new Error("Missing agent session token.");
-  return verifyAgentToken(token);
+  return await verifyAgentToken(token);
 }

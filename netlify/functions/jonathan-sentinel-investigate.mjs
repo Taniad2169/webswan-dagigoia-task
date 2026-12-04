@@ -27,7 +27,7 @@ export default async (req) => {
   let body; try { body = await req.json(); } catch (e) { return reply(400, { error: "Bad request." }, origin); }
 
   let agent;
-  try { agent = verifiedAgentFromRequest(req); } catch (e) { return reply(401, { error: String(e.message || e) }, origin); }
+  try { agent = await verifiedAgentFromRequest(req); } catch (e) { return reply(401, { error: String(e.message || e) }, origin); }
   if (!ALLOWED_REQUESTERS.includes(agent)) return reply(403, { error: (AGENT_LABELS[agent] || agent) + " cannot request a Sentinel investigation -- only Jonathan or the CEO can." }, origin);
 
   const leadId = cleanLeadId(body.leadId);

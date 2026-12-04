@@ -12,7 +12,7 @@
 // untouched by this file -- they keep writing the way they always have. This endpoint only ever reads or writes
 // the 5 NEW dedicated fields listed in lib/agent-auth.mjs's DEDICATED_FIELDS.
 import { cors, reply } from "../lib/auth.mjs";
-import { agentLogin, verifiedAgentFromRequest, agentCan, DEDICATED_FIELDS } from "../lib/agent-auth.mjs";
+import { agentLogin, verifiedAgentFromRequest, agentCan, DEDICATED_FIELDS, AGENT_IDS, revokeAgentSessions } from "../lib/agent-auth.mjs";
 import { getDoc, appendDedicatedField, patchDocFields } from "../lib/workpilot-firestore.mjs";
 import { checkAndNotifyHandoff, REQUIRED_FOR_HANDOFF } from "../lib/workpilot-handoffs.mjs";
 import { setWorkflowStatus, getWorkflowStatus, WORKFLOW_STATUSES } from "../lib/workpilot-workflow-status.mjs";
@@ -33,14 +33,14 @@ export default async (req) => {
   const action = String(body.action || "");
 
   if (action === "login") {
-    const result = agentLogin(body.agent, body.passcode);
+    const result = await agentLogin(body.agent, body.passcode);
     if (result.error) return reply(401, result, origin);
     return reply(200, result, origin);
   }
 
   // Every other action requires a verified session token. Identity comes ONLY from here.
   let agent;
-  try { agent = verifiedAgentFromRequest(req); } catch (e) { return reply(401, { error: String(e.message || e) }, origin); }
+  try { agent = await verifiedAgentFromRequest(req); } catch (e) { return reply(401, { error: String(e.message || e) }, origin); }
 
   if (action === "field_get") {
     const field = String(body.field || "");
@@ -109,6 +109,20 @@ export default async (req) => {
     if (!reason) return reply(400, { error: "A reason is required for every manual override." }, origin);
     let result; try { result = await setWorkflowStatus(leadId, status, { reason, by: "ceo", manual: true }); } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
     if (!result) return reply(404, { error: "No lead with id " + leadId }, origin);
+    return reply(200, result, origin);
+  }
+
+  // CEO's operating vision, Dec 4, authentication security review: "revocation" -- an agent can invalidate
+  // every session token issued to them before right now (e.g. "I think my token leaked" -- a self-service "log
+  // out everywhere"); the CEO can additionally do this for ANY agent (e.g. after a passcode rotation). Identity
+  // for the REQUESTER comes only from the verified token above, same as every other action here; the target
+  // agent, when different from the requester, is checked against that same verified identity, never trusted
+  // from the body alone.
+  if (action === "revoke_sessions") {
+    const target = String(body.targetAgent || agent).toLowerCase().trim();
+    if (target !== agent && agent !== "ceo") return reply(403, { error: "Only the CEO can revoke another agent's sessions." }, origin);
+    if (!AGENT_IDS.includes(target)) return reply(400, { error: "Unknown agent: " + target }, origin);
+    let result; try { result = await revokeAgentSessions(target); } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
     return reply(200, result, origin);
   }
 
