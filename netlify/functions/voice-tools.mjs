@@ -8,6 +8,7 @@ import { getStore } from "@netlify/blobs";
 import { emailPractice, e164 } from "../lib/central.mjs";
 import { sanitizeCal, callScript, openSlots, pickChoices, say, slotAllowed, busyWindow, tzFor } from "../lib/cal.mjs";
 import { queueSebastienAction } from "../lib/team.mjs";
+import { setWorkflowStatus } from "../lib/workpilot-workflow-status.mjs";
 
 const text = (s, status = 200) => new Response(s, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
@@ -92,6 +93,10 @@ export default async (req) => {
             const leadId = clean(b.lead_id, 60);
             if (leadId) {
               await queueSebastienAction("comment", { leadId, tag: "jonscheduled", text: `Prospect said yes on the call to an appointment with Jonathan: ${say(start, leadTz)}${practice ? " · " + practice : ""}. Ready for his calendar pickup -- verify the day/time on his calendar.` });
+              // CEO's operating vision, Dec 4: this is exactly her "anyone that say yes to schedule with
+              // jonathan are light green" moment -- the centralized workflow status advances automatically
+              // here too, in its own try/catch so it can never affect the booking confirmation above.
+              try { await setWorkflowStatus(leadId, "light-green", { reason: "auto: prospect booked Jonathan's consultation on a live call" }); } catch (e2) {}
             }
           } catch (e) {}
         }
