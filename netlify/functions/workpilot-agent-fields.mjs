@@ -13,7 +13,7 @@
 // the 5 NEW dedicated fields listed in lib/agent-auth.mjs's DEDICATED_FIELDS.
 import { cors, reply } from "../lib/auth.mjs";
 import { agentLogin, verifiedAgentFromRequest, agentCan, DEDICATED_FIELDS } from "../lib/agent-auth.mjs";
-import { getDoc, patchDocFields } from "../lib/workpilot-firestore.mjs";
+import { getDoc, appendDedicatedField, patchDocFields } from "../lib/workpilot-firestore.mjs";
 
 const AGENT_LABELS = { ceo: "Tania", mariska: "Mariska", sebastien: "Sebastien", eva: "Eva", rachel: "Rachel", linda: "Jonathan", jenna: "Jenna", george: "George" };
 // Generous vs. the legacy 3,000-char comment field (that cap is what caused the call-history truncation problem
@@ -60,15 +60,21 @@ export default async (req) => {
     const text = String(body.text || "").trim();
     if (!text) return reply(400, { error: "Missing text." }, origin);
     // append (timestamped, preserves prior history underneath -- same non-destructive principle as the existing
-    // "My notes" stampNote button) is the default and the safe choice; replace is opt-in and explicit.
+    // "My notes" stampNote button) is the default and the safe choice; replace is opt-in and explicit. Both paths
+    // reuse the same shared appendDedicatedField/patchDocFields helpers the Jonathan<->Sentinel integration uses.
     const mode = body.mode === "replace" ? "replace" : "append";
-    let doc; try { doc = await getDoc("leads/" + leadId); } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
-    if (!doc) return reply(404, { error: "No lead with id " + leadId }, origin);
-    const existing = doc.fields[field] || "";
-    const stamp = "[" + new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT · " + (AGENT_LABELS[agent] || agent) + "]";
-    const newValue = mode === "replace" ? (stamp + "\n" + text) : (stamp + "\n" + text + (existing ? "\n\n" + existing : ""));
-    try { await patchDocFields("leads/" + leadId, { [field]: newValue.slice(0, FIELD_CAP) }, FIELD_CAP); }
-    catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
+    const label = AGENT_LABELS[agent] || agent;
+    try {
+      if (mode === "replace") {
+        const exists = await getDoc("leads/" + leadId);
+        if (!exists) return reply(404, { error: "No lead with id " + leadId }, origin);
+        const stamp = "[" + new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT · " + label + "]";
+        await patchDocFields("leads/" + leadId, { [field]: (stamp + "\n" + text).slice(0, FIELD_CAP) }, FIELD_CAP);
+      } else {
+        const result = await appendDedicatedField("leads/" + leadId, field, text, label, FIELD_CAP);
+        if (result === null) return reply(404, { error: "No lead with id " + leadId }, origin);
+      }
+    } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
     return reply(200, { leadId, field, mode, ok: true }, origin);
   }
 

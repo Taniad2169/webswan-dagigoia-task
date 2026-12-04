@@ -50,6 +50,20 @@ export async function getDoc(path) {
   return { fields: fromFirestoreFields(doc.fields), raw: doc };
 }
 
+// Non-destructive append for a single named field: reads what's there, stamps the new text on top with a
+// PT timestamp + the writing agent's display name, and keeps everything that was there before underneath --
+// same principle as WorkPilot's existing "stampNote" button (never silently overwrites). Shared by the gated
+// dedicated-fields endpoint and the Jonathan<->Sentinel integration so both write fields the exact same way.
+export async function appendDedicatedField(docPath, field, text, agentLabel, cap = 8000) {
+  const doc = await getDoc(docPath);
+  if (!doc) return null; // caller decides what "no such doc" means (404, skip, etc.)
+  const existing = doc.fields[field] || "";
+  const stamp = "[" + new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT \u00b7 " + agentLabel + "]";
+  const newValue = (stamp + "\n" + text + (existing ? "\n\n" + existing : "")).slice(0, cap);
+  await patchDocFields(docPath, { [field]: newValue }, cap);
+  return newValue;
+}
+
 // Field-masked update -- only the named fields are touched, exactly like ai-calls-workpilot.mjs's existing
 // write, so this can never clobber a field it wasn't explicitly asked to write.
 export async function patchDocFields(path, fieldsObj, cap = 3000) {
