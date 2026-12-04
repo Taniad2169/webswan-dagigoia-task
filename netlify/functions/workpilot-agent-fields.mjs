@@ -14,6 +14,7 @@
 import { cors, reply } from "../lib/auth.mjs";
 import { agentLogin, verifiedAgentFromRequest, agentCan, DEDICATED_FIELDS } from "../lib/agent-auth.mjs";
 import { getDoc, appendDedicatedField, patchDocFields } from "../lib/workpilot-firestore.mjs";
+import { checkAndNotifyHandoff, REQUIRED_FOR_HANDOFF } from "../lib/workpilot-handoffs.mjs";
 
 const AGENT_LABELS = { ceo: "Tania", mariska: "Mariska", sebastien: "Sebastien", eva: "Eva", rachel: "Rachel", linda: "Jonathan", jenna: "Jenna", george: "George" };
 // Generous vs. the legacy 3,000-char comment field (that cap is what caused the call-history truncation problem
@@ -75,7 +76,11 @@ export default async (req) => {
         if (result === null) return reply(404, { error: "No lead with id " + leadId }, origin);
       }
     } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
-    return reply(200, { leadId, field, mode, ok: true }, origin);
+    let handoff = null;
+    if (REQUIRED_FOR_HANDOFF.includes(field)) {
+      try { handoff = await checkAndNotifyHandoff(leadId); } catch (e) { /* best-effort: the field write above already succeeded and is the real result */ }
+    }
+    return reply(200, { leadId, field, mode, ok: true, ...(handoff ? { handoff } : {}) }, origin);
   }
 
   return reply(400, { error: "Unknown action: " + action }, origin);
