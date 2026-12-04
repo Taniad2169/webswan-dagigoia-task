@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { emailPractice, e164 } from "../lib/central.mjs";
 import { sanitizeCal, callScript, openSlots, pickChoices, say, slotAllowed, busyWindow, tzFor } from "../lib/cal.mjs";
-import { queueSebastienAction } from "../lib/team.mjs";
+import { queueSebastienAction, addMessages } from "../lib/team.mjs";
 import { setWorkflowStatus } from "../lib/workpilot-workflow-status.mjs";
 
 const text = (s, status = 200) => new Response(s, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -97,6 +97,12 @@ export default async (req) => {
               // jonathan are light green" moment -- the centralized workflow status advances automatically
               // here too, in its own try/catch so it can never affect the booking confirmation above.
               try { await setWorkflowStatus(leadId, "light-green", { reason: "auto: prospect booked Jonathan's consultation on a live call" }); } catch (e2) {}
+              // CEO's operating vision, Dec 4, item #4: "Mariska as central notification hub." This specific
+              // event -- a prospect saying yes to Jonathan live on a call -- previously reached WorkPilot (the
+              // comment above) and the workflow status above it, but never Mariska's own chat, so it was
+              // invisible to the one place her unread dot actually watches. Own try/catch, same as every other
+              // best-effort notification here, so it can never affect the booking confirmation itself.
+              try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udce8 Live call (automatic): ${practice || name || "A prospect"} said yes to Jonathan's consultation -- ${say(start, leadTz)}${practice ? " · " + practice : ""}. On his calendar now, ready for pickup.` }]); } catch (e3) {}
             }
           } catch (e) {}
         }

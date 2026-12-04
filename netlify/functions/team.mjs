@@ -1349,6 +1349,13 @@ Pick the ONE finding here that would actually make this specific practice sit up
       if (!pkg) return reply(200, { ok: false, why: "no prepared record on file for this lead" }, origin);
       if (!pkg.rachelScript) return reply(200, { ok: false, why: "this lead didn't go through the lavender stage, so there's no script to schedule" }, origin);
       const r = await scheduleApprovedScript({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: pkg.findings, kind: pkg.kind, emailText: pkg.body, script: pkg.rachelScript, brief: pkg.rachelBrief });
+      // CEO's operating vision, Dec 4, item #4: "Mariska as central notification hub." Tania's own Done click
+      // is the moment a grey lead actually moves (email sent, Rachel's call now scheduled) -- previously this
+      // reached only Rachel's own chat/WorkPilot's mirror card, never Mariska's chat. Own try/catch so it can
+      // never affect the scheduling result returned below.
+      try {
+        if (r && r.ok) await addMessages("mariska", [{ role: "user", kind: "handoff", from: "ceo", text: `📨 You marked **${pkg.practice || pkg.to}** Done: Rachel's call is scheduled for ${r.callAt ? new Date(r.callAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT" : "soon"}.` }]);
+      } catch (e2) {}
       return reply(200, { ok: true, rachel: r }, origin);
     }
     if (b.action === "eva_queue_add") {
