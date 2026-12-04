@@ -80,3 +80,43 @@ sandbox), the safe way to do it would be a small, explicitly-gated addition: whe
 `firestore.googleapis.com` and skip the real OAuth token exchange (the emulator accepts any bearer
 token, including a fake one) -- never changing production behavior when that env var is unset. Happy
 to build that next if you want it; just didn't want to assume.
+
+## Update, Dec 4 2026: backend wired to the emulator (gated), per Tania's approval
+
+Tania approved proceeding with the integration (Dec 4 2026), with mandatory safeguards. `netlify/lib/workpilot-firestore.mjs` now has a gated emulator bridge:
+
+- **Two separate env vars must both be set on purpose** -- `FIRESTORE_EMULATOR_HOST` (the address) and `WORKPILOT_FIRESTORE_EMULATOR=yes` (an explicit second confirmation). A single stray/leaked `FIRESTORE_EMULATOR_HOST` value can never by itself redirect real traffic -- if it's set without the confirm flag, the module throws immediately rather than guessing.
+- **Production refuses accidental emulator configuration outright**: if emulator mode is somehow configured with `CONTEXT=production` (Netlify's own production marker), the module throws rather than silently running.
+- **No production credentials touched in emulator mode**: `serviceAccountToken()` short-circuits to the literal string `"owner"` (the Firestore emulator's documented fake-auth convention) and never attempts the real GCP JWT/OAuth2 exchange.
+- **A distinct, obviously-fake project id** (`demo-webswan-test` by default) is used in emulator mode, never the real `WORKPILOT_FIREBASE_PROJECT`, even if that's also set.
+- Nothing above changes production behavior at all when the emulator env vars are unset -- verified by test (see below).
+
+### Which real backend code this actually covers
+
+This change is scoped to `workpilot-firestore.mjs` only, as Tania asked. Its exported `getDoc`/`patchDocFields`/`appendDedicatedField` now run against the emulator when gated on. That means the real functions that **import this shared module** are genuinely testable against the emulator:
+- `netlify/functions/jonathan-sentinel-investigate.mjs`
+- `netlify/functions/workpilot-agent-fields.mjs`
+
+**It does NOT cover** several other functions that talk to Firestore with their own separate, hand-rolled REST code (hardcoded `firestore.googleapis.com` URLs and, in two cases, their own duplicate `serviceAccountToken()`), never routed through this shared helper:
+- `netlify/functions/ai-calls-workpilot.mjs` (has its own `serviceAccountToken()` + hardcoded Firestore URLs)
+- `netlify/lib/swan-budget.mjs` (same -- its own `serviceAccountToken()` + hardcoded URL)
+- `netlify/functions/central-request.mjs` (hardcoded base URL, different auth path)
+- `netlify/functions/voice-tools.mjs` (hardcoded base URL, different auth path)
+
+If Tania wants the emulator to also exercise those, each would need its own similarly-gated change -- not done, not authorized yet, flagging it rather than assuming it's covered.
+
+### Testing done so far (honest status -- NOT yet real emulator-backed integration testing)
+
+Per her instruction, this is **not** marked as complete end-to-end emulator testing, because the real Firebase Firestore Emulator still cannot start here (see "Known gaps" below, both re-confirmed again today). Two things were tested instead, both against the real code, synthetic data only, no real network calls beyond localhost, no real calls/emails/calendar bookings of any kind:
+
+1. **Gating-logic unit tests** (7/7 passing): the real `workpilot-firestore.mjs`, imported fresh in 4 separate child processes with different env-var combinations, confirms (a) production behavior is byte-for-byte unchanged when the emulator vars are unset, (b) the host-without-confirm-flag case throws instead of guessing, (c) the confirm+host case correctly flips to the fake project/fake token/emulator URL, (d) `CONTEXT=production` + emulator vars together is refused outright.
+2. **Mock-REST integration test** (6/6 passing): a small hand-written local HTTP server mimicking the Firestore REST document shape (not the real emulator) exercised the real `getDoc`/`patchDocFields`/`appendDedicatedField` functions against it with a synthetic lead doc (`leads/SYNTHETIC-lead-0001`, fake name/notes/field values only) -- confirmed reads, the field-mask PATCH behavior (never clobbers fields it wasn't asked to touch), 404-to-null handling, and the append-with-stamp-and-keep-old-value behavior all work correctly through the new redirect path.
+
+**This is not a substitute for real emulator-backed testing** and is not being represented as such -- it verifies the new code path works correctly against *something* real over HTTP, not against the actual Firestore Emulator's actual behavior (query semantics, index behavior, etc. are untested).
+
+### Known gaps, re-confirmed today (Dec 4 2026) -- still genuinely unresolved
+
+- **Java version**: this machine has OpenJDK 11.0.33; the current `firebase-tools` Firestore emulator needs Java 21. The `emulators:java11` npm script (an older, Java-11-compatible `firebase-tools@13.29.1`) gets further.
+- **Network allowlist still blocks the actual emulator jar download**, confirmed again just now: `firebase-tools@13.29.1` gets as far as `firestore: downloading cloud-firestore-emulator-v1.19.8.jar...` and then fails with `Error: download failed, status 403: Connection blocked by network allowlist`.
+
+Neither of these was worked around (no sudo install attempted again, consistent with the earlier denial; no alternate download path attempted). Resolving them needs either a newer JDK on this machine or broadening this machine's network allowlist for Firebase's download host -- both are decisions for Tania, not something to route around quietly.

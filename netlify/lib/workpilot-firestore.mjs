@@ -8,11 +8,40 @@
 // Cloud IAM, not Firestore Security Rules, so it can read AND update existing docs -- not just create them.
 import crypto from "node:crypto";
 
-export const PROJECT = process.env.WORKPILOT_FIREBASE_PROJECT || "webswan-marketing";
-const FIRESTORE_BASE = (p) => `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${p}`;
+// ---- Firebase Emulator Suite bridge (Tania, Dec 4 2026: "modify workpilot-firestore.mjs so our actual
+// backend functions can communicate with the local Firestore emulator... must test our real application
+// logic, not simply provide an unrelated database sandbox") -----------------------------------------------
+// Mandatory safeguards, all enforced right here, not just documented:
+//   1. Emulator mode needs an explicit env var -- in fact two, on purpose (see EMULATOR_CONFIRMED below).
+//   2. Emulator mode never uses production credentials and never contacts real Firestore.
+//   3. Production rejects accidental emulator configuration outright (throws, never silently ignores it).
+//   4. Nothing here changes production behavior at all when the emulator env vars are unset.
+const EMULATOR_HOST = String(process.env.FIRESTORE_EMULATOR_HOST || "").trim();
+// A second, separate switch that must ALSO be set: a single stray/leaked FIRESTORE_EMULATOR_HOST value can
+// never by itself flip real traffic onto a local address -- both have to be set together, on purpose.
+const EMULATOR_CONFIRMED = process.env.WORKPILOT_FIRESTORE_EMULATOR === "yes";
+export const USING_FIRESTORE_EMULATOR = !!(EMULATOR_HOST && EMULATOR_CONFIRMED);
+if (EMULATOR_HOST && !EMULATOR_CONFIRMED) {
+  // The host is set but not the explicit confirm flag -- refuse loudly instead of guessing what was meant.
+  throw new Error("FIRESTORE_EMULATOR_HOST is set without WORKPILOT_FIRESTORE_EMULATOR=yes -- refusing to guess whether emulator mode is really wanted. Set both for local/test use, or unset FIRESTORE_EMULATOR_HOST.");
+}
+// Belt-and-suspenders: Netlify sets CONTEXT=production on real production deploys. If emulator mode is ever
+// somehow configured there, refuse outright instead of letting a local-only feature touch a live function.
+if (USING_FIRESTORE_EMULATOR && process.env.CONTEXT === "production") {
+  throw new Error("Refusing to use the Firestore emulator with CONTEXT=production. This safeguard exists so a production deploy can never be accidentally redirected to a local test emulator.");
+}
+// A distinct, obviously-fake project id for emulator mode -- never the real production project, even if
+// WORKPILOT_FIREBASE_PROJECT also happens to be set. Keeps emulator traffic unmistakably separate from real data.
+export const PROJECT = USING_FIRESTORE_EMULATOR
+  ? (process.env.FIRESTORE_EMULATOR_PROJECT || "demo-webswan-test")
+  : (process.env.WORKPILOT_FIREBASE_PROJECT || "webswan-marketing");
+const FIRESTORE_BASE = (p) => USING_FIRESTORE_EMULATOR
+  ? `http://${EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents/${p}`
+  : `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${p}`;
 
 let cachedToken = null, cachedExp = 0;
 export async function serviceAccountToken() {
+  if (USING_FIRESTORE_EMULATOR) return "owner"; // the emulator accepts any bearer token; this is never a real credential
   if (cachedToken && Date.now() < cachedExp - 60000) return cachedToken;
   const email = process.env.WORKPILOT_SYNC_CLIENT_EMAIL;
   const pkey = String(process.env.WORKPILOT_SYNC_PRIVATE_KEY || "").replace(/\\n/g, "\n");
