@@ -5,6 +5,7 @@
 import { getStore } from "@netlify/blobs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
+import { validateAssembledPrompt, recordPromptCheck } from "../lib/prompt-safeguards.mjs";
 
 // Tania, Nov 14: pulled off 24/7 to cut Netlify credit burn — we're not a plumber, nothing needs round-the-clock
 // monitoring yet. Rachel's own cutoff is 6pm Eastern (stricter than the rest of the team's 8pm), Mon-Fri, no weekends.
@@ -80,10 +81,12 @@ async function syncScript(agent, key) {
   const d = await g.json(), cur = String(((d.config || (d.agent && d.agent.config)) || {}).instructions || "");
   if (cur.length < 200) return "ok";
   const next = restructure(cur, key);
-  if (next === cur) return "ok";
-  if (next.length > 30000) return "too long";
+  const check = validateAssembledPrompt(next, { agentKey: key });
+  await recordPromptCheck(key, check);
+  if (next === cur) return check.overTarget ? "ok (" + check.reason + ")" : "ok";
+  if (!check.ok) return "REFUSED -- " + check.reason; // hard-cap breach: never write; last verified version stays live
   const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: { instructions: next } }) });
-  return u.ok ? "updated" : "patch " + u.status;
+  return u.ok ? ("updated" + (check.overTarget ? " (" + check.reason + ")" : "")) : "patch " + u.status;
 }
 const syncRachelRules = (agent) => syncBlock(agent, RULES_START, RULES_END, RACHEL_RULES);
 // Rachel's opening line (Cartesia initial_message). Tania, Nov 6: no "virtual assistant" in the greeting, ever.

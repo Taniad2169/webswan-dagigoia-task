@@ -662,25 +662,21 @@ export const RETIRED_SECTIONS = ["RULES (always)", "USING THE FINDINGS", 'IF THE
   // Nov 9: the older step-by-step call flow ("How are you today?" greeting and its own Rachel hand-off) and the older AI answer competed with YOUR SCRIPT and the AI QUESTION RULE.
   "STEP 1: GREETING", "STEP 2: THE REASON", "STEP 2: THE QUESTION", "STEP 3: CONFIRM THE EMAIL", "STEP 3: WHO YOU ARE", "STEP 4: THE PERSON IN CHARGE", "STEP 5: IF THEY CAN'T BOOK NOW", "IF ASKED WHETHER YOU ARE AN AI"];
 
-// The Brain page is the master (Tania, Nov 9). This sync NEVER rewrites a script, rebuttals or call-rules block that is
-// already in an agent's live prompt: whatever Tania saved on the Brain page stays exactly as she saved it.
-// When all three blocks are present it changes nothing at all. Only when a block is missing does it put that one in
-// (and clear out the old blocks and retired sections).
-// Changes to the wording below reach an agent only when they are saved on the Brain page.
+// Tania, Dec 5 2026, CEO correction (the Dec 4 "George/Rachel show Synced but are already over cap, and none of
+// this week's script changes ever landed" discovery): the OLD behavior here left an agent's live HOW/SCRIPT/
+// REBUTTALS blocks completely alone forever once all three were present, even after the source below changed --
+// "the Brain page is the master" turned out to mean the live copy silently won over every later edit, which is
+// backwards for a script that's supposed to be version-controlled and protected. This now ALWAYS replaces the
+// three managed blocks with whatever CALL_BLOCKS[key] currently says, every sync -- never touching anything
+// outside those three blocks (the phone-rules header, the always-synced additive blocks from syncBlock(), or
+// Tania's own coaching notes, all of which live outside these markers and are untouched either way). A direct,
+// unsaved hand-edit made straight in Voice Studio's HOW/SCRIPT/REBUTTALS boxes will be overwritten by the next
+// scheduled sync unless it's first committed here -- that is the intended effect of "version-controlled," not a
+// bug: it is what keeps a script change from silently never reaching a live agent again.
 export function restructure(text, key) {
   const code = CALL_BLOCKS[key];
   if (!code) return text;
   const blocks = code.slice();
-  {
-    const src = String(text || ""), find = (m, from = 0) => { if (from === 0 && src.startsWith(m)) return 0; const i = src.indexOf("\n" + m, from); return i < 0 ? -1 : i + 1; };
-    let have = 0;
-    [[HOW_START, HOW_END], [SCRIPT_START, SCRIPT_END], [REB_START, REB_END]].forEach(([a, b], n) => {
-      const i = find(a), j = i >= 0 ? find(b, i + 1) : -1;
-      if (i >= 0 && j > i) { blocks[n] = src.slice(i, j + b.length); have++; }
-    });
-    // All three blocks are there: the prompt is exactly what the Brain page saved. Leave every character alone.
-    if (have === 3) return src;
-  }
   let t = String(text || "");
   // markers only count at the start of a line (the text of a rule may mention a block's name)
   const at = (s, m, from = 0) => { if (s.startsWith(m) && from === 0) return 0; const i = s.indexOf("\n" + m, from); return i < 0 ? -1 : i + 1; };
