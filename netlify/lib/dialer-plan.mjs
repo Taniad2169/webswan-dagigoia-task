@@ -542,12 +542,12 @@ function georgeWindowVertical() {
   const hhmm = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
   const nowMins = toMins(hhmm);
   if (nowMins >= toMins(STANDING_WINDOW_A[0]) && nowMins < toMins(STANDING_WINDOW_A[1])) return "doctor";
-  if (nowMins >= toMins(STANDING_WINDOW_B[0]) && nowMins < toMins(STANDING_WINDOW_B[1])) return "swandesk";
+  if (nowMins >= toMins(STANDING_WINDOW_B[0]) && nowMins < toMins(STANDING_WINDOW_B[1])) return "lawyer"; // Dec 3 2026: was "swandesk", retired per CEO mandate
   return "";
 }
 function georgeFocusToday(lead) {
   const tagged = String((lead && lead.vertical) || "").toLowerCase();
-  if (tagged === "doctor" || tagged === "lawyer" || tagged === "swandesk") return tagged;
+  if (tagged === "doctor" || tagged === "lawyer") return tagged; // Dec 3 2026: "swandesk" retired, see planTaskFor
   const day = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).toLowerCase().slice(0, 3);
   if (STANDING_PLAN_DAYS.has(day)) { const wv = georgeWindowVertical(); if (wv) return wv; }
   return GEORGE_WEEKLY_FOCUS[day] || "lawyer";
@@ -682,6 +682,27 @@ that part worked. These fix what didn't:
    I speaking with" -- the point of not inventing a name (rule 2 above) is matched by not losing a real one
    either: if a name was given anywhere earlier on the call, in any form, never ask for it again later.`;
 
+// Tania, Dec 3 2026 -- same real-call review (with Gips) that triggered Jenna's full prompt rebuild in team.mjs.
+// Three gaps the corrections above don't cover yet, shared across every English/Spanish compliance caller so
+// the fix lands everywhere at once, not just for whoever got caught on today's bad call.
+const COMPLIANCE_CALL_FIXES_DEC3 = `
+
+CALL FIXES, DEC 3 2026 (Tania and Gips, from a real review of today's calls):
+A. READ AN EMAIL BACK CHARACTER BY CHARACTER, NOT JUST "DID I GET THAT RIGHT." When you repeat an email address,
+   actually spell out anything that could go either way (letters that sound alike, numbers, dashes, dots) instead
+   of just saying the email back at normal speed and asking if it's right. If what you say back doesn't match
+   what you think you heard, say so and ask them to repeat or spell it -- never read back your best guess as if
+   it were already confirmed.
+B. CHECK THIS IS ACTUALLY THE RIGHT KIND OF BUSINESS BEFORE YOU PITCH ANYTHING. The instant anything about the
+   call tells you this isn't a doctor's practice or a law firm at all -- a travel agency, a retail shop, any
+   wrong-number business entirely -- stop: do not deliver the compliance pitch, apologize briefly for the mix-up,
+   end the call politely, and say so plainly in your report so the lead gets flagged and corrected in WorkPilot
+   instead of called again.
+C. A RETIRED OR DEPARTED DOCTOR/ATTORNEY ISN'T THE END OF THE CALL. When you're told the person you asked for is
+   retired, has left, or the practice/firm has changed hands, don't just keep pitching to whoever answered -- ask
+   plainly whether it's still operating under a new doctor, attorney or owner, get the correct current contact if
+   there is one, and say what you learned in your report so the lead gets updated instead of staying stale.`;
+
 const CALLBACK_POLICY = `
 
 HANDOFF AND PHONE-NUMBER RULE (Tania, Dec 1 2026 -- this OVERRIDES any line above that conflicts with it):
@@ -730,16 +751,23 @@ export function planTaskFor(name, lead, findings) {
   // their own -- the gap the Black Friday script had (it only went bilingual when a lead's own lang tag said "es",
   // with no live-listen fallback if that tag was ever wrong) doesn't exist here.
   if (name === "george") {
+    // Tania, Dec 3 2026: George is compliance-only too now (doctors/dentists and attorneys, Spanish/English),
+    // same CEO mandate that rebuilt Jenna -- the "swandesk" vertical is retired here, so no window default and
+    // no lead.vertical tag can route him onto the WSMN/SwanDesk pitch until Tania approves it again.
     const gv = georgeFocusToday(lead);
-    return fx((gv === "doctor" ? GEORGE_DOCTOR_TASK : gv === "swandesk" ? GEORGE_SWANDESK_TASK_ES : GEORGE_COMPLIANCE_TASK) + GEORGE_CORRECTIONS);
+    return fx((gv === "doctor" ? GEORGE_DOCTOR_TASK : GEORGE_COMPLIANCE_TASK) + GEORGE_CORRECTIONS + COMPLIANCE_CALL_FIXES_DEC3);
   }
   // Tania, Dec 1 2026: "there is no more black friday boo no more it is done." The routing is REMOVED, so
   // BLACK_FRIDAY_TASK_EN/ES below are retired and unreachable -- no campaign label, old or new, can select
   // them again. Left in the file only so the wording is recoverable if she ever runs that promo a second time.
+  // Tania, Dec 3 2026 (CEO mandate, same rebuild that redid her team.mjs brain): Jenna is COMPLIANCE ONLY now,
+  // doctors/dentists and attorneys, English, nothing else, until she personally approves an expansion. Checked
+  // BEFORE the campaign-tag routing below (sentinel diy / wsmn / swandesk) so a mistagged lead can never put a
+  // non-compliance pitch in her mouth, and her own old "swandesk" focus value is no longer an option either.
+  if (name === "jenna") { const focus = jennaFocusToday(); return focus === "compliance" ? fx(JENNA_COMPLIANCE_TASK + JENNA_CORRECTIONS + COMPLIANCE_CALL_FIXES_DEC3) : ""; }
   if (/sentinel diy/i.test(camp)) return fx(SENTINEL_DIY_TASK_EN);
   if (/wsmn|swandesk/i.test(camp)) return fx(WSMN_SWANDESK_TASK_EN);
-  if (name === "jenna") { const focus = jennaFocusToday(); return focus === "swandesk" ? fx(WSMN_SWANDESK_TASK_EN + JENNA_CORRECTIONS) : focus === "compliance" ? fx(JENNA_COMPLIANCE_TASK + JENNA_CORRECTIONS) : ""; }
-  if (name === "monica") return fx(MONICA_COMPLIANCE_TASK);
+  if (name === "monica") return fx(MONICA_COMPLIANCE_TASK + COMPLIANCE_CALL_FIXES_DEC3);
   return "";
 }
 
