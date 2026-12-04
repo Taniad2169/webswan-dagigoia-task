@@ -6,6 +6,7 @@ import { getStore } from "@netlify/blobs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
 import { validateAssembledPrompt, recordPromptCheck } from "../lib/prompt-safeguards.mjs";
+import { recordPromptVersion } from "../lib/prompt-history.mjs";
 
 // Tania, Nov 14: pulled off 24/7 to cut Netlify credit burn — we're not a plumber, nothing needs round-the-clock
 // monitoring yet. Rachel's own cutoff is 6pm Eastern (stricter than the rest of the team's 8pm), Mon-Fri, no weekends.
@@ -86,7 +87,21 @@ async function syncScript(agent, key) {
   if (next === cur) return check.overTarget ? "ok (" + check.reason + ")" : "ok";
   if (!check.ok) return "REFUSED -- " + check.reason; // hard-cap breach: never write; last verified version stays live
   const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: { instructions: next } }) });
-  return u.ok ? ("updated" + (check.overTarget ? " (" + check.reason + ")" : "")) : "patch " + u.status;
+  if (!u.ok) return "patch " + u.status;
+  // Tania, Dec 5 2026: "a synchronized indicator must represent a verified successful synchronization" -- a
+  // 200 from Cartesia's PATCH only means it accepted the write, never that the live prompt now actually
+  // matches. Read it back and compare before calling this "updated".
+  let verified = false;
+  try {
+    const vg = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
+    if (vg.ok) {
+      const vd = await vg.json();
+      const live = String(((vd.config || (vd.agent && vd.agent.config)) || {}).instructions || "");
+      verified = live === next;
+    }
+  } catch (e) {}
+  await recordPromptVersion(key, next, { verified, agent });
+  return (verified ? "updated (verified)" : "updated (UNVERIFIED -- re-check next run, do not trust as synced)") + (check.overTarget ? " -- " + check.reason : "");
 }
 const syncRachelRules = (agent) => syncBlock(agent, RULES_START, RULES_END, RACHEL_RULES);
 // Rachel's opening line (Cartesia initial_message). Tania, Nov 6: no "virtual assistant" in the greeting, ever.
