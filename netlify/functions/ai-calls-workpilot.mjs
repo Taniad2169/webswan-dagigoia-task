@@ -140,7 +140,7 @@ export async function runWorkpilotSync(hours) {
   const byPhone = new Map(); for (const l of q.leads || []) if (l.phone) byPhone.set(digits(l.phone), l);
   const bookings = (await s.get("bookings", { type: "json" }).catch(() => null)) || [];
   const since = new Date(Date.now() - (hours || 72) * 3600e3).toISOString();
-  let token = null, sent = 0, errors = 0, lastErr = "";
+  let token = null, sent = 0, errors = 0, subErrors = 0, lastErr = "";
   // Tania, Nov 16: "my recorded calls are not being sent to WorkPilot consistently." Two causes:
   // (1) only each caller's ENGLISH agent was read: George's / Monica's Spanish agents (george_es, monica_es) and Alek's
   //     Spanish and Portuguese agents (alek_es, alek_pt) are separate Cartesia agents, so none of those calls ever came over;
@@ -246,12 +246,28 @@ export async function runWorkpilotSync(hours) {
         else if (oldComment) { done.add(id); continue; } // this call is already on the row
         const mask = Object.keys(fields).map((k) => "updateMask.fieldPaths=" + encodeURIComponent(k)).join("&");
         const w = await fetch(base + "?" + mask, { method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ fields }) });
-        if (w.ok || w.status === 409) { done.add(id); sent++; if (++unsaved >= 5) await saveDone(); } else { errors++; lastErr = "WorkPilot database " + w.status + ": " + (await w.text().catch(() => "")).slice(0, 200); }
+        if (w.ok || w.status === 409) {
+          done.add(id); sent++; if (++unsaved >= 5) await saveDone();
+          // Track 2 (Dec 3 2026), additive: a genuine per-call record, independent of the 3,000-character
+          // comment-field history above, so N Voice Studio calls can always be reconciled against N WorkPilot
+          // call records even after the comment field truncates (CEO's correction, Dec 3). Never blocks or
+          // counts against the main sync if this one write fails -- the existing "Their notes" box above is
+          // untouched either way, this is purely additive.
+          try {
+            const callDocId = String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 200) || ("noid" + Date.now());
+            const callData = { callId: String(id), phone: pretty(other), agent: label, outcome: out, startedAt: start.toISOString(), durationSeconds: String(secs), summary: c.summary ? String(c.summary).slice(0, 2000) : "", whatTheySaid: said ? said.slice(0, 2000) : "", email, leadDocId: docId };
+            const callFields = {};
+            for (const [k, v] of Object.entries(callData)) if (v !== "" && v != null) callFields[k] = { stringValue: String(v).slice(0, 2000) };
+            const callUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/leads/${docId}/calls/${callDocId}`;
+            const cw = await fetch(callUrl, { method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ fields: callFields }) });
+            if (!cw.ok && cw.status !== 409) { subErrors++; }
+          } catch (e) { subErrors++; }
+        } else { errors++; lastErr = "WorkPilot database " + w.status + ": " + (await w.text().catch(() => "")).slice(0, 200); }
       } catch (e) { errors++; lastErr = String(e.message || e).slice(0, 200); }
     }
   }
   await s.setJSON("wp-sync-done", [...done].slice(-5000));
-  const st = { at: new Date().toISOString(), ok: !errors, sent, errors, error: lastErr, keyHint: "service-account: " + svcEmail };
+  const st = { at: new Date().toISOString(), ok: !errors, sent, errors, callHistoryErrors: subErrors, error: lastErr, keyHint: "service-account: " + svcEmail };
   await s.setJSON("wp-sync-status", st);
   return st;
 }
