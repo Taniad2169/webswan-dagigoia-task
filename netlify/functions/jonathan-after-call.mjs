@@ -25,6 +25,23 @@ const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
 const d10 = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 const pretty = (p) => { const d = d10(p); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(p || "unknown"); };
 
+// CEO's correction, Dec 4 2026, her exact words: "Orange must mean a confirmed CEO appointment, not simply an
+// interested prospect." Jonathan has no live tool to book Tania's calendar during this call -- the only
+// authoritative record of a REAL confirmed appointment is the shared `bookings` list that voice-tools.mjs's
+// own `book` action writes to (the same record every other part of this codebase treats as "it's actually on
+// her calendar"). So instead of trusting the AI's read of the prospect's INTENT on the transcript, this looks
+// for an actual booking tied to this lead (by id, falling back to phone), timestamped at or after this call
+// was placed -- i.e. one that resulted from this very conversation, never a stale older one (such as the
+// original onboarding slot that put Jonathan on the calendar in the first place).
+async function confirmedAppointment(store, leadId, phone, sinceIso) {
+  try {
+    const bookings = (await store.get("bookings", { type: "json" })) || [];
+    const since = Date.parse(sinceIso || 0) || 0;
+    return bookings.find((bk) => ((leadId && bk.leadId === leadId) || d10(bk.phone) === d10(phone)) && (bk.at || 0) >= since) || null;
+  } catch (e) { return null; }
+}
+const ptDate = (iso) => { try { return new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT"; } catch (e) { return "soon"; } };
+
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
   const store = getStore({ name: "voice-studio", consistency: "strong" });
@@ -74,31 +91,50 @@ export default async () => {
 
       // Match this call back to a real WorkPilot lead by phone, exactly like Rachel's own booking lookup does.
       const lead = allLeads.find((l) => l.phone && d10(l.phone) === d10(c.phone));
+      // CEO's correction, Dec 4 2026: asking for Tania (hot=YES) is only an INTEREST signal read off the
+      // transcript -- it is never, by itself, a confirmed appointment. Check the one authoritative booking
+      // record (see confirmedAppointment above) before this can ever become orange.
+      const confirmed = hot ? await confirmedAppointment(store, lead ? lead.id : "", c.phone, c.calledAt) : null;
       let wpNote = "not matched to a WorkPilot lead by phone -- no profile note or flag could be written";
       if (lead) {
         try {
           const r1 = await queueSebastienAction("comment", { leadId: lead.id, text: "Jonathan's call note: " + noteText, tag: "note", __by: "linda" });
           wpNote = r1 && r1.ok ? "note added to lead #" + lead.id : "note failed: " + ((r1 && r1.error) || "unknown error");
           if (hot) {
-            const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + ".", tag: "hot", __by: "linda" });
-            wpNote += r2 && r2.ok ? " · flagged hot/orange" : " · hot flag failed: " + ((r2 && r2.error) || "unknown error");
+            const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + (confirmed ? " -- confirmed on her calendar." : " -- not yet confirmed on her calendar."), tag: "hot", __by: "linda" });
+            wpNote += r2 && r2.ok ? (confirmed ? " · flagged hot/orange" : " · flagged hot, not yet confirmed") : " · hot flag failed: " + ((r2 && r2.error) || "unknown error");
           }
-          // CEO's operating vision, Dec 4: "Light green. Jonathan, conduct the compliance consultation...
-          // Secure the CEO appointment. Orange, hot lead CEO appointment confirmed... Charcoal gray CEO
-          // appointment not secured. Document reason and next action." This call's own hot/not-hot outcome
-          // IS that documented reason, so the centralized status advances the instant it's known -- its own
-          // try/catch, same as every other workflowStatus call, so it can never affect the note/flag above.
+          // CEO's operating vision, Dec 4, CORRECTED the same day per her own review: "Orange must mean a
+          // confirmed CEO appointment, not simply an interested prospect. If a prospect expresses interest but
+          // has not confirmed an appointment, Jonathan must continue the appropriate appointment setting
+          // workflow. Also, charcoal gray must not automatically terminate all future opportunities. Record the
+          // actual reason, next action, and callback date where appropriate." So: orange fires ONLY when
+          // `confirmed` (an actual booking record) exists. Every other outcome -- hot-but-unconfirmed, or not
+          // hot at all -- stays charcoal-gray, but always carries a real next action and a callback date, never
+          // a bare label. Own try/catch, same as every other workflowStatus call, so it can never affect the
+          // note/flag above. NOTE for the CEO: Jonathan currently has no live tool to book an appointment on
+          // your calendar during this call, so orange cannot fire automatically from this path yet -- a hot
+          // lead stays charcoal-gray (with the next action spelled out) until you confirm a time yourself
+          // (today's existing manual status override), or until that booking capability gets built.
           try {
-            if (hot) {
-              await setWorkflowStatus(lead.id, "orange", { reason: "auto: asked for an appointment with Tania directly during Jonathan's consultation call" + (hotWhy ? " (" + hotWhy + ")" : "") });
+            if (confirmed) {
+              await setWorkflowStatus(lead.id, "orange", { reason: "auto: a confirmed appointment with Tania is on her calendar (booked " + ptDate(confirmed.start) + ")" + (hotWhy ? " -- " + hotWhy : "") });
+            } else if (hot) {
+              const cb = new Date(Date.now() + 24 * 3600e3).toISOString();
+              await setWorkflowStatus(lead.id, "charcoal-gray", { reason: "auto: asked for an appointment with Tania directly during Jonathan's call" + (hotWhy ? " (" + hotWhy + ")" : "") + " -- not yet confirmed on her calendar. Next action: CEO (or Mariska on her behalf) follows up to lock a specific date/time. Callback by " + ptDate(cb) + "." });
             } else {
-              await setWorkflowStatus(lead.id, "charcoal-gray", { reason: "auto: Jonathan completed the consultation call; no appointment with Tania was requested -- " + noteText.slice(0, 300) });
+              const cb = new Date(Date.now() + 7 * 24 * 3600e3).toISOString();
+              await setWorkflowStatus(lead.id, "charcoal-gray", { reason: "auto: Jonathan completed the consultation call; no appointment with Tania was requested -- " + noteText.slice(0, 260) + ". Next action: standard follow-up cadence. Callback by " + ptDate(cb) + "." });
             }
           } catch (e3) {}
         } catch (e) { wpNote = "couldn't write to WorkPilot: " + String(e.message || e).slice(0, 140); }
       }
 
-      const outcomeLine = hot ? "🧡 **They asked for Tania directly** -- flagged hot/orange" + (hotWhy ? ": " + hotWhy : "") : "💬 Talked -- no request for Tania directly";
+      const outcomeLine = confirmed
+        ? "🧡 **Confirmed appointment with Tania is on her calendar** -- flagged orange" + (hotWhy ? ": " + hotWhy : "")
+        : hot
+        ? "🟠 **They asked for Tania directly, but no appointment is confirmed yet**" + (hotWhy ? ": " + hotWhy : "") + " -- needs follow-up to lock a time"
+        : "💬 Talked -- no request for Tania directly";
       try {
         await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text:
           "📨 From Jonathan (automatic -- call report):\n\n" + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + "\n" + outcomeLine +
