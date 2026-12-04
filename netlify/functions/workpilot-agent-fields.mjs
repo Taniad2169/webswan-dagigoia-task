@@ -15,6 +15,7 @@ import { cors, reply } from "../lib/auth.mjs";
 import { agentLogin, verifiedAgentFromRequest, agentCan, DEDICATED_FIELDS } from "../lib/agent-auth.mjs";
 import { getDoc, appendDedicatedField, patchDocFields } from "../lib/workpilot-firestore.mjs";
 import { checkAndNotifyHandoff, REQUIRED_FOR_HANDOFF } from "../lib/workpilot-handoffs.mjs";
+import { setWorkflowStatus, getWorkflowStatus, WORKFLOW_STATUSES } from "../lib/workpilot-workflow-status.mjs";
 
 const AGENT_LABELS = { ceo: "Tania", mariska: "Mariska", sebastien: "Sebastien", eva: "Eva", rachel: "Rachel", linda: "Jonathan", jenna: "Jenna", george: "George" };
 // Generous vs. the legacy 3,000-char comment field (that cap is what caused the call-history truncation problem
@@ -81,6 +82,34 @@ export default async (req) => {
       try { handoff = await checkAndNotifyHandoff(leadId); } catch (e) { /* best-effort: the field write above already succeeded and is the real result */ }
     }
     return reply(200, { leadId, field, mode, ok: true, ...(handoff ? { handoff } : {}) }, origin);
+  }
+
+  // CEO's operating vision, Dec 4: "Preserve manual controls exclusively for deliberate CEO
+  // overrides, corrections, and exceptional decisions. Record the reason, timestamp, and
+  // previous status." Any authenticated agent may READ a lead's status (useful for Mariska's
+  // panel and the frontend color display); only the CEO may manually override it. This never
+  // touches any other field or triggers any email/call/booking -- setWorkflowStatus only ever
+  // writes the status + its history, by the same architectural invariant every automatic
+  // transition in this file already relies on.
+  if (action === "status_get") {
+    const leadId = cleanLeadId(body.leadId);
+    if (!leadId) return reply(400, { error: "Missing leadId." }, origin);
+    let result; try { result = await getWorkflowStatus(leadId); } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
+    if (!result) return reply(404, { error: "No lead with id " + leadId }, origin);
+    return reply(200, result, origin);
+  }
+
+  if (action === "status_override") {
+    if (agent !== "ceo") return reply(403, { error: "Only the CEO can manually override a lead's workflow status." }, origin);
+    const leadId = cleanLeadId(body.leadId);
+    if (!leadId) return reply(400, { error: "Missing leadId." }, origin);
+    const status = String(body.status || "");
+    if (!WORKFLOW_STATUSES.includes(status)) return reply(400, { error: "Unknown status: " + status + ". Must be one of: " + WORKFLOW_STATUSES.join(", ") }, origin);
+    const reason = String(body.reason || "").trim();
+    if (!reason) return reply(400, { error: "A reason is required for every manual override." }, origin);
+    let result; try { result = await setWorkflowStatus(leadId, status, { reason, by: "ceo", manual: true }); } catch (e) { return reply(502, { error: String(e.message || e) }, origin); }
+    if (!result) return reply(404, { error: "No lead with id " + leadId }, origin);
+    return reply(200, result, origin);
   }
 
   return reply(400, { error: "Unknown action: " + action }, origin);
