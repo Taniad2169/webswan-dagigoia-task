@@ -759,7 +759,12 @@ async function lavenderQueue() {
       // exactly as it already worked). WorkPilot says which campaign explicitly via pkg.kind; fall back to
       // guessing from the typed notes only if it didn't say.
       const kind = pkg.kind === "advertising" ? "advertising" : pkg.kind === "compliance" ? "compliance" : kindOf(pkg.findings || "");
-      const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind };
+      // Dec 4 2026: this pkg.id IS the real WorkPilot/Firestore lead id (lavq-<id>/evaq-<id> are keyed by
+      // it -- see team.mjs's lavender_add handler, which rejects the request outright when L.id is missing).
+      // Passing it through as leadId lets sebastienEmailAndScript() below prefer a dedicated, hand-written
+      // rachelFollowupScript for this lead over its own auto-generated one, instead of silently overriding it
+      // (CEO's operating vision, Dec 4, item #6).
+      const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind, leadId: pkg.id || "" };
       const [sebOut, lawPara] = await Promise.all([sebastienEmailAndScript(c), kind === "advertising" ? Promise.resolve("") : jonathanLawParagraph(c)]);
       const assembled = assembleLavenderEmail(c, sebOut, lawPara);
       if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien and Jonathan couldn't produce enough content for this one yet");
