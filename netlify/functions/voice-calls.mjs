@@ -85,6 +85,8 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
+import { COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { CALL_BLOCKS } from "../lib/call-scripts.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -485,7 +487,8 @@ export default async (req) => {
     // Jonathan, Nov 23: Tania sometimes hands him a one-off number/lead herself (not through the Eva/Rachel
     // pipeline) to try personally, same push-to-queue path as Monica/George/Mariska -- never Sebastien, who
     // doesn't take outbound calls.
-    if (!["monica", "george", "rebecca", "alek", "jenna", "jonathan"].includes(want)) return reply(400, { error: "Pick an agent: Monica, George, Mariska, Alek, Jenna or Jonathan." }, origin);
+    // Tania, Dec 4 2026: Alek is retired -- he no longer receives leads here, manually or otherwise.
+    if (!["monica", "george", "rebecca", "jenna", "jonathan"].includes(want)) return reply(400, { error: "Pick an agent: Monica, George, Mariska, Jenna or Jonathan." }, origin);
     const agent = want, lang = LANGS[x.lang] ? x.lang : "en";
     const contact = clean(x.contact || x.name, 120), business = clean(x.business, 160);
     const notes = clean(x.notes || x.findings || x.comment, TASKED(want) ? 2500 : 820);
@@ -1037,6 +1040,19 @@ export default async (req) => {
       if (notes.length) { ins = base + "\n\n" + NS + "\n" + notes.map((n) => "- " + n.note).join("\n") + "\n" + NE; notesKept = notes.length; }
       else ins = base;
     }
+    // Tania, Dec 4 2026: "a manually edited prompt should not silently become an alternative source of truth."
+    // For an agent with an automated baseline (CALL_BLOCKS -- monica/george/rebecca/jenna), a manual full-prompt
+    // save here is never invisible: stamp it with who/when, so anyone looking at the live Cartesia prompt (or
+    // this file's next read) can see it was hand-edited and exactly when, instead of silently assuming it's
+    // whatever call-scripts.mjs currently says. This never blocks the save -- the manual editor stays available
+    // -- it just makes the override visible instead of silent.
+    if (CALL_BLOCKS[name]) {
+      const MS = "=== MANUALLY SAVED IN VOICE STUDIO (not from call-scripts.mjs -- a hand edit overrides the automated baseline until someone saves over it again) ===";
+      const ME = "=== END MANUAL-SAVE NOTE ===";
+      const ai = ins.indexOf(MS), zi = ins.indexOf(ME);
+      if (ai >= 0 && zi > ai) ins = (ins.slice(0, ai) + ins.slice(zi + ME.length)).trim();
+      ins = ins + "\n\n" + MS + "\nLast hand-saved " + new Date().toISOString() + " via Voice Studio's manual prompt editor.\n" + ME;
+    }
     if (ins.length > 30000) return reply(400, { error: "The prompt" + (notesKept ? " plus " + name + "'s " + notesKept + " coaching notes" : "") + " would be " + ins.length + " characters, over the 30,000 limit. Trim it by " + (ins.length - 30000) + "." }, origin);
     // Tania, Nov 15: a campaign script (the SCRIPT box only — never personality, rebuttals or the rest of the prompt)
     // can self-expire 24h-1 week after it's saved. Only a Save-script call sends scriptExpireHours; prompt/rebuttal
@@ -1070,6 +1086,15 @@ export default async (req) => {
     if (!nums.length) return reply(400, { error: "No caller-ID numbers yet (CARTESIA_FROM_NUMBER_IDS)." }, origin);
     const to = e164(b.phone);
     if (!to) return reply(400, { error: "That isn't a valid US phone number." }, origin);
+    // Tania, Dec 4 2026: a manually-started call went through this action with zero industry check -- the
+    // scheduled auto-dialer's own copy of this gate (now shared from dialer-plan.mjs) never ran here at all.
+    // Jenna in particular is "floating" (not on the scheduled dialer outside a dated campaign), so EVERY one of
+    // her real calls goes through this exact action -- this was the actual live gap, not just a hygiene issue.
+    // Same allow-list, same skip-and-flag behavior, before the call is placed and before any telephony cost.
+    if (COMPLIANCE_CALLERS.has(name)) {
+      const chk = industryCheck({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry });
+      if (!chk.ok) return reply(400, { error: chk.reason }, origin);
+    }
     const dnc = (await store.get("dnc", { type: "json" })) || [];
     if (dnc.includes(to)) return reply(403, { error: "This number is on the Do Not Call list." }, origin);
 

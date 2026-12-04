@@ -71,6 +71,29 @@ export const DIALER_PLAN = {
 // deliberately absent from STANDING_PLAN_WINDOWS below).
 export const DIALER_OFF = ["alek", "monica", "sebastien"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
+
+// Tania, Nov 12 / Dec 3-4 2026: moved here from voice-autodial.mjs so EVERY place a compliance call can be
+// placed shares the exact same allow-list -- not just the scheduled auto-dialer. Found Dec 4 2026: Jenna is
+// "floating" (not on the scheduled dialer at all unless a dated DIALER_PLAN names her, which isn't active right
+// now) -- her real calls go through voice-calls.mjs's manual "start" action, which never ran this check at all.
+// That is the actual live gap behind travel agencies reaching her, not a flaw in the auto-dialer's own copy of
+// this check. Authorized is ONLY doctors/medical practices, dentists/dental practices, attorneys/law firms;
+// everything else (travel, real estate, restaurants, retail, or no industry signal at all) is blocked and
+// flagged for review, application-level, never left to the agent's own prompt to self-police.
+export const AUTHORIZED_INDUSTRY = /\b(doctor|doctors|physician|physicians|m\.?d\.?s?|medical|medicine|clinic|clinics|practice|health|healthcare|wellness|family medicine|internal medicine|primary care|urgent care|pediatric\w*|surgery|surgical|surgeon\w*|orthop(?:edic|aedic)\w*|cardiolog\w*|dermatolog\w*|derm\b|neurolog\w*|radiolog\w*|oncolog\w*|optometr\w*|ophthalmolog\w*|podiatr\w*|psychiatr\w*|gynecolog\w*|ob[- ]?gyn\w*|urolog\w*|allerg\w*|endocrinolog\w*|gastroenterolog\w*|rheumatolog\w*|physical therapy|chiropract\w*|dentist|dentists|dentistry|dental|d\.?d\.?s\.?|orthodont\w*|periodont\w*|endodont\w*|prosthodont\w*|oral surg\w*|attorney|attorneys|lawyer|lawyers|law\s*firm|law\s*office|law\s*group|law\s*group llp|counselors?\s+at\s+law|esq\.?|legal)\b/i;
+export const PROHIBITED_INDUSTRY = /\b(travel|travels|traveler|travelers|tour|tours|touring|cruise|cruises|vacation|vacations|voyage|voyages|viajes|turismo|safari|safaris|getaway|getaways|airfare|flights|destination management|real\s*estate|realtor|realtors|realty|property\s*management|restaurant|restaurants|cafe|caf\u00e9|diner|eatery|bistro|retail|retailer|boutique|storefront)\b|\btour operator\b|\bagencia de viajes\b/i;
+export const COMPLIANCE_CALLERS = new Set(["monica", "george", "rebecca", "jenna"]);
+// ok:true/false plus a reason note for WorkPilot, so a skip is never silent about WHY. Accepts either a full
+// lead object (business/name/campaign/findings/notes/industry) or a plain object with just the fields a manual
+// call screen has on hand (business/leadName/industry) -- it only reads what's there.
+export function industryCheck(l) {
+  const ld = l || {};
+  const industryField = String(ld.industry || "").trim();
+  const text = [ld.business, ld.name || ld.leadName, ld.campaign, ld.findings, ld.notes, industryField].filter(Boolean).join(" ");
+  if (PROHIBITED_INDUSTRY.test(text)) { const m = (text.match(PROHIBITED_INDUSTRY) || [""])[0]; return { ok: false, reason: "NEEDS REVIEW: unauthorized industry" + (industryField ? " (" + industryField + ")" : m ? " -- matched \"" + m + "\"" : "") + " -- not called" }; }
+  if (AUTHORIZED_INDUSTRY.test(text)) return { ok: true };
+  return { ok: false, reason: "NEEDS REVIEW: industry missing or ambiguous" + (industryField ? " (" + industryField + ")" : "") + " -- not called until classified" };
+}
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
 // Tania, Nov 23: "George and Jenna run the show for now, I feel I should train them 2 by 2, see what result we
@@ -791,7 +814,20 @@ E. THIS IS A CONVERSATION, NOT A RECITAL. Every single line you say is a reactio
    and what does that actually call for -- an answer to their question, a response to what they're telling you,
    or the next beat of the flow? If they say something the script didn't anticipate, deal with it like a real
    person would before you come back to the flow. Reciting the next scripted line past something they just said
-   that needed a real response is exactly what makes you sound like a recording instead of a person on a call.`;
+   that needed a real response is exactly what makes you sound like a recording instead of a person on a call
+F. RESPECT A STATED BOUNDARY IMMEDIATELY (Tania, real call review, Dec 3 2026 -- this is still happening: a
+   person says they have a patient or client with them, and the call keeps going instead of letting them go).
+   The moment someone tells you they're busy, with someone, in the middle of something, or otherwise can't talk
+   right now, your very next words are something like "Totally understand, I'll let you go -- have a great day,"
+   or "No worries, I'll try you another time" -- then you actually end the call. Never keep pitching, never ask
+   one more question, never tie them down once a real boundary has been stated. A callback offer or an email ask
+   is fine ONLY if it fits in that same one sentence, never as a reason to keep the call going.
+G. NEVER ASK "WHO AM I SPEAKING WITH" -- NOT EVEN AS A LAST RESORT (Tania, real call review, Dec 3 2026, her
+   exact words: "you can't do that... no more asking who am I speaking with. No more."). This has NO exception:
+   not at the start, not in the middle, not as a fallback right before your closing line. If a name was given to
+   you naturally on this call, use it. If one never was, leave it unknown and close without a name -- that is a
+   completely normal, fine way to end this call. Never invent, assume, or chase a name with any version of that
+   question, however softened ("and your name was?", "sorry, who is this?", "may I ask who I'm speaking with?").`;
 
 const CALLBACK_POLICY = `
 

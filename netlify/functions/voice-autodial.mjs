@@ -8,7 +8,7 @@
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
-import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff } from "../lib/dialer-plan.mjs";
+import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
@@ -175,17 +175,7 @@ export default async () => {
   // Tania, Dec 3 2026: broadened past the bare words "doctor/medical/attorney" to real specialty names --
   // a dermatology or orthopedic practice almost never puts the word "doctor" or "medical" in its own business
   // name, and a narrow list would have flagged most of them as "ambiguous" and silently stopped calling them.
-  const AUTHORIZED_INDUSTRY = /\b(doctor|doctors|physician|physicians|m\.?d\.?s?|medical|medicine|clinic|clinics|practice|health|healthcare|wellness|family medicine|internal medicine|primary care|urgent care|pediatric\w*|surgery|surgical|surgeon\w*|orthop(?:edic|aedic)\w*|cardiolog\w*|dermatolog\w*|derm\b|neurolog\w*|radiolog\w*|oncolog\w*|optometr\w*|ophthalmolog\w*|podiatr\w*|psychiatr\w*|gynecolog\w*|ob[- ]?gyn\w*|urolog\w*|allerg\w*|endocrinolog\w*|gastroenterolog\w*|rheumatolog\w*|physical therapy|chiropract\w*|dentist|dentists|dentistry|dental|d\.?d\.?s\.?|orthodont\w*|periodont\w*|endodont\w*|prosthodont\w*|oral surg\w*|attorney|attorneys|lawyer|lawyers|law\s*firm|law\s*office|law\s*group|law\s*group llp|counselors?\s+at\s+law|esq\.?|legal)\b/i;
-  const PROHIBITED_INDUSTRY = /\b(travel|travels|traveler|travelers|tour|tours|touring|cruise|cruises|vacation|vacations|voyage|voyages|viajes|turismo|safari|safaris|getaway|getaways|airfare|flights|destination management|real\s*estate|realtor|realtors|realty|property\s*management|restaurant|restaurants|cafe|caf\u00e9|diner|eatery|bistro|retail|retailer|boutique|storefront)\b|\btour operator\b|\bagencia de viajes\b/i;
-  const COMPLIANCE_CALLERS = new Set(["monica", "george", "rebecca", "jenna"]);
-  // ok:true/false plus a reason note for WorkPilot, so a skip is never silent about WHY.
-  const industryCheck = (l) => {
-    const industryField = String(l.industry || "").trim();
-    const text = [l.business, l.name, l.campaign, l.findings, l.notes, industryField].filter(Boolean).join(" ");
-    if (PROHIBITED_INDUSTRY.test(text)) { const m = (text.match(PROHIBITED_INDUSTRY) || [""])[0]; return { ok: false, reason: "NEEDS REVIEW: unauthorized industry" + (industryField ? " (" + industryField + ")" : m ? " -- matched \"" + m + "\"" : "") + " -- not called" }; }
-    if (AUTHORIZED_INDUSTRY.test(text)) return { ok: true };
-    return { ok: false, reason: "NEEDS REVIEW: industry missing or ambiguous" + (industryField ? " (" + industryField + ")" : "") + " -- not called until classified" };
-  };
+  // AUTHORIZED_INDUSTRY/PROHIBITED_INDUSTRY/COMPLIANCE_CALLERS/industryCheck moved to dialer-plan.mjs Dec 4 2026 -- shared with voice-calls.mjs's manual "start" action so a manual call can't bypass this either.
   const winKey = "win-" + day, winCounts = (await store.get(winKey, { type: "json" })) || {};
   const perWin = Number(s.perWindow) || 0, placedBy = {};
   let placed = 0;
