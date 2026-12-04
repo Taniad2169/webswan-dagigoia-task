@@ -161,13 +161,31 @@ export default async () => {
   // (Media Network = Rebecca, Compliance doctors = Monica, Compliance attorneys = George, Alek on his own), and each
   // caller has her/his own limit per window (Tania, Nov 3: Monica and George each get their own 12).
   const line = (a) => a === "rebecca" ? "media" : a || "other";
-  // Tania, Nov 12: a day of calls was lost to travel agencies. Monica, George and Rebecca sell website compliance
-  // to doctors and attorneys; a travel agency is never their lead. Alek is the only one who calls other businesses,
-  // so this guard is on those three only. Word boundaries matter here: Contour, Detour, Travis and Tourette are
-  // real practice names and must still go through.
-  const TRAVEL = /\b(travel|travels|traveler|travelers|tour|tours|touring|cruise|cruises|vacation|vacations|voyage|voyages|viajes|turismo|safari|safaris|getaway|getaways|airfare|flights|destination management)\b|\btour operator\b|\bagencia de viajes\b/i;
-  const COMPLIANCE_CALLERS = new Set(["monica", "george", "rebecca"]);
-  const looksTravel = (l) => TRAVEL.test([l.business, l.name, l.campaign, l.findings, l.notes, l.industry].filter(Boolean).join(" "));
+  // Tania, Nov 12: a day of calls was lost to travel agencies -- Monica, George and Rebecca sell website
+  // compliance to doctors and attorneys; a travel agency is never their lead. BUG FOUND Dec 3 2026 (Tania, after
+  // a real-call review with Gips): this guard's COMPLIANCE_CALLERS set never included "jenna", so her leads
+  // skipped this check entirely -- that is the actual root cause of travel agencies reaching Jenna's queue, not
+  // a Lead Prospector or WorkPilot problem. (webswan-lead-prospector is a separate repo this session has no
+  // access to, so its own ingestion/classification step itself hasn't been inspected -- see the note I'm sending
+  // Tania about that.) Fixed here, and upgraded from a travel-only blocklist to a real ALLOW-list per Tania's
+  // Dec 3 2026 mandate: authorized is ONLY doctors/medical practices, dentists/dental practices, attorneys/law
+  // firms -- everything else (travel, real estate, restaurants, retail, or simply no industry signal at all) is
+  // blocked and flagged for review rather than called, application-level, not left to the agent's own prompt.
+  // Word boundaries matter: Contour, Detour, Travis and Tourette are real practice names and must still go through.
+  // Tania, Dec 3 2026: broadened past the bare words "doctor/medical/attorney" to real specialty names --
+  // a dermatology or orthopedic practice almost never puts the word "doctor" or "medical" in its own business
+  // name, and a narrow list would have flagged most of them as "ambiguous" and silently stopped calling them.
+  const AUTHORIZED_INDUSTRY = /\b(doctor|doctors|physician|physicians|m\.?d\.?s?|medical|medicine|clinic|clinics|practice|health|healthcare|wellness|family medicine|internal medicine|primary care|urgent care|pediatric\w*|surgery|surgical|surgeon\w*|orthop(?:edic|aedic)\w*|cardiolog\w*|dermatolog\w*|derm\b|neurolog\w*|radiolog\w*|oncolog\w*|optometr\w*|ophthalmolog\w*|podiatr\w*|psychiatr\w*|gynecolog\w*|ob[- ]?gyn\w*|urolog\w*|allerg\w*|endocrinolog\w*|gastroenterolog\w*|rheumatolog\w*|physical therapy|chiropract\w*|dentist|dentists|dentistry|dental|d\.?d\.?s\.?|orthodont\w*|periodont\w*|endodont\w*|prosthodont\w*|oral surg\w*|attorney|attorneys|lawyer|lawyers|law\s*firm|law\s*office|law\s*group|law\s*group llp|counselors?\s+at\s+law|esq\.?|legal)\b/i;
+  const PROHIBITED_INDUSTRY = /\b(travel|travels|traveler|travelers|tour|tours|touring|cruise|cruises|vacation|vacations|voyage|voyages|viajes|turismo|safari|safaris|getaway|getaways|airfare|flights|destination management|real\s*estate|realtor|realtors|realty|property\s*management|restaurant|restaurants|cafe|caf\u00e9|diner|eatery|bistro|retail|retailer|boutique|storefront)\b|\btour operator\b|\bagencia de viajes\b/i;
+  const COMPLIANCE_CALLERS = new Set(["monica", "george", "rebecca", "jenna"]);
+  // ok:true/false plus a reason note for WorkPilot, so a skip is never silent about WHY.
+  const industryCheck = (l) => {
+    const industryField = String(l.industry || "").trim();
+    const text = [l.business, l.name, l.campaign, l.findings, l.notes, industryField].filter(Boolean).join(" ");
+    if (PROHIBITED_INDUSTRY.test(text)) { const m = (text.match(PROHIBITED_INDUSTRY) || [""])[0]; return { ok: false, reason: "NEEDS REVIEW: unauthorized industry" + (industryField ? " (" + industryField + ")" : m ? " -- matched \"" + m + "\"" : "") + " -- not called" }; }
+    if (AUTHORIZED_INDUSTRY.test(text)) return { ok: true };
+    return { ok: false, reason: "NEEDS REVIEW: industry missing or ambiguous" + (industryField ? " (" + industryField + ")" : "") + " -- not called until classified" };
+  };
   const winKey = "win-" + day, winCounts = (await store.get(winKey, { type: "json" })) || {};
   const perWin = Number(s.perWindow) || 0, placedBy = {};
   let placed = 0;
@@ -216,8 +234,9 @@ export default async () => {
     // Tania, Nov 21: manual per-agent silence switch from Voice Studio ("a box to tick on or off ... for a day or
     // week"), independent of the weekly plan above -- checked for whichever name would actually place this call.
     if (agentSilencedToday(PLAN ? planName : (lead.agent || s.agent || ""), q.silencedAgents)) continue;
-    if (COMPLIANCE_CALLERS.has(String(lead.agent || s.agent || "").toLowerCase()) && looksTravel(lead)) {
-      lead.status = "skipped"; lead.note = "travel agency: not a compliance lead"; continue; // Tania, Nov 12
+    if (COMPLIANCE_CALLERS.has(String(lead.agent || s.agent || "").toLowerCase())) {
+      const chk = industryCheck(lead);
+      if (!chk.ok) { lead.status = "skipped"; lead.note = chk.reason; continue; } // Tania, Nov 12 / Dec 3 2026
     }
     if (lead.notBefore && Date.now() < lead.notBefore) continue; // Eva follow-up: waits 24 hours after her email
     if (allowance <= 0) { q.paused = true; q.pauseReason = "budget"; break; }
