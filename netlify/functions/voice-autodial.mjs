@@ -9,6 +9,7 @@
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
 import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
@@ -247,6 +248,13 @@ export default async () => {
       const chk = industryCheck(lead);
       if (!chk.ok) { lead.status = "skipped"; lead.note = chk.reason; logDecision(lead, lead.agent || s.agent, "skipped", chk.reason); continue; } // Tania, Nov 12 / Dec 3 2026
     }
+    // CEO Executive Directive, Dec 5 2026: Rebecca is campaign-gated -- she must never be dialed without
+    // exactly one recognized, assigned campaign. The campaign key is the same field already used for her
+    // metadata.campaign below (PLAN's own campaign for this window, or the lead's own `campaign` field).
+    if (String(lead.agent || s.agent || "").toLowerCase().split("_")[0] === "rebecca") {
+      const rbChk = rebeccaCanDial(PLAN ? ACTIVE_PLAN.agents[String(lead.agent || s.agent).toLowerCase()].campaign : lead.campaign);
+      if (!rbChk.ok) { lead.status = "skipped"; lead.note = rbChk.reason; logDecision(lead, lead.agent || s.agent, "skipped", rbChk.reason); continue; }
+    }
     if (lead.notBefore && Date.now() < lead.notBefore) continue; // Eva follow-up: waits 24 hours after her email
     if (allowance <= 0) { q.paused = true; q.pauseReason = "budget"; break; }
     const ln = PLAN ? planName : line(String(lead.agent || s.agent || "").toLowerCase()), wk = (PLAN ? "plan" + planWindow(planName, now.mins, ACTIVE_PLAN) : win) + ":" + ln;
@@ -295,7 +303,8 @@ export default async () => {
         body: JSON.stringify({
           agent_id: aid, from_number_id: pick.id,
           outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
-            dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating ? lead.task : "none")) : floating ? lead.task : "none" } }],
+            dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating ? lead.task : "none")) : floating ? lead.task : "none",
+            ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}) } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10
         })
       });

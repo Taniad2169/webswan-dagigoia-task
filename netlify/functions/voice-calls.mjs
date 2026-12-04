@@ -86,6 +86,7 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
 import { COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS } from "../lib/call-scripts.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
@@ -1099,6 +1100,12 @@ export default async (req) => {
       const chk = industryCheck({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry });
       if (!chk.ok) return reply(400, { error: chk.reason }, origin);
     }
+    // CEO Executive Directive, Dec 5 2026: Rebecca is campaign-gated -- a manual call must carry exactly one
+    // recognized, assigned campaign (b.campaign), same rule the auto-dialer enforces.
+    if (name === "rebecca") {
+      const rbChk = rebeccaCanDial(b.campaign);
+      if (!rbChk.ok) return reply(400, { error: rbChk.reason }, origin);
+    }
     const dnc = (await store.get("dnc", { type: "json" })) || [];
     if (dnc.includes(to)) return reply(403, { error: "This number is on the Do Not Call list." }, origin);
 
@@ -1133,7 +1140,8 @@ export default async (req) => {
     try {
       data = await cartesia("POST", "/agents/calls", V_CREATE, {
         agent_id: aid, from_number_id: pick.id,
-        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none" } }],
+        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none",
+          ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}) } }],
         ringing_timeout_seconds: 30, max_call_duration_minutes: 10
       });
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }

@@ -1,0 +1,47 @@
+// Dec 5 2026: regression tests for the CEO's Executive Directive campaign-gating rule -- Rebecca must never
+// call without exactly one recognized, assigned campaign, and must never receive another campaign's script.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CAMPAIGN_KEYS, campaignScriptFor, rebeccaCanDial } from "../rebecca-campaigns.mjs";
+
+test("campaignScriptFor: every one of the 6 approved campaign keys resolves to real content", () => {
+  for (const k of CAMPAIGN_KEYS) {
+    const r = campaignScriptFor(k);
+    assert.equal(r.ok, true, `campaign "${k}" should resolve`);
+    assert.ok(r.script && r.script.length > 100, `campaign "${k}" should have a real, non-trivial script`);
+    assert.ok(r.label, `campaign "${k}" should have a human label`);
+  }
+});
+
+test("campaignScriptFor: a missing campaign is refused, never a silent default", () => {
+  assert.equal(campaignScriptFor("").ok, false);
+  assert.equal(campaignScriptFor(null).ok, false);
+  assert.equal(campaignScriptFor(undefined).ok, false);
+});
+
+test("campaignScriptFor: an unrecognized campaign name is refused, never guessed at", () => {
+  const r = campaignScriptFor("black_friday_special");
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /unrecognized campaign/i);
+});
+
+test("campaignScriptFor: the two advertising branches (PPC vs non-PPC) are genuinely different scripts", () => {
+  const ppc = campaignScriptFor("advertising_ppc"), nonppc = campaignScriptFor("advertising_nonppc");
+  assert.notEqual(ppc.script, nonppc.script);
+  assert.match(ppc.script, /Google/i);
+});
+
+test("campaignScriptFor: the two website-development branches (no site vs outdated) are genuinely different scripts", () => {
+  const noSite = campaignScriptFor("website_no_site"), outdated = campaignScriptFor("website_outdated");
+  assert.notEqual(noSite.script, outdated.script);
+  assert.match(outdated.script, /professionally reviewed or updated/i);
+});
+
+test("rebeccaCanDial: refuses to dial with no campaign assigned", () => {
+  assert.equal(rebeccaCanDial("").ok, false);
+  assert.equal(rebeccaCanDial(undefined).ok, false);
+});
+
+test("rebeccaCanDial: allows dialing once a real campaign is assigned", () => {
+  for (const k of CAMPAIGN_KEYS) assert.equal(rebeccaCanDial(k).ok, true);
+});
