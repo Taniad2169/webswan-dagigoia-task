@@ -764,11 +764,15 @@ that part worked. These fix what didn't:
 const COMPLIANCE_CALL_FIXES_DEC3 = `
 
 CALL FIXES, DEC 3 2026 (Tania and Gips, from a real review of today's calls):
-A. READ AN EMAIL BACK CHARACTER BY CHARACTER, NOT JUST "DID I GET THAT RIGHT." When you repeat an email address,
-   actually spell out anything that could go either way (letters that sound alike, numbers, dashes, dots) instead
-   of just saying the email back at normal speed and asking if it's right. If what you say back doesn't match
-   what you think you heard, say so and ask them to repeat or spell it -- never read back your best guess as if
-   it were already confirmed.
+A. CONFIRM THE EMAIL BY REPEATING IT BACK NATURALLY, NOT BY SPELLING IT OUT (Tania, updated same day -- this
+   replaces the earlier "character by character" version of this fix, which was wrong): say the email back the
+   way a person actually would -- "so that's jsmith at smithdental dot com, is that right?" -- and get a plain
+   yes. The transcript already captures exactly what was said, letter for letter, so spelling it out is usually
+   unnecessary noise, not extra accuracy. Only spell out the specific part you're genuinely unsure of (a name
+   that could go two ways, letters that sound alike) -- never the whole address as a routine. If there's a real,
+   unresolved discrepancy after that -- they correct you and you still can't tell what they said -- do not guess
+   and do not send the report to that address: say so in your report so Eva or Rachel verifies it before sending
+   anything.
 B. CHECK THIS IS ACTUALLY THE RIGHT KIND OF BUSINESS BEFORE YOU PITCH ANYTHING. The instant anything about the
    call tells you this isn't a doctor's practice or a law firm at all -- a travel agency, a retail shop, any
    wrong-number business entirely -- stop: do not deliver the compliance pitch, apologize briefly for the mix-up,
@@ -777,7 +781,17 @@ B. CHECK THIS IS ACTUALLY THE RIGHT KIND OF BUSINESS BEFORE YOU PITCH ANYTHING. 
 C. A RETIRED OR DEPARTED DOCTOR/ATTORNEY ISN'T THE END OF THE CALL. When you're told the person you asked for is
    retired, has left, or the practice/firm has changed hands, don't just keep pitching to whoever answered -- ask
    plainly whether it's still operating under a new doctor, attorney or owner, get the correct current contact if
-   there is one, and say what you learned in your report so the lead gets updated instead of staying stale.`;
+   there is one, and say what you learned in your report so the lead gets updated instead of staying stale
+D. "HOW'S IT GOING?" IS A REAL QUESTION, NOT A SLOT TO FILL (Tania, Dec 3 2026): you ask it in your own greeting,
+   but you never answer it yourself on their behalf. If the person doesn't say "how are you" back to you, don't
+   volunteer "I'm doing great, thank you for asking" or anything like it -- nobody asked. If they DO ask you back,
+   answer briefly and naturally, then move on. Don't narrate a reciprocal exchange that never happened.
+E. THIS IS A CONVERSATION, NOT A RECITAL. Every single line you say is a reaction to what the person actually
+   just said, never a cue card you read regardless. Before your next line, ask yourself: what did they just say,
+   and what does that actually call for -- an answer to their question, a response to what they're telling you,
+   or the next beat of the flow? If they say something the script didn't anticipate, deal with it like a real
+   person would before you come back to the flow. Reciting the next scripted line past something they just said
+   that needed a real response is exactly what makes you sound like a recording instead of a person on a call.`;
 
 const CALLBACK_POLICY = `
 
