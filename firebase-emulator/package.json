@@ -1,0 +1,12 @@
+{
+  "name": "webswan-firebase-emulator",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local-only Firebase Emulator Suite config for testing against a fake Firestore -- never touches real production data. Nothing here is a Netlify-deploy input (see ../CLAUDE.md's ignore rule), so changes in this folder never cost a deploy.",
+  "scripts": {
+    "emulators": "npx --yes firebase-tools@15.38.1 emulators:start --project demo-webswan-test",
+    "emulators:java11": "npx --yes firebase-tools@13.29.1 emulators:start --project demo-webswan-test",
+    "emulators:export-on-exit": "npx --yes firebase-tools@15.38.1 emulators:start --project demo-webswan-test --export-on-exit=./seed-data --import=./seed-data"
+  },
+  "license": "UNLICENSED"
+}

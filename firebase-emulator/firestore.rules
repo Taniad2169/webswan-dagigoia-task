@@ -1,0 +1,11 @@
+rules_version = '2';
+// Emulator-only rules -- this file is never deployed to real Firestore. Wide open on purpose: this
+// Firestore is a throwaway local fake, there is no real data behind it, and the whole point is to let
+// test scripts read/write freely without needing a real service account or IAM setup.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

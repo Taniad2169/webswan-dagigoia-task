@@ -1,0 +1,8 @@
+# Firebase Emulator Suite (firebase-emulator/) -- local-only test infrastructure, never deployed.
+firebase-emulator/.firebase/
+firebase-emulator/seed-data/
+firebase-emulator/firebase-debug.log
+firebase-emulator/firestore-debug.log
+firebase-emulator/ui-debug.log
+firebase-emulator/node_modules/
+firebase-emulator/package-lock.json
