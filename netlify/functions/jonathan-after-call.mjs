@@ -33,7 +33,7 @@ const pretty = (p) => { const d = d10(p); return d.length === 10 ? `(${d.slice(0
 // for an actual booking tied to this lead (by id, falling back to phone), timestamped at or after this call
 // was placed -- i.e. one that resulted from this very conversation, never a stale older one (such as the
 // original onboarding slot that put Jonathan on the calendar in the first place).
-async function confirmedAppointment(store, leadId, phone, sinceIso) {
+export async function confirmedAppointment(store, leadId, phone, sinceIso) {
   try {
     const bookings = (await store.get("bookings", { type: "json" })) || [];
     const since = Date.parse(sinceIso || 0) || 0;
