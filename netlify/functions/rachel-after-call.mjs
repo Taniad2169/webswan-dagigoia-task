@@ -1,5 +1,5 @@
 // Rachel after-call emails: every 5 minutes, finds Rachel's finished calls (callers and transfers from
-// Mariska, Monica, George and Alek) and emails Tania the summary, so no message or appointment request is lost.
+// Rebecca, Monica, George and Alek) and emails Tania the summary, so no message or appointment request is lost.
 // Sends through the same Google Apps Script bridge as the calendar (action "mail"), to RACHEL_NOTIFY_EMAIL
 // (default thewebswann@gmail.com).
 import { getStore } from "@netlify/blobs";
@@ -148,7 +148,7 @@ If someone asks whether you are an AI, a robot, a computer or a recording:
 3. Only if they ask whether the call is being recorded: "Yes, it's recorded for quality control."
 "I don't have any problem", "no problem", "I'm fine", "okay" or "whatever" after that line are NOT a refusal and NOT a request to stop calling: keep going with your script. Only end the call or promise to remove them from the list when they clearly say "don't call me", "remove me", "take me off your list", "stop calling" or "not interested".
 ${AI_END}`;
-const AI_AGENTS = [["rebecca", "WebSwan (Mariska Verna)"], ["rebecca_es", "WebSwan (Mariska Verna)"], ["monica", "WebSwan Digital Solutions"], ["monica_es", "WebSwan Digital Solutions"], ["george", "WebSwan Digital Solutions"], ["george_es", "WebSwan Digital Solutions"], ["alek", "The WebSwan"], ["alek_es", "The WebSwan"], ["alek_pt", "The WebSwan"]];
+const AI_AGENTS = [["rebecca", "WebSwan (Rebecca)"], ["rebecca_es", "WebSwan (Rebecca)"], ["monica", "WebSwan Digital Solutions"], ["monica_es", "WebSwan Digital Solutions"], ["george", "WebSwan Digital Solutions"], ["george_es", "WebSwan Digital Solutions"], ["alek", "The WebSwan"], ["alek_es", "The WebSwan"], ["alek_pt", "The WebSwan"]];
 
 // Tania, Dec 3 2026, her exact words: "jenna can't be talking over phone rings or recording out loud she
 // needs to keep her thoughts to herself someone hang up on her today because she was talking to herself when
@@ -241,8 +241,13 @@ export default async () => {
   // own standing rule all session has been "no live Cartesia prompt saves yet," and her pre-push check #6 asks
   // to confirm this deploy won't auto-overwrite a live prompt. HOLD rebecca out of this automatic sync until she
   // explicitly says to sync her -- remove this one line (or add "rebecca" to an allow-list) once she does.
-  const SYNC_HOLD = new Set(["rebecca"]);
-  for (const k of Object.keys(CALL_BLOCKS)) { if (SYNC_HOLD.has(k)) { rules += " · " + k + " HELD (not auto-synced -- awaiting Tania's go-ahead, Dec 5 2026)"; continue; } const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
+  // Tania/CSO, Dec 5 2026: "Lift Rebecca's sync hold -- approved with safeguards." SYNC_HOLD is now
+  // empty -- syncScript() only ever reads/writes Cartesia's agent PROMPT TEXT (see its own body above);
+  // it has no path to /agents/calls (the actual call-placing endpoint) and never touches dialer-mode.mjs's
+  // on-demand gating, so lifting this hold cannot start, schedule, or enable a single call by itself --
+  // Rebecca stays strictly on-demand, a human-triggered dial every time.
+  const SYNC_HOLD = new Set();
+  for (const k of Object.keys(CALL_BLOCKS)) { if (SYNC_HOLD.has(k)) { rules += " · " + k + " HELD"; continue; } const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }
   for (const k of COMPLIANCE_CLOSE_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · close " + k + " " + await syncBlock(id, CLOSE_START, CLOSE_END, COMPLIANCE_CLOSE); } catch (e) { rules += " · close " + k + " error"; } } }

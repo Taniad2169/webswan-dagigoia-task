@@ -31,10 +31,11 @@ test("campaignScriptFor: the two advertising branches (PPC vs non-PPC) are genui
   assert.match(ppc.script, /Google/i);
 });
 
-test("campaignScriptFor: the two website-development branches (no site vs outdated) are genuinely different scripts", () => {
+test("campaignScriptFor: website-development is ONE script that branches internally for with/without an existing site (CEO Dec 5 2026 -- supersedes the old two-separate-variants requirement below)", () => {
   const noSite = campaignScriptFor("website_no_site"), outdated = campaignScriptFor("website_outdated");
-  assert.notEqual(noSite.script, outdated.script);
-  assert.match(outdated.script, /professionally reviewed or updated/i);
+  assert.equal(noSite.script, outdated.script, "both website_* keys are deliberately the same CEO-dictated script now, not two different ones");
+  assert.match(noSite.script, /FOR A BUSINESS WITH AN EXISTING WEBSITE/);
+  assert.match(noSite.script, /FOR A BUSINESS WITHOUT A WEBSITE/);
 });
 
 test("rebeccaCanDial: refuses to dial with no campaign assigned", () => {

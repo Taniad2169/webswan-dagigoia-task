@@ -4,7 +4,8 @@
 // is Mariska Verna" on her own calls) and that this directive explicitly reverses.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALL_BLOCKS, MARISKA_HOW, MARISKA_SCRIPT, MARISKA_REBUTTALS } from "../call-scripts.mjs";
+import { CALL_BLOCKS } from "../call-scripts.mjs";
+import * as CallScripts from "../call-scripts.mjs";
 
 test("Rebecca introduces herself as Rebecca, never as Mariska, on her own calls", () => {
   const [how, script] = CALL_BLOCKS.rebecca;
@@ -34,8 +35,7 @@ test("mariska is NOT wired into the live CALL_BLOCKS sync map yet (no live agent
   assert.equal("mariska" in CALL_BLOCKS, false);
 });
 
-test("Mariska's own (not-yet-live) script introduces HER as Mariska and is written to close, not set appointments", () => {
-  assert.match(MARISKA_SCRIPT, /Hi, this is Mariska Verna, Director of Business Development/);
-  assert.match(MARISKA_HOW, /close the sale/i);
-  assert.ok(MARISKA_REBUTTALS.length > 100);
+test("Mariska's calling scripts are permanently removed, not just unused (CEO/CSO, Dec 5 2026: telephone project cancelled for good)", () => {
+  const exported = Object.keys(CallScripts);
+  assert.equal(exported.some((k) => k.startsWith("MARISKA")), false, "no MARISKA_* export should exist in call-scripts.mjs anymore");
 });

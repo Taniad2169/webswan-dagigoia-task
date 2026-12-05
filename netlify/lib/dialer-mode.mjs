@@ -1,6 +1,6 @@
 // Tania, Dec 5 2026: "implement the 3 operating modes we approved: off, on demand, and scheduled." The
 // underlying permission cascade in dialer-plan.mjs (DIALER_OFF, the weekend/holiday blackout, per-agent manual
-// silence, training-focus pauses, the dated and standing campaign plans, Mariska's on-demand rule) is already
+// silence, training-focus pauses, the dated and standing campaign plans, Rebecca's on-demand rule) is already
 // correct and already live-tested in production -- this module does not change any of that logic or any actual
 // dialing behavior. What it adds is a clear, explicit, single mode label + plain-English reason per agent, so
 // nobody (Tania, Mariska's future report, a status page) has to mentally re-run the whole cascade to know why
@@ -27,7 +27,7 @@ export function dialerModeFor(agent, silencedAgents) {
   if (trainingFocusActiveNow() && TRAINING_FOCUS.paused.includes(base)) return { agent: base, mode: "off", reason: "paused for training focus", allowedRightNow: false };
 
   if (base === "rebecca" || base === "rebeccain") {
-    return { agent: base, mode: "on-demand", reason: "Mariska's on-demand line -- the CEO picks the lead and triggers the call, Mon-Sat, never auto-dialed by a campaign", allowedRightNow };
+    return { agent: base, mode: "on-demand", reason: "Rebecca's on-demand line -- the CEO picks the lead and triggers the call, Mon-Sat, never auto-dialed by a campaign", allowedRightNow };
   }
 
   if (PLAN_EXEMPT.includes(base)) {
