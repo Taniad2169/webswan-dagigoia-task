@@ -85,7 +85,7 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
-import { COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS } from "../lib/call-scripts.mjs";
 const API = "https://api.cartesia.ai";
@@ -1140,7 +1140,7 @@ export default async (req) => {
     try {
       data = await cartesia("POST", "/agents/calls", V_CREATE, {
         agent_id: aid, from_number_id: pick.id,
-        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none",
+        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
           ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}) } }],
         ringing_timeout_seconds: 30, max_call_duration_minutes: 10
       });

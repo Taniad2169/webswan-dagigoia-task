@@ -83,6 +83,11 @@ export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || ""
 export const AUTHORIZED_INDUSTRY = /\b(doctor|doctors|physician|physicians|m\.?d\.?s?|medical|medicine|clinic|clinics|practice|health|healthcare|wellness|family medicine|internal medicine|primary care|urgent care|pediatric\w*|surgery|surgical|surgeon\w*|orthop(?:edic|aedic)\w*|cardiolog\w*|dermatolog\w*|derm\b|neurolog\w*|radiolog\w*|oncolog\w*|optometr\w*|ophthalmolog\w*|podiatr\w*|psychiatr\w*|gynecolog\w*|ob[- ]?gyn\w*|urolog\w*|allerg\w*|endocrinolog\w*|gastroenterolog\w*|rheumatolog\w*|physical therapy|chiropract\w*|dentist|dentists|dentistry|dental|d\.?d\.?s\.?|orthodont\w*|periodont\w*|endodont\w*|prosthodont\w*|oral surg\w*|attorney|attorneys|lawyer|lawyers|law\s*firm|law\s*office|law\s*group|law\s*group llp|counselors?\s+at\s+law|esq\.?|legal)\b/i;
 export const PROHIBITED_INDUSTRY = /\b(travel|travels|traveler|travelers|tour|tours|touring|cruise|cruises|vacation|vacations|voyage|voyages|viajes|turismo|safari|safaris|getaway|getaways|airfare|flights|destination management|real\s*estate|realtor|realtors|realty|property\s*management|restaurant|restaurants|cafe|caf\u00e9|diner|eatery|bistro|retail|retailer|boutique|storefront)\b|\btour operator\b|\bagencia de viajes\b/i;
 export const COMPLIANCE_CALLERS = new Set(["monica", "george", "rebecca", "jenna"]);
+// Split out of AUTHORIZED_INDUSTRY so a caller script can know WHICH compliance topic applies (medical vs
+// legal) instead of guessing from {{business}}/{{findings}} text itself -- that guessing was the root cause
+// of George giving a medical practice the attorney/state-bar script (Tania, CSO review, Dec 5 2026).
+export const MEDICAL_INDUSTRY = /\b(doctor|doctors|physician|physicians|m\.?d\.?s?|medical|medicine|clinic|clinics|practice|health|healthcare|wellness|family medicine|internal medicine|primary care|urgent care|pediatric\w*|surgery|surgical|surgeon\w*|orthop(?:edic|aedic)\w*|cardiolog\w*|dermatolog\w*|derm\b|neurolog\w*|radiolog\w*|oncolog\w*|optometr\w*|ophthalmolog\w*|podiatr\w*|psychiatr\w*|gynecolog\w*|ob[- ]?gyn\w*|urolog\w*|allerg\w*|endocrinolog\w*|gastroenterolog\w*|rheumatolog\w*|physical therapy|chiropract\w*|dentist|dentists|dentistry|dental|d\.?d\.?s\.?|orthodont\w*|periodont\w*|endodont\w*|prosthodont\w*|oral surg\w*)\b/i;
+export const LEGAL_INDUSTRY = /\b(attorney|attorneys|lawyer|lawyers|law\s*firm|law\s*office|law\s*group|law\s*group llp|counselors?\s+at\s+law|esq\.?|legal)\b/i;
 // ok:true/false plus a reason note for WorkPilot, so a skip is never silent about WHY. Accepts either a full
 // lead object (business/name/campaign/findings/notes/industry) or a plain object with just the fields a manual
 // call screen has on hand (business/leadName/industry) -- it only reads what's there.
@@ -94,6 +99,27 @@ export function industryCheck(l) {
   if (AUTHORIZED_INDUSTRY.test(text)) return { ok: true };
   return { ok: false, reason: "NEEDS REVIEW: industry missing or ambiguous" + (industryField ? " (" + industryField + ")" : "") + " -- not called until classified" };
 }
+
+// Returns "medical", "legal" or "" -- used ONLY to pick the right compliance-topic wording for a script
+// (never to gate whether a call is allowed; industryCheck() above still owns that decision).
+export function classifyIndustry(l) {
+  const ld = l || {};
+  const industryField = String(ld.industry || "").trim();
+  const text = [ld.business, ld.name || ld.leadName, ld.campaign, ld.findings, ld.notes, industryField].filter(Boolean).join(" ");
+  if (MEDICAL_INDUSTRY.test(text)) return "medical";
+  if (LEGAL_INDUSTRY.test(text)) return "legal";
+  return "";
+}
+export const COMPLIANCE_TOPIC = {
+  medical: "HIPAA, ADA and cookie privacy",
+  legal: "ADA, cookie privacy and state bar advertising compliance",
+  "": "privacy and accessibility compliance",
+};
+export const COMPLIANCE_TOPIC_ES = {
+  medical: "HIPAA, ADA y privacidad de cookies",
+  legal: "ADA, privacidad de cookies y las reglas de publicidad del colegio de abogados",
+  "": "privacidad y accesibilidad",
+};
 const ymd = (tz) => new Date().toLocaleDateString("en-CA", { timeZone: tz });
 export function planActive(plan = DIALER_PLAN) { if (!plan) return false; const d = ymd(plan.tz); return d >= plan.start && d <= plan.end; }
 // Tania, Nov 23: "George and Jenna run the show for now, I feel I should train them 2 by 2, see what result we
