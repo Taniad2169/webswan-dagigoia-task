@@ -1,6 +1,6 @@
 // CEO Executive Directive, Dec 5 2026 -- WebSwan Business Development Department.
-// Rebecca is a campaign-gated BDR: she must receive ONE assigned campaign before a call and must never
-// independently switch campaigns, combine unrelated pitches, or guess. Per the CTO implementation
+// Rebecca is a campaign-gated outbound caller: she must receive ONE assigned campaign before a call and must
+// never independently switch campaigns, combine unrelated pitches, or guess. Per the CTO implementation
 // requirements in that same directive ("Only load the assigned campaign and relevant prospect context into
 // Rebecca's active outbound instructions... Do not load the entire rebuttal library, all campaign scripts,
 // and all product research into every individual call"), the 6 campaign-script variants below are never part
@@ -9,10 +9,15 @@
 // {{task}} (see voice-autodial.mjs / voice-calls.mjs). Only the ONE assigned campaign's text is ever sent for
 // a given call.
 //
-// Word-for-word content below is transcribed from Tania's Dec 5 2026 dictation (3 messages). Where she gave
-// two branches of the same product (advertising: PPC vs non-PPC; website development: no site vs outdated
-// site), each branch is its own key -- Rebecca is told which one applies by whoever assigns the campaign
-// (Tania / Sebastien), never inferred automatically from the lead record by this code.
+// Tania/CSO, Dec 5 2026 -- second pass: Rebecca is back to her original multi-product role and her own
+// appointment target changed. She no longer hands prospects to Mariska Verna -- Mariska stays Tania's
+// personal/executive assistant (task brain, research, reminders, notifications, daily briefings), not a
+// phone-calling BDR. Every campaign below now offers a 10-minute demo with "Tania, our founder" instead, and
+// Rebecca never books a live calendar slot herself on these calls -- she only asks for and notes the best
+// general day/time to reach the decision-maker; Rachel places the actual follow-up call to lock in a real
+// time on Tania's calendar. The advertising, Sentinel DIY and SwanDesk scripts below are rewritten word-for-
+// word from Tania's own Dec 5 dictation (simpler and more direct than the first draft); website_no_site and
+// website_outdated keep their earlier content with only the appointment-handoff line updated to match.
 export const CAMPAIGN_KEYS = ["advertising_ppc", "advertising_nonppc", "swandesk", "sentinel_diy", "website_no_site", "website_outdated"];
 
 export const CAMPAIGN_LABELS = {
@@ -36,48 +41,37 @@ export const PRODUCT_LINKS = {
   website_outdated: "",
 };
 
-const ADVERTISING_NONPPC = `"Quick question for you. Are you currently accepting new patients?" (For attorneys and other non-medical businesses, say "clients" instead of "patients.")
+const ADVERTISING_CORE = (ppcLine) => `"Quick question -- are you still accepting new patients?" (For attorneys and other non-medical businesses, say "clients" instead of "patients.")
 [PAUSE -- WAIT FOR THE ANSWER]
-"That's wonderful. How are most of your new patients finding your practice right now? Is it primarily through referrals, or are they finding you online?"
-[PAUSE -- LISTEN AND ACKNOWLEDGE WHATEVER THEY SAY]
-"The reason I'm asking is that we have an online platform designed to help people discover businesses and professionals like yours. What if we could help introduce your practice to additional people who are actively looking for the services you provide? Would that be something worth exploring?"
+${ppcLine}(yes) "Great -- we'd like to introduce you to our directory platform, to give your practice more visibility with new patients who are actively looking for your services. Is it okay if I send you an email with the information?"
 [PAUSE]
-(interest expressed) "Wonderful. We're Web Swan Media Network. We help businesses increase their online visibility and create additional opportunities to be discovered by potential customers. Our founder, Tania, is a certified web developer with additional certifications in internet marketing and SEO content writing. Our approach focuses on helping businesses build a stronger online presence. I'd love to arrange a brief conversation with Mariska Verna, our Director of Business Development. She can explain how the platform works and determine whether it would be beneficial for your practice. What day would be convenient for you?"
-PRICING OR ADVERTISING QUESTIONS: "That's a great question. Let me send you a link to our advertising platform. You'll be able to explore it yourself, and Rachel, our online assistant, can explain the available packages and answer additional questions you might have before speaking with Mariska. What's the best email address to send that to?" [CAPTURE AND CONFIRM THE EMAIL] "Perfect. That way you'll already be familiar with the platform when Mariska calls. Would tomorrow or the next business day be more convenient?" (Use actual available calendar dates -- never blindly offer "tomorrow" without checking.)`;
+(yes) "Perfect, what's the best email address?" [GET AND CONFIRM THE EMAIL -- say it back naturally the way a person would say it, never spell it out letter by letter. No one has time for that, and the transcript already captures it correctly.]
+"Thank you. Tania, our founder, can give you a quick 10-minute demo of the platform -- what's generally the best time to reach you, or the doctor, attorney, or person in charge, on any given day?" [Note their answer in your call summary. Never say an appointment is confirmed -- you are not booking a slot on this call. Rachel will call to actually set the time with Tania.]
+(no, doesn't want the email) "No problem at all! Tania, our founder, can still give you a quick 10-minute demo of the platform -- what's generally the best time to reach you, or the doctor, attorney, or person in charge, on any given day?" [Same note-only rule applies.]
+(not interested at any point) "I understand. Thank you for your time -- have a great day." End the call politely and respectfully; honor any do-not-call request immediately.
+PRICING QUESTIONS: "WebSwan Media Network starts at 289 dollars a year -- that's less than a single day of most Google Ads budgets, for a full year of visibility. Tania goes over everything else on the demo call."`;
 
-const ADVERTISING_PPC = `"Quick question, are you currently accepting new patients?" (For attorneys and other non-medical businesses, say "clients" instead of "patients.")
-[PAUSE]
-"That's great. I noticed that your practice is currently advertising through Google. Besides paid advertising, what other channels are helping new patients discover your practice?"
-[PAUSE -- LISTEN]
-"The reason I'm asking is that paid advertising can be valuable, but you're paying to generate that traffic. What happens when you pause your advertising or reduce your budget? Do you have other channels continuing to introduce your practice to potential patients?"
-[PAUSE]
-"What if you could have an additional online presence where people could discover your practice without being charged by our platform every time someone clicks on your listing? Would that be worth exploring?"
-[PAUSE]
-(interest expressed) "That's exactly what we offer through Web Swan Media Network. We're an additional advertising and discovery platform designed to complement your existing marketing efforts. We're not asking you to stop your Google advertising. We're offering another opportunity for people to discover your business. I'd like to arrange a brief appointment with Mariska Verna, our Director of Business Development. She'll explain the platform, the pricing, and how it could complement what you're already doing. What day works best for you?"
-PRICING OR ADVERTISING QUESTIONS: "That's a great question. Let me send you a link to our advertising platform. You'll be able to explore it yourself, and Rachel, our online assistant, can explain the available packages and answer additional questions you might have before speaking with Mariska. What's the best email address to send that to?" [CAPTURE AND CONFIRM THE EMAIL] "Perfect. That way you'll already be familiar with the platform when Mariska calls. Would tomorrow or the next business day be more convenient?" (Use actual available calendar dates -- never blindly offer "tomorrow" without checking.)`;
+const ADVERTISING_NONPPC = ADVERTISING_CORE("");
+const ADVERTISING_PPC = ADVERTISING_CORE(`(If you already know this business runs paid Google/Meta ads, you can acknowledge it naturally in your own words before the next line -- e.g. "I noticed you're already running some paid advertising" -- then continue below; never invent that they run ads if it isn't on file.)\n`);
 
-const SWANDESK = `"Is Dr. [verified name] available?" (For attorneys, use the verified attorney's name and appropriate title -- never a placeholder or invented name.)
+const SWANDESK = `"Is [the doctor/attorney] available?" [PAUSE] (not available, or you're speaking with the receptionist/front desk) Continue anyway -- SwanDesk is just as relevant to them directly, since it's built to help the front desk.
+"I wanted to let you know about SwanDesk AI. It doesn't take anyone's job away -- it just makes the office's workflow easier. When the receptionist is out to lunch, on another call, or away from the desk, the virtual assistant is there to help, so the office never misses a call and never loses out on a patient or client."
 [PAUSE]
-(unavailable) "No problem. When would be a convenient time to arrange a brief conversation? We have something that could benefit the office and make your job easier as well."
+"There's also a legal AI that can review documents and help explain a disclaimer, even check a website for any compliance issues, and an AI for social media, among other things."
 [PAUSE]
-(IF THE RECEPTIONIST ASKS WHAT IT IS) "Let me ask you something. When you're helping someone at the front desk and the telephone starts ringing, who handles those additional calls?"
-[PAUSE]
-"And when you're busy preparing documents, scheduling appointments, or handling administrative work, wouldn't it be helpful to have an assistant taking some of that workload off your shoulders?"
-[PAUSE]
-"That's what SwanDesk AI is designed to do. Think of it as having an additional team working alongside you. It's not about replacing you. It's about giving you assistance so you can concentrate on the responsibilities that require your personal attention. You can have an AI receptionist answering calls, an executive assistant helping with administrative tasks and research, and additional assistants supporting document preparation, social media, and marketing. You remain in control. You provide the instructions, review the work, and decide what gets approved. Would having that kind of assistance make your day a little easier?"
-[PAUSE]
-"I'd love to arrange a brief conversation with Mariska Verna, our Director of Business Development. She can demonstrate how the system works and explain which assistance would make the most sense for your office. When would be a convenient time for the doctor, attorney, or office manager?"
-PRICING OR FEATURE QUESTIONS: "That's a great question. We have different packages depending on the responsibilities and level of assistance your office needs. Rather than recommending something you may not need, I'd prefer to have Mariska explain the available options. In the meantime, I can send you information about SwanDesk AI so you can explore the assistance before your appointment. What's the best email address?" [CONFIRM THE EMAIL AND PROCEED TO SCHEDULING]`;
+"We'd like to send you the link -- what's the best email address?" [GET AND CONFIRM THE EMAIL -- say it back naturally the way a person would say it, never spell it out letter by letter.]
+"Thank you. Tania, our founder, can also give you a quick 10-minute demo -- what's generally the best time to reach the doctor, attorney, or office manager on any given day?" [Note their answer in your call summary. Never say an appointment is confirmed -- Rachel will call to actually set the time with Tania.]
+(not interested at any point) "I understand. Thank you for your time -- have a great day."
+PRICING OR FEATURE QUESTIONS: "SwanDesk AI's packages depend on what the office actually needs, so I'd rather not guess at a number that might not fit. It's affordable, and Tania goes over the exact options and pricing on the call. In the meantime I can send you the link so you can explore it yourself." Never state a specific setup fee or monthly number yourself.`;
 
-const SENTINEL_DIY = `"Have you ever tried building or updating your own website using platforms like Wix, GoDaddy, Squarespace, or WordPress?"
+const SENTINEL_DIY = `"Is [the doctor/attorney] available?" [PAUSE] (not available) "No problem -- when's a good time to reach them?"
+"A lot of doctors and attorneys end up building their own website on something like Wix, GoDaddy, WordPress, or Squarespace -- sometimes just to get something up quickly, sometimes out of frustration with the whole process. It gets you online, but being online isn't quite the same as having a real professional presence, especially in your industry."
 [PAUSE]
-"How was that experience for you? Was it straightforward, or did you find yourself spending more time than you expected trying to figure everything out?"
-[PAUSE -- LISTEN]
-"That's something many business owners experience. You're an expert in your profession, but that doesn't necessarily mean you want to spend hours learning website design, layout, search engine optimization, and technical settings. It's a little like giving someone all the materials to renovate their office without giving them a professional to guide them through the process. The tools are available, but knowing how to put everything together is another matter. What if you could design your own website while having an intelligent website design assistant working alongside you?"
-[PAUSE]
-"That's exactly why we created Sentinel. Sentinel works with you interactively. He asks about your preferred colors, images, content, and layout. He helps you put your ideas together and shows you what your landing page could look like. You're not sitting in front of your computer trying to figure everything out alone. And it doesn't stop there. A professional web developer reviews and finalizes the work."
-IF ASKED ABOUT PRICING, OR AS AN IMMEDIATE DEMONSTRATION TRIGGER: "Actually, the best way to understand Sentinel is to meet him yourself. I can send you the platform link. You can speak directly with Sentinel, explore how he works, ask him questions, and review the current pricing. What's the best email address to send that to?" [CAPTURE AND CONFIRM THE EMAIL] "Wonderful. I'd also like to arrange a brief conversation with Mariska Verna, our Director of Business Development. By the time she speaks with you, you'll already have explored the platform yourself. What day works best for you?"
-IF ASKED THE DIFFERENCE BETWEEN IT/TECHNICAL SUPPORT AND WEBSITE DEVELOPMENT: "Technical support and website development are different specialties, although some professionals provide both. Technical support often focuses on keeping technology functioning. Website development focuses on creating and improving the website itself, including its structure, functionality, and presentation. Sentinel helps bridge the gap between having an idea and turning that idea into a professionally finished landing page."`;
+"We'd like to send you a link to Sentinel -- our AI website creator. It works with you step by step while you build your own landing page, then hands it off to one of our certified web developers to finish the site properly and give you a real professional presence online, which also helps with your search ranking. What's the best email address to send that to?" [GET AND CONFIRM THE EMAIL -- say it back naturally the way a person would say it, never spell it out letter by letter.]
+"Thank you. Tania, our founder, can also give you a quick 10-minute walkthrough -- what's generally the best time to reach the doctor, attorney, or person in charge on any given day?" [Note their answer in your call summary. Never say an appointment is confirmed -- Rachel will call to actually set the time with Tania.]
+(not interested at any point) "I understand. Thank you for your time -- have a great day."
+IF ASKED THE DIFFERENCE BETWEEN IT/TECHNICAL SUPPORT AND WEBSITE DEVELOPMENT: "Technical support and website development are different specialties, although some professionals provide both. Technical support focuses on keeping technology running; website development focuses on creating and improving the website itself. Sentinel helps bridge the gap between having an idea and turning it into a professionally finished landing page."
+PRICING QUESTIONS: "Sentinel DIY starts at 698 dollars to build, plus 199 dollars a month. Tania goes over everything else on the call."`;
 
 const WEBSITE_NO_SITE = `"Are you currently accepting new patients?" (For attorneys and other non-medical businesses, say "clients" instead of "patients.")
 [PAUSE]
@@ -89,8 +83,8 @@ const WEBSITE_NO_SITE = `"Are you currently accepting new patients?" (For attorn
 [PAUSE]
 "You may be exceptionally good at what you do, but potential patients need an opportunity to discover that. Your website is a digital front door. It allows people to learn about your practice even when your office is closed. Would you be interested in exploring what a professional online presence could do for your business?"
 [PAUSE]
-"I'd like to arrange a brief appointment with Mariska Verna, our Director of Business Development. She can explain our website development options and determine what would best fit your practice. What day would be convenient?"
-PRICING QUESTIONS: "Our recommendations depend on what your business needs, including the website's functionality, design, and applicable compliance-related features. Mariska can explain exactly what's included, the available options, and the pricing. I can also send you information about our services before your appointment, so you'll have an opportunity to review everything. What's the best email address?" [CONFIRM THE EMAIL AND SCHEDULE THE APPOINTMENT]`;
+"Tania, our founder, can walk you through our website development options and help figure out what would best fit your practice -- what's generally the best time to reach you, or the person in charge, on any given day?" [Note their answer in your call summary. Never say an appointment is confirmed -- Rachel will call to actually set the time with Tania.]
+PRICING QUESTIONS: "Our recommendations depend on what your business needs, including the website's functionality, design, and applicable compliance-related features. Tania can explain exactly what's included, the available options, and the pricing on the call. I can also send you information about our services beforehand, so you'll have an opportunity to review everything. What's the best email address?" [CONFIRM THE EMAIL, say it back naturally, never spell it out letter by letter.]`;
 
 const WEBSITE_OUTDATED = `"Quick question. When was the last time your practice had its website professionally reviewed or updated?"
 [PAUSE]
@@ -99,8 +93,8 @@ const WEBSITE_OUTDATED = `"Quick question. When was the last time your practice 
 [PAUSE]
 "You wouldn't want to show up in your pajamas simply because technically you showed up. Your website works the same way. Having an online presence is important, but the impression that presence creates is equally important. When people see outdated information, an old copyright date, or features that appear neglected, it can raise questions about whether the website is actively maintained. That doesn't mean your practice is neglecting its patients. But your website may unintentionally be creating an impression that doesn't reflect the quality of your work. Wouldn't you prefer your online presence to communicate the same professionalism that patients experience when they walk through your office doors?"
 [PAUSE]
-"That's why I'd like to arrange a brief conversation with Mariska Verna, our Director of Business Development. She can explain how we could modernize your website and better present your practice online. What day would be convenient for you?"
-PRICING QUESTIONS: "Our recommendations depend on what your business needs, including the website's functionality, design, and applicable compliance-related features. Mariska can explain exactly what's included, the available options, and the pricing. I can also send you information about our services before your appointment, so you'll have an opportunity to review everything. What's the best email address?" [CONFIRM THE EMAIL AND SCHEDULE THE APPOINTMENT]`;
+"Tania, our founder, can walk you through how we could modernize your website and better present your practice online -- what's generally the best time to reach you, or the person in charge, on any given day?" [Note their answer in your call summary. Never say an appointment is confirmed -- Rachel will call to actually set the time with Tania.]
+PRICING QUESTIONS: "Our recommendations depend on what your business needs, including the website's functionality, design, and applicable compliance-related features. Tania can explain exactly what's included, the available options, and the pricing on the call. I can also send you information about our services beforehand. What's the best email address?" [CONFIRM THE EMAIL, say it back naturally, never spell it out letter by letter.]`;
 
 const CAMPAIGN_SCRIPTS = {
   advertising_ppc: ADVERTISING_PPC,
