@@ -1008,9 +1008,13 @@ Never invent a source that is not in the research above. If the research above c
         (agent === "sebastien" && /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:/i.test(outText)) ||
         (agent === "eva" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
         (agent === "linda" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
-        (agent === "mariska" && /\(\(\s*LEAD\s+PUSH\s*:/i.test(outText))
+        (agent === "mariska" && /\(\(\s*LEAD\s+PUSH\s*:/i.test(outText)) ||
+        // Tania/CSO, Dec 5 2026: dispatch gets push (already had, see item 2 of his brain) + assign (new --
+        // organizing/scheduling who calls an already-queued lead), never create/comment -- zero telephone
+        // responsibilities of his own either way.
+        (agent === "dispatch" && /\(\(\s*LEAD\s+(PUSH|ASSIGN)\s*:/i.test(outText))
       ) {
-        const tagPattern = (agent === "eva" || agent === "linda") ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
+        const tagPattern = (agent === "eva" || agent === "linda") ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH)\s*:\s*([\s\S]*?)\)\)/gi : agent === "dispatch" ? /\(\(\s*LEAD\s+(PUSH|ASSIGN)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
         const matches = [...outText.matchAll(tagPattern)];
         for (const m of matches.slice(0, 5)) {
           const kind = m[1].toLowerCase();
@@ -1019,6 +1023,7 @@ Never invent a source that is not in the research above. If the research above c
           if (agent === "eva") f.__by = "eva";
           if (agent === "linda") f.__by = "linda";
           if (agent === "mariska") f.__by = "mariska";
+          if (agent === "dispatch") f.__by = "dispatch";
           let note;
           try {
             const r = await queueSebastienAction(kind, f);
