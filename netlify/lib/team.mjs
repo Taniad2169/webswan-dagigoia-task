@@ -1,6 +1,7 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
+import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
 // One brain per message, chosen by Tania: DeepSeek, ChatGPT (Gips), Gemini (Jimmy) or Claude.
@@ -1795,6 +1796,9 @@ AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
 // Claudie Boo (CTO) and Sentinel (Sentinel DIY's own AI) both carry the Durable competitor brief Tania fed them, Dec 6 2026.
 AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
+
+// Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.
+AGENTS.claude.system += AI_BUILDER_LANDSCAPE_BRIEF;
 
 // ---------- Sebastien's WorkPilot write queue (moved here from functions/team.mjs, Dec 3 2026, so a
 // background job -- not just a live chat turn -- can queue a validated WorkPilot action too; see
