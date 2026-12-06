@@ -2,7 +2,7 @@
   "name": "webswan-dagigoia-task",
   "private": true,
   "scripts": {
-    "test": "node --test netlify/lib/__tests__/*.mjs"
+    "test": "node --test --experimental-test-module-mocks netlify/lib/__tests__/*.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0",

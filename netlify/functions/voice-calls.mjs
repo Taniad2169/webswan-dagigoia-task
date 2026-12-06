@@ -507,7 +507,11 @@ export default async (req) => {
     if (TASKED(agent) && alekTask.length < 10) return reply(400, { error: (agent === "jenna" ? "Jenna" : "Alek") + " needs your notes as the brief for this call (at least a sentence). Add them on the lead in WorkPilot and push again." }, origin);
     // Tania, Nov 12: Jenna (always) and Alek (when she asks for the call now) are dialled from the callback calendar, which runs
     // every 5 minutes inside calling hours. Neither of them ever sits in the auto-dial queue.
-    if (agent === "jenna" || (agent === "alek" && x.callNow === true)) {
+    // Dec 6 2026 fix: Jonathan belongs here too. voice-autodial.mjs (which drains q.leads below) has never
+    // recognized "jonathan" as an agent -- only alek-callbacks.mjs dials him, and only from the "callbacks"
+    // store. Before this fix, a manual WorkPilot push to Jonathan silently landed in q.leads and would never
+    // be dialed; found while verifying the pipeline for Tania's own test-call sequence (her number, 4156189200).
+    if (agent === "jenna" || agent === "jonathan" || (agent === "alek" && x.callNow === true)) {
       const list = (await store.get("callbacks", { type: "json" })) || [];
       const url = clean(x.url, 200);
       const cb = { id: "cb_" + crypto.randomBytes(5).toString("hex"), agent, name: contact, business, phone, state: st, lineType: "landline", consent: false, warm: true,

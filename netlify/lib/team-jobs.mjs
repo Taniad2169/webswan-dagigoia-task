@@ -8,6 +8,7 @@ import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs"
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
 import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, jonathanLawParagraph, assembleLavenderEmail, kindOf } from "./rachel-pipeline.mjs";
+import { setWorkflowStatus } from "./workpilot-workflow-status.mjs";
 
 // Tania's Google Apps Script bridge (same one Voice Studio uses for the calendar and Jennifer's emails).
 export async function scriptCall(body) {
@@ -827,6 +828,12 @@ async function evaQueue() {
         // mariska can give me the notification" -- this is that notification (lands in Mariska's chat, which
         // is the one chat her unread dot actually watches).
         try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `\ud83d\udce8 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}
+        // CEO's correction, Dec 6 2026 (CSO/Gips caught this): gray must fire on THIS event -- a confirmed
+        // Gmail draft (r.ok above, draftId in hand) -- never on Sebastien's own evaEmailContent field landing
+        // earlier, which said nothing about whether this Gmail call would even succeed. it.id is the real
+        // WorkPilot/Firestore lead id for every lavender-stage item (see lavenderQueue() above). Own try/catch
+        // so a workflow-status hiccup can never undo or hide the real, already-confirmed draft above.
+        try { await setWorkflowStatus(it.id, "light-gray", { reason: "auto: Eva's Gmail draft was confirmed created (draftId " + (r.draftId || "none") + ")" }); } catch (e) {}
         continue;
       }
 

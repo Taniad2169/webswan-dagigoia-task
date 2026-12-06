@@ -9,29 +9,47 @@
 // file only ever notifies Mariska; it never sets a color.
 import { getDoc, patchDocFields } from "./workpilot-firestore.mjs";
 import { addMessages } from "./team.mjs";
-import { setWorkflowStatus } from "./workpilot-workflow-status.mjs";
 
 // CEO's correction, Dec 4: Sebastien's general prospect profile is separate from his 3 mandatory
-// deliverables -- the workflow (Lavender -> Light Gray) must not advance until the profile AND all 3
-// deliverables are saved. That is 4 fields total, not 3 -- Jonathan's compliance briefing was wrongly
-// omitted from this list before.
+// deliverables -- all 4 fields are the full departmental handoff set (Sebastien's profile, Eva's email,
+// Rachel's script, Jonathan's compliance briefing). Jonathan's compliance briefing was wrongly omitted from
+// this list before Dec 4.
 export const REQUIRED_FOR_HANDOFF = ["sebastienProspectIntelligence", "evaEmailContent", "rachelFollowupScript", "jonathanComplianceBriefing"];
 
-// Call after ANY successful write to one of REQUIRED_FOR_HANDOFF. Idempotent: notifies Mariska exactly once
-// per lead (a "handoffNotified" marker field), never re-fires on a later edit to an already-complete lead.
+// CEO's correction, Dec 6 2026, superseding the Dec 4 color rule below: "the lead must turn gray when Eva
+// successfully creates the validated Gmail draft... Jonathan's briefing and Rachel's script must continue
+// processing independently without blocking this transition... gray does not mean the entire pipeline is
+// complete." Draft-readiness (the CEO's own signal that her email is ready to review) and departmental
+// readiness (Rachel/Jonathan's own gates before they call/consult) are two separate conditions.
+//
+// CORRECTED Dec 6 2026 (CSO/Gips caught this): draft-readiness does NOT belong in this function. It was
+// originally wired to fire the moment `evaEmailContent` landed on the Firestore lead doc -- but that field is
+// just Sebastien's own authored copy of the content he handed to Eva (team.mjs item 49: he writes it himself,
+// straight into this dedicated field, as his own record), written through workpilot-agent-fields.mjs. It says
+// nothing about whether Eva's queue ever ran, whether Gmail accepted the draft, or whether the DSML guard
+// (agent-actions.mjs) rejected the content. Firing gray here meant a lead could show gray while no draft
+// existed in Gmail at all -- exactly the gap the CEO described ("you could see a gray lead, open Gmail and
+// discover the email isn't there"). The real draft-readiness signal now lives where the real Gmail call
+// actually happens -- team-jobs.mjs's evaQueue(), in both its "prewritten" (lavender/compliance) and legacy
+// branches, each gated on scriptCallBiz's own r.ok from the Gmail API -- see the setWorkflowStatus call added
+// there. This function keeps only the departmental-readiness half, which was never the problem.
+//
+// Call after ANY successful write to one of REQUIRED_FOR_HANDOFF. The notification below is idempotent per
+// lead (its own marker field), so this is safe to call on every qualifying write.
 export async function checkAndNotifyHandoff(leadId) {
   const doc = await getDoc("leads/" + leadId);
   if (!doc) return { ready: false, notified: false, missing: REQUIRED_FOR_HANDOFF.slice() };
+  const label = doc.fields.companyName || doc.fields.name || leadId;
+
+  // DEPARTMENTAL READINESS -- all 4 deliverables. The signal that Rachel's script and Jonathan's briefing
+  // (which still have their own mandatory field checks wherever Rachel/Jonathan actually place a call or run
+  // a consultation) are both in, not just Eva's. Never sets a color -- see evaQueue() for that.
   const missing = REQUIRED_FOR_HANDOFF.filter((f) => !doc.fields[f]);
   if (missing.length) return { ready: false, notified: false, missing };
   if (doc.fields.handoffNotified === "true") return { ready: true, notified: false, missing: [] };
   await patchDocFields("leads/" + leadId, { handoffNotified: "true" }, 10);
-  const label = doc.fields.companyName || doc.fields.name || leadId;
-  // CEO's operating vision, Dec 4: Lavender -> Light Gray is automatic the instant all 4 are complete -- the
-  // centralized workflowStatus is now the authoritative color source, not a manual click.
-  try { await setWorkflowStatus(leadId, "light-gray", { reason: "auto: Sebastien's profile + all 3 deliverables (email, script, compliance briefing) are complete" }); } catch (e) { /* best-effort: the deliverables are genuinely complete either way */ }
   try {
-    await addMessages("mariska", [{ role: "agent", kind: "success", text: "📋 All deliverables are ready for " + label + " (Sebastien's profile, Eva's email, Rachel's follow-up script, Jonathan's compliance briefing) — ready for Eva." }]);
+    await addMessages("mariska", [{ role: "agent", kind: "success", text: "✅ All 4 departmental deliverables are in for " + label + " (Sebastien's profile, Eva's email, Rachel's follow-up script, Jonathan's compliance briefing) — Rachel and Jonathan are both cleared to act." }]);
   } catch (e) { /* notification is best-effort; the real completion state above is what matters */ }
   return { ready: true, notified: true, missing: [] };
 }

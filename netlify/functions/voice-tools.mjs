@@ -103,6 +103,10 @@ export default async (req) => {
               // invisible to the one place her unread dot actually watches. Own try/catch, same as every other
               // best-effort notification here, so it can never affect the booking confirmation itself.
               try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udce8 Live call (automatic): ${practice || name || "A prospect"} said yes to Jonathan's consultation -- ${say(start, leadTz)}${practice ? " · " + practice : ""}. On his calendar now, ready for pickup.` }]); } catch (e3) {}
+              // CSO's item 4, Dec 6 2026: same appointment-receipt acknowledgment as the Rachel-booked path
+              // (rachel-followups.mjs), for the other way Jonathan gets an appointment -- a prospect saying
+              // yes directly on a live call. Own try/catch, fires immediately, never batched.
+              try { await addMessages("linda", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udce8 Live call (automatic -- appointment received): ${practice || name || "A prospect"} said yes -- ${say(start, leadTz)}${practice ? " \u00b7 " + practice : ""}. Ready for your calendar pickup.` }]); } catch (e4) {}
             }
           } catch (e) {}
         }

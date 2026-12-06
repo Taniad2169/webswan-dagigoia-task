@@ -98,7 +98,12 @@ export default async () => {
       let wpNote = "not matched to a WorkPilot lead by phone -- no profile note or flag could be written";
       if (lead) {
         try {
-          const r1 = await queueSebastienAction("comment", { leadId: lead.id, text: "Jonathan's call note: " + noteText, tag: "note", __by: "linda" });
+          // CSO's item 7, Dec 6 2026, her exact want: "Jonathan's recordings accessible from WorkPilot prospect
+          // records (same identifiers across repos)." WorkPilot's own listen button (daily-task/index.html's
+          // tmCallId()) already parses "Call ID <id>" straight out of a lead's comment text -- this is the
+          // existing identifier/architecture Gips asked to reuse, not a new mechanism. c.callId is the exact id
+          // this same call was just read back from Cartesia by, above, so it's guaranteed to resolve.
+          const r1 = await queueSebastienAction("comment", { leadId: lead.id, text: "Jonathan's call note: " + noteText + (c.callId ? " (Call ID " + c.callId + ")" : ""), tag: "note", __by: "linda" });
           wpNote = r1 && r1.ok ? "note added to lead #" + lead.id : "note failed: " + ((r1 && r1.error) || "unknown error");
           if (hot) {
             const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + (confirmed ? " -- confirmed on her calendar." : " -- not yet confirmed on her calendar."), tag: "hot", __by: "linda" });
@@ -157,6 +162,46 @@ export default async () => {
     await store.set(flagKey, "0");
   }
 
+  // ---------- Part 3: consolidated weekly report, CSO's item 5, Dec 6 2026 ----------
+  // Her exact want: fires after his FINAL scheduled consultation of the CURRENT week (Mon-Sun PT) -- whichever
+  // weekday that lands on -- never waits on a booking that's actually in a future week, and never duplicates.
+  // Different from Part 2 above on purpose: Part 2 waits for his ENTIRE queue (which can span 3-5 days and any
+  // future week) to empty; this only looks at THIS week's calls, so a lead already booked for next week can
+  // never hold up this week's summary.
+  try {
+    const weekKey = mondayKeyPT(new Date());
+    const inThisWeek = (c) => { const t = Date.parse(c.callAt || c.calledAt || 0); return t && mondayKeyPT(new Date(t)) === weekKey; };
+    const thisWeeksJon = list.filter((c) => c.agent === "jonathan" && inThisWeek(c));
+    const stillScheduled = thisWeeksJon.filter((c) => c.status === "scheduled").length;
+    const flagKey2 = "jon-weekly-report-" + weekKey;
+    const already2 = (await store.get(flagKey2)) === "1";
+    if (thisWeeksJon.length && stillScheduled === 0 && !already2) {
+      const done = thisWeeksJon.filter((c) => c.status === "called");
+      const orangeCount = done.filter((c) => c.jhot && c.jnote).length; // best-effort tally from what Part 1 already recorded
+      const lines = done.map((c) => "- " + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + (c.jnote ? " -- " + c.jnote.slice(0, 120) : ""));
+      try {
+        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text:
+          "📨 From Jonathan (automatic -- weekly report): I've now completed every compliance consultation booked for this week (" + thisWeeksJon.length + " total" + (orangeCount ? ", " + orangeCount + " asked for an appointment with Tania directly" : "") + ").\n\n" + (lines.join("\n") || "(no detail on file)") }]);
+      } catch (e) {}
+      await store.set(flagKey2, "1");
+    } else if (stillScheduled > 0 && already2) {
+      // CSO's item 3, Dec 6 2026, her exact words ("newly added or rescheduled appointments... handled
+      // appropriately") -- a NEW booking just landed in a week already reported. Reopen it (same pattern as
+      // Part 2's own all-done flag above) so a genuine follow-up report fires once this new one also clears,
+      // instead of silently vanishing into an already-closed week.
+      await store.set(flagKey2, "0");
+    }
+  } catch (e) {}
+
   if (changed) await store.setJSON("callbacks", list);
   return new Response("ok");
 };
+// Monday 00:00 America/Los_Angeles of the week containing `d`, as a YYYY-MM-DD key -- stable regardless of
+// which weekday his last call of the week actually lands on (Wed/Thu/Fri all collapse to the same Monday key).
+export function mondayKeyPT(d) {
+  const pt = new Date(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const day = pt.getDay(); // 0=Sun..6=Sat
+  const back = day === 0 ? 6 : day - 1;
+  pt.setDate(pt.getDate() - back);
+  return pt.getFullYear() + "-" + String(pt.getMonth() + 1).padStart(2, "0") + "-" + String(pt.getDate()).padStart(2, "0");
+}

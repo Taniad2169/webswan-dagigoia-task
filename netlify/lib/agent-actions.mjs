@@ -11,6 +11,20 @@ import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
 const SAFE = " -is:starred -is:important -subject:(invoice OR receipt OR payment OR statement OR appointment OR contract OR audit OR proposal) -from:(bank OR chase OR wellsfargo OR stripe OR paypal OR netlify OR google.com)";
 export const CLEAN_Q = { spam: "in:spam", promotions: "category:promotions in:inbox older_than:2d" + SAFE, social: "category:social in:inbox older_than:2d" + SAFE, old: "in:inbox is:read older_than:30d" + SAFE };
 const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").slice(0, n);
+// Tania/Gips, Dec 6 2026: a real contaminated draft reached Gmail (the Iconic Plastic Surgery compliance
+// email) with garbled tool-call-like markup sitting above the actual body text -- lines shaped like
+// "< | | DSML | | calls>" / "< | | DSML | | invoke name=\"bash\">". Root cause: Eva's default brain is DeepSeek
+// (DEFAULT_BRAINS.eva in team.mjs), and this file's own `clean()` above only ever strips control characters and
+// truncates length -- nothing checked whether the model's raw text was actually clean prose before it reached
+// Gmail. This codebase's whole design leans on agents emitting custom, parenthesis-delimited pseudo-tool-call
+// text ((GMAIL: ...)), ((ASK: ...)), ((SCHEDULE: ...)), ((LEAD ...)) -- a pattern that can nudge a model trained
+// on real function-calling formats into blending its own invented delimiter syntax with a real tool-call
+// shape instead, especially mid-generation. Until the actual DeepSeek response payload for that one draft is
+// pulled and inspected line by line, this is CONFIRMED as a real gap (no validation existed) and SUSPECTED as
+// to the exact generating mechanism -- not stated as proven. This guard rejects a draft/reply whose text still
+// carries that kind of artifact rather than letting it reach Gmail silently.
+const TOOL_ARTIFACT = /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i;
+export function containsToolArtifact(s) { return TOOL_ARTIFACT.test(String(s == null ? "" : s)); }
 export const MAX_HOPS = 4; // a conversation between agents stops after this many back-and-forths
 const first = (k) => String((AGENTS[k] || {}).name || k).split(" ")[0];
 // first names (and old desk names) -> agent keys
@@ -90,11 +104,13 @@ export async function runActions(agent, text, ctx) {
         if (op === "draft") {
           const to = parts[1] || "", subject = clean(parts[2] || "", 200), body = clean(parts.slice(3).join("|"), 30000).trim();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { done.push("❌ No draft saved: \"" + clean(to, 80) + "\" isn't a valid email address."); continue; }
+          if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
           const r = await scriptCall({ action: "draft", to, subject, text: body, html, fromName: "Tania | WebSwan" });
           done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\". Open Gmail → Drafts to review and send." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
         } else if (op === "reply") {
           const tid = clean(parts[1] || "", 100), body = clean(parts.slice(2).join("|"), 30000).trim();
+          if (containsToolArtifact(body)) { done.push("❌ No reply draft saved: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const r = await scriptCall({ action: "reply_draft", threadId: tid, text: body });
           done.push(r && r.ok ? "✅ Reply draft saved in that email thread (Gmail → Drafts)." : "❌ The reply draft was NOT saved (" + ((r && r.error) || "no confirmation") + ").");
         } else if (op === "trash") {
