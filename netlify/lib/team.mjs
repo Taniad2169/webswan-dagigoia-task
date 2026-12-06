@@ -1,4 +1,5 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
+import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
 // One brain per message, chosen by Tania: DeepSeek, ChatGPT (Gips), Gemini (Jimmy) or Claude.
@@ -1786,6 +1787,9 @@ export const LIKE_JONATHAN = "\nHOW TO TALK WITH TANIA (like Jonathan): listen t
 
 // Jonathan knows Tania's audit software.
 AGENTS.linda.system += AUDIT_KNOWLEDGE;
+
+// Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
+AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
 
 // ---------- Sebastien's WorkPilot write queue (moved here from functions/team.mjs, Dec 3 2026, so a
 // background job -- not just a live chat turn -- can queue a validated WorkPilot action too; see
