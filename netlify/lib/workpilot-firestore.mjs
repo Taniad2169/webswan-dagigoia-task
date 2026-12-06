@@ -93,6 +93,33 @@ export async function appendDedicatedField(docPath, field, text, agentLabel, cap
   return newValue;
 }
 
+// Dec 5 2026 (stripe-payment-notify.mjs): find a lead by its stored email so a Stripe payment -- which only
+// carries the payer's email, never a WorkPilot leadId -- can be matched back to the lead it belongs to.
+// Firestore's :runQuery is a collection-level endpoint, not a single-document path, so it needs its own URL
+// (same project/emulator switch as FIRESTORE_BASE above, just not routed through that helper).
+const RUN_QUERY_URL = USING_FIRESTORE_EMULATOR
+  ? `http://${EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents:runQuery`
+  : `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents:runQuery`;
+export async function findLeadIdByEmail(email) {
+  const clean = String(email || "").trim().toLowerCase();
+  if (!clean) return null;
+  const token = await serviceAccountToken();
+  const body = {
+    structuredQuery: {
+      from: [{ collectionId: "leads" }],
+      where: { fieldFilter: { field: { fieldPath: "email" }, op: "EQUAL", value: { stringValue: clean } } },
+      limit: 5
+    }
+  };
+  const r = await fetch(RUN_QUERY_URL, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error("Firestore lead lookup by email failed (" + r.status + ")");
+  const rows = await r.json().catch(() => []);
+  const hit = (Array.isArray(rows) ? rows : []).find((row) => row && row.document && row.document.name);
+  if (!hit) return null;
+  const parts = hit.document.name.split("/");
+  return parts[parts.length - 1]; // the leadId is the last path segment
+}
+
 // Field-masked update -- only the named fields are touched, exactly like ai-calls-workpilot.mjs's existing
 // write, so this can never clobber a field it wasn't explicitly asked to write.
 export async function patchDocFields(path, fieldsObj, cap = 3000) {

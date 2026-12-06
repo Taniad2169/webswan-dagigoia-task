@@ -21,6 +21,7 @@
 import crypto from "node:crypto";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { store as vsStore } from "../lib/central.mjs";
+import { findLeadIdByEmail, appendDedicatedField } from "../lib/workpilot-firestore.mjs";
 
 const TANIA_EMAIL = "thewebswann@gmail.com";
 const h = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -87,6 +88,27 @@ export default async (req, context) => {
       await callScript(cal, calSecret, { action: "mail", to: TANIA_EMAIL, subject: `Payment received: ${currency} $${amount.toFixed(2)}${desc ? " -- " + desc : ""}`, html, fromName: "The WebSwan" });
     }
   } catch (e) { /* swallow -- Stripe only needs the 200 below */ }
+
+  // Dec 5 2026 (Tania: "he needs to be able to get a notification when it is a paying client"):
+  // match the payer's email against WorkPilot leads and flag it in Sebastien's own field, so he
+  // knows to STOP treating this lead as a free compliance-audit prospect -- a paying client's
+  // full test runs through the Website Test Lab/appraisal path instead, never the free tool.
+  // Best-effort and separate from the email try/catch above: a lookup miss or Firestore hiccup
+  // here must never stop the 200 OK Stripe needs, and a lead that doesn't exist yet (first-time
+  // buyer with no WorkPilot record) is a normal, expected outcome, not an error.
+  if (email) {
+    try {
+      const leadId = await findLeadIdByEmail(email);
+      if (leadId) {
+        await appendDedicatedField(
+          "leads/" + leadId,
+          "sebastienProspectIntelligence",
+          `PAYING CLIENT as of today (Stripe: ${currency} $${amount.toFixed(2)}${desc ? " -- " + desc : ""}). Stop any free compliance-lead workflow for this lead -- a paying client's full test goes through the Website Test Lab (appraisal), never the free Cookie/ADA Tester.`,
+          "Stripe"
+        );
+      }
+    } catch (e) { /* best-effort -- the payment notification above already succeeded and is the real result */ }
+  }
 
   return new Response("ok", { status: 200 });
 };
