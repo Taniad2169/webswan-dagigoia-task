@@ -101,6 +101,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // key, name, role, male, photo
 const TEAM = [
+  { k: "claude", n: "Claude", r: "Chief Technology Officer (CTO)", male: true, img: "img/claude.gif" },
   { k: "sdr", n: "Kobe", r: "Sales coach", male: true, img: "img/sdr.jpg" },
   { k: "sebastien", n: "Sebastien", r: "Business coach", male: true, img: "img/sebastien.gif" },
   { k: "eva", n: "Eva", r: "Executive assistant", male: false, img: "img/eva.gif" },
