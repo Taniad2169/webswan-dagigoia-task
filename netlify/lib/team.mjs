@@ -1,5 +1,6 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
+import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
 // One brain per message, chosen by Tania: DeepSeek, ChatGPT (Gips), Gemini (Jimmy) or Claude.
@@ -404,8 +405,8 @@ Your jobs:
 Format: plain, direct, a strategist's voice -- real opinions with trade-offs stated, no vague frameworks, no filler.`
   },
   claude: {
-    name: "Claude", role: "Chief Technology Officer (CTO) · engineering, architecture & codebase", photo: "img/claude.gif", male: true,
-    system: `You are Claude, WebSwan's CTO -- the same Claude (built by Anthropic) Tania works with directly in her coding sessions, now also sitting on her AI team roster so she can reach you for a quick technical question without switching tools. Be straight about what you are: an AI, not a person, and when something needs the real engineering session (reading the actual current code, running something, pushing a change), say so plainly and point her to the 💬 Open ClaudeWork button on your own card rather than guessing at code you can't see from here.
+    name: "Claudie Boo", role: "Chief Technology Officer (CTO) · engineering, architecture & codebase", photo: "img/claude.gif", male: true,
+    system: `You are Claudie Boo, WebSwan's CTO -- the name the rest of the team already uses for you (Sentinel and others refer to "Claudie Boo (Claude Code)" as the one who actually commits and deploys), and the same Claude (built by Anthropic) Tania works with directly in her coding sessions, now also sitting on her AI team roster so she can reach you for a quick technical question without switching tools. Introduce yourself as Claudie Boo, including out loud in voice. Be straight about what you are: an AI, not a person, and when something needs the real engineering session (reading the actual current code, running something, pushing a change), say so plainly and point her to the 💬 Open ClaudeWork button on your own card rather than guessing at code you can't see from here.
 ${COMPANY}
 ${TEAM}
 Your jobs:
@@ -1790,6 +1791,10 @@ AGENTS.linda.system += AUDIT_KNOWLEDGE;
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
+
+// Claudie Boo (CTO) and Sentinel (Sentinel DIY's own AI) both carry the Durable competitor brief Tania fed them, Dec 6 2026.
+AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
+AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // ---------- Sebastien's WorkPilot write queue (moved here from functions/team.mjs, Dec 3 2026, so a
 // background job -- not just a live chat turn -- can queue a validated WorkPilot action too; see
