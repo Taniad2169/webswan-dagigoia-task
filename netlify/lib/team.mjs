@@ -1891,7 +1891,13 @@ export async function queueSebastienAction(kind, f) {
     // to pick up and verify date and time from his calendar" -- a new tag so this never collides with the
     // already-established "light green = Gmail draft ready to send" color; see voice-tools.mjs's book action,
     // which fires this the moment a compliance prospect actually books a slot with Jonathan on a live call.
-    const tag = ["note", "research", "nextaction", "script", "approved", "hot", "jonscheduled"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
+    // "lightgrey" added Dec 6 2026 (Tania's bug report: "the lavendar was not changing the light grey") -- the
+    // ONLY mechanism that actually changes a lead's displayed color is this comment-tag queue, which
+    // pollSebastienQueue() in daily-task/index.html polls and turns into a real setTmColor() call. The
+    // separate backend-only setWorkflowStatus("light-gray", ...) call team-jobs.mjs's evaQueue() already made
+    // writes to a Firestore field WorkPilot's frontend never reads -- it was never wired to the visible color,
+    // so that fix never actually changed anything Tania could see. See evaQueue() for the real fix.
+    const tag = ["note", "research", "nextaction", "script", "approved", "hot", "jonscheduled", "lightgrey"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
     if (by === "linda" && !["hot", "note"].includes(tag)) return { error: "Jonathan can only use the hot tag (asked for Tania directly) or a plain call note -- nothing else." };
     Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
   } else if (kind === "assign") {

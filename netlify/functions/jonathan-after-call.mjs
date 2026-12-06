@@ -71,7 +71,9 @@ export default async () => {
         // Voicemail / no answer / hang-up before he could speak to anyone -- nothing to put on the prospect's
         // profile (there was no actual conversation), but Mariska still hears about the attempt.
         const outcome = /voicemail/i.test(reason) ? "📭 Voicemail (no message left)" : "📵 No one picked up (" + (reason || "no answer") + ")";
-        try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text: "📨 From Jonathan (automatic -- call attempt):\n\n" + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + "\n" + outcome }]); } catch (e) {}
+        // Tania, Dec 6 2026: no per-call Mariska ping any more ("so will jonathan [notify only when done with
+        // all of them]") -- superseding the per-attempt message that used to be right here. This attempt still
+        // counts toward Part 2's whole-queue-done tally below; nothing else needs to hear about it individually.
         c.jreportedAt = new Date().toISOString(); c.jnote = "no answer"; continue;
       }
 
@@ -135,16 +137,10 @@ export default async () => {
         } catch (e) { wpNote = "couldn't write to WorkPilot: " + String(e.message || e).slice(0, 140); }
       }
 
-      const outcomeLine = confirmed
-        ? "🧡 **Confirmed appointment with Tania is on her calendar** -- flagged orange" + (hotWhy ? ": " + hotWhy : "")
-        : hot
-        ? "🟠 **They asked for Tania directly, but no appointment is confirmed yet**" + (hotWhy ? ": " + hotWhy : "") + " -- needs follow-up to lock a time"
-        : "💬 Talked -- no request for Tania directly";
-      try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text:
-          "📨 From Jonathan (automatic -- call report):\n\n" + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + "\n" + outcomeLine +
-          "\n\n**Note on their profile:** " + noteText + "\n\n_" + wpNote + "_" }]);
-      } catch (e) {}
+      // Tania, Dec 6 2026: same as the voicemail branch above -- no per-call Mariska ping any more. The profile
+      // note and hot flag were already written to WorkPilot above regardless (wpNote tracks that outcome for
+      // the catch block only); only the individual Mariska message is gone, folded into Part 2's single
+      // whole-queue-done message below instead.
       c.jreportedAt = new Date().toISOString(); c.jnote = noteText.slice(0, 200); c.jhot = hot;
     }
   }
@@ -162,46 +158,13 @@ export default async () => {
     await store.set(flagKey, "0");
   }
 
-  // ---------- Part 3: consolidated weekly report, CSO's item 5, Dec 6 2026 ----------
-  // Her exact want: fires after his FINAL scheduled consultation of the CURRENT week (Mon-Sun PT) -- whichever
-  // weekday that lands on -- never waits on a booking that's actually in a future week, and never duplicates.
-  // Different from Part 2 above on purpose: Part 2 waits for his ENTIRE queue (which can span 3-5 days and any
-  // future week) to empty; this only looks at THIS week's calls, so a lead already booked for next week can
-  // never hold up this week's summary.
-  try {
-    const weekKey = mondayKeyPT(new Date());
-    const inThisWeek = (c) => { const t = Date.parse(c.callAt || c.calledAt || 0); return t && mondayKeyPT(new Date(t)) === weekKey; };
-    const thisWeeksJon = list.filter((c) => c.agent === "jonathan" && inThisWeek(c));
-    const stillScheduled = thisWeeksJon.filter((c) => c.status === "scheduled").length;
-    const flagKey2 = "jon-weekly-report-" + weekKey;
-    const already2 = (await store.get(flagKey2)) === "1";
-    if (thisWeeksJon.length && stillScheduled === 0 && !already2) {
-      const done = thisWeeksJon.filter((c) => c.status === "called");
-      const orangeCount = done.filter((c) => c.jhot && c.jnote).length; // best-effort tally from what Part 1 already recorded
-      const lines = done.map((c) => "- " + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + (c.jnote ? " -- " + c.jnote.slice(0, 120) : ""));
-      try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text:
-          "📨 From Jonathan (automatic -- weekly report): I've now completed every compliance consultation booked for this week (" + thisWeeksJon.length + " total" + (orangeCount ? ", " + orangeCount + " asked for an appointment with Tania directly" : "") + ").\n\n" + (lines.join("\n") || "(no detail on file)") }]);
-      } catch (e) {}
-      await store.set(flagKey2, "1");
-    } else if (stillScheduled > 0 && already2) {
-      // CSO's item 3, Dec 6 2026, her exact words ("newly added or rescheduled appointments... handled
-      // appropriately") -- a NEW booking just landed in a week already reported. Reopen it (same pattern as
-      // Part 2's own all-done flag above) so a genuine follow-up report fires once this new one also clears,
-      // instead of silently vanishing into an already-closed week.
-      await store.set(flagKey2, "0");
-    }
-  } catch (e) {}
+  // Part 3 (consolidated weekly report, added earlier the same day) removed, Tania, Dec 6 2026, her exact
+  // words: "i don't want one by one notification the full task all prospect ... so will jonathan" -- a
+  // per-week report is still more granular than she wants; Part 2 above (whole-queue-done, already existed
+  // before today) is the one notification pattern she's asking for, for every agent.
 
   if (changed) await store.setJSON("callbacks", list);
   return new Response("ok");
 };
-// Monday 00:00 America/Los_Angeles of the week containing `d`, as a YYYY-MM-DD key -- stable regardless of
-// which weekday his last call of the week actually lands on (Wed/Thu/Fri all collapse to the same Monday key).
-export function mondayKeyPT(d) {
-  const pt = new Date(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
-  const day = pt.getDay(); // 0=Sun..6=Sat
-  const back = day === 0 ? 6 : day - 1;
-  pt.setDate(pt.getDate() - back);
-  return pt.getFullYear() + "-" + String(pt.getMonth() + 1).padStart(2, "0") + "-" + String(pt.getDate()).padStart(2, "0");
-}
+// mondayKeyPT() (the weekly-report date bucketing) removed along with Part 3 above, Dec 6 2026 -- it had no
+// other caller.

@@ -1340,11 +1340,10 @@ Pick the ONE finding here that would actually make this specific practice sit up
       idx.push({ id, practice: clean(L.practice, 200), to, status: "pending", at: new Date().toISOString() });
       await st.setJSON("lavq-index", idx.slice(-400));
       let started = true; try { await startJobs(["lavender_queue"]); } catch (e) { started = false; }
-      // CSO's item 2, Dec 6 2026: Sebastien's RECEIPT, distinct from lavenderQueue()'s existing "profiling
-      // done" message below in team-jobs.mjs -- this one fires the moment the lead lands in his queue, not
-      // once he's finished it, so Mariska's dot lights up right away rather than only once the work is done.
-      // Own try/catch so a notification hiccup can never affect the queue response above.
-      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: `📨 From Sebastien (automatic): received **${clean(L.practice, 200) || to}** -- starting research and the audit email now.` }]); } catch (e) {}
+      // Tania, Dec 6 2026 (superseding the per-lead receipt added earlier the same day), her exact words: "i
+      // don't want one by one notification the full task all prospect" -- no per-lead ping to Mariska any
+      // more, here or when Sebastien finishes one. See lavenderQueue() in team-jobs.mjs for the one notification
+      // this now produces: a single "I'm done with everything you sent me" message once his whole queue clears.
       return reply(200, { ok: true, queued: id, started }, origin);
     }
     // Tania's Done click on a grey lead she actually sent: Sebastien already wrote Rachel's script at the

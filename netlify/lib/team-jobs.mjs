@@ -2,7 +2,7 @@
 // Tatiana's Monday social content and twice-monthly blogs + Google Business Profile posts,
 // and the 3-day "time to call" reminders after an audit email.
 import { getStore } from "@netlify/blobs";
-import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote } from "./team.mjs";
+import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote, queueSebastienAction } from "./team.mjs";
 import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
@@ -781,10 +781,10 @@ async function lavenderQueue() {
       await st.setJSON("evaq-index", eidx.slice(-400));
       try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
       if (kind !== "advertising") { try { await addMessages("linda", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 compliance paragraph sent to Eva\n**${pkg.practice || pkg.to}**\n\n${lawPara || "(couldn't confirm a real statute, penalty or lawsuit for this one yet -- the email goes out without paragraph 1 until I can.)"}` }]); } catch (e) {} }
-      // Tania, Dec 3 2026, her exact words: "sebastien send the email to eva he tells mariska email sent to eva
-      // script ready for rachel jonathan is notified" -- every agent's own chat log above is invisible to her
-      // unread-dot (that only watches Mariska's own chat), so this is the one message that actually reaches it.
-      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: `\ud83d\udce8 From Sebastien (automatic -- lavender profiling done):\n\n**${pkg.practice || pkg.to}**: email sent to Eva, Rachel's script is ready${kind !== "advertising" ? ", Jonathan is notified" : ""}.` }]); } catch (e) {}
+      // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all prospect"
+      // -- superseding the Dec 3 per-lead Mariska message that used to be right here. His own chat log two
+      // lines up still gets one entry per lead (that's his real work record, still readable there); Mariska
+      // now only hears from him once his WHOLE queue clears -- see below, after this loop.
       try { const { startJobs } = await import("../functions/team-daily.mjs"); await startJobs(["eva_queue"]); } catch (e) {}
       Object.assign(it, { status: "done", doneAt: new Date().toISOString(), error: "" });
     } catch (e) {
@@ -793,6 +793,24 @@ async function lavenderQueue() {
     }
   }
   if (changed) await st.setJSON("lavq-index", idx.slice(-400));
+  // Tania, Dec 6 2026, her exact words, same pattern Jonathan already had ("even if it takes 3 to 5 days...
+  // when he is done completely with all of them he lets mariska know"): ONE message once nothing is left
+  // "pending" in his queue, not a ping per lead. Reopens (flag cleared) the moment a new lead lands and un-
+  // empties the queue, so a later batch still gets its own real completion message.
+  try {
+    const remaining = idx.filter((x) => x.status === "pending").length;
+    const flagKey = "sebastien-all-done-notified";
+    const flag = await st.get(flagKey);
+    if (remaining === 0 && idx.length && flag !== "1") {
+      const recent = idx.filter((x) => x.status === "done");
+      try {
+        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: "\ud83d\udce8 From Sebastien (automatic): I'm done with everything you sent me -- " + recent.length + " prospect" + (recent.length === 1 ? "" : "s") + " profiled, email content sent to Eva, Rachel's scripts ready." }]);
+      } catch (e) {}
+      await st.set(flagKey, "1");
+    } else if (remaining > 0 && flag === "1") {
+      await st.set(flagKey, "0");
+    }
+  } catch (e) {}
 }
 // A chat answer that took too long for the live request: finish it here and post it in the agent's chat.
 // Eva's light grey queue (Tania, Nov 13): Tania presses "Ready for Eva" in WorkPilot, which sends the lead, her notes, the
@@ -824,16 +842,24 @@ async function evaQueue() {
         await st.setJSON("followups", fu.slice(-1000));
         it.rachel = "waiting for Tania to send it and mark it Done";
         await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Lavender → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})\n🟣 Sebastien and Jonathan wrote this one; I only pushed it to Gmail.\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. Rachel's call waits until you mark this lead Done.*` }]);
-        // Tania, Dec 3 2026, her exact words: "eva needs to tell mariska she added the email to my draft so
-        // mariska can give me the notification" -- this is that notification (lands in Mariska's chat, which
-        // is the one chat her unread dot actually watches).
-        try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `\ud83d\udce8 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}
+        // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all
+        // prospect" -- superseding the Dec 3 per-lead Mariska message that used to be right here (and the
+        // matching one further down in the legacy branch). One consolidated message now, after the whole
+        // queue clears -- see the bottom of this function.
         // CEO's correction, Dec 6 2026 (CSO/Gips caught this): gray must fire on THIS event -- a confirmed
         // Gmail draft (r.ok above, draftId in hand) -- never on Sebastien's own evaEmailContent field landing
         // earlier, which said nothing about whether this Gmail call would even succeed. it.id is the real
         // WorkPilot/Firestore lead id for every lavender-stage item (see lavenderQueue() above). Own try/catch
         // so a workflow-status hiccup can never undo or hide the real, already-confirmed draft above.
         try { await setWorkflowStatus(it.id, "light-gray", { reason: "auto: Eva's Gmail draft was confirmed created (draftId " + (r.draftId || "none") + ")" }); } catch (e) {}
+        // Tania, Dec 6 2026, her exact words: "the lavendar was not changing the light grey boo check on that
+        // too" -- the setWorkflowStatus call right above writes a Firestore field WorkPilot's frontend never
+        // reads (confirmed: no "workflowStatus" reference anywhere in daily-task/index.html). The ONLY thing
+        // that actually changes a lead's displayed color is this same comment-tag queue Jonathan's hot/
+        // jonscheduled flags already use, polled by pollSebastienQueue() in daily-task/index.html, which for
+        // "lightgrey" calls setTmColor(it.leadId, 'lightgrey') -- the real, visible fix. Kept the line above
+        // too (harmless, keeps the CEO's Track-2 Firestore record current for whenever that gets wired up).
+        try { await queueSebastienAction("comment", { leadId: it.id, tag: "lightgrey", text: "Gmail draft confirmed created (draftId " + (r.draftId || "none") + ") -- ready for Tania to review and send.", __by: "eva" }); } catch (e) {}
         continue;
       }
 
@@ -885,13 +911,30 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const rq = await queueRachelFollowup({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, findings: pkg.findings, emailText: body, subject });
       it.rachel = rq.ok ? rq.callAt : "not scheduled: " + rq.why;
       await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Light grey → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})${legal ? "\n⚖️ Jonathan added the compliance paragraph" + (pdfText ? " (he read the attached audit PDF)." : ".") : ""}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}${booked}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. WorkPilot turns this lead light green.*` }]);
-      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `\ud83d\udce8 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}
     } catch (e) {
       Object.assign(it, { status: "error", error: String(e.message || e).slice(0, 200), doneAt: new Date().toISOString() });
       await addMessages("eva", [{ role: "agent", kind: "error", text: "⚠️ I couldn't finish the light grey email for **" + (it.practice || it.id) + "**: " + it.error + ". It stays in my queue; press Ready for Eva again in WorkPilot once it's fixed." }]);
     }
   }
   if (changed) await st.setJSON("evaq-index", idx.slice(-400));
+  // Tania, Dec 6 2026, her exact words: "eva will notify when she pushed all draft" -- same whole-queue-done
+  // pattern as Sebastien above and Jonathan's existing one, superseding the per-lead pings removed above.
+  // Covers both branches in this function (lavender-prewritten and the legacy manual one) -- both share this
+  // one evaq-index.
+  try {
+    const remaining = idx.filter((x) => x.status === "pending").length;
+    const flagKey = "eva-all-done-notified";
+    const flag = await st.get(flagKey);
+    if (remaining === 0 && idx.length && flag !== "1") {
+      const done = idx.filter((x) => x.status === "done");
+      try {
+        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: "📨 From Eva (automatic): I've pushed every draft -- " + done.length + " email" + (done.length === 1 ? "" : "s") + " in your Gmail Drafts, ready for you to review and send." }]);
+      } catch (e) {}
+      await st.set(flagKey, "1");
+    } else if (remaining > 0 && flag === "1") {
+      await st.set(flagKey, "0");
+    }
+  } catch (e) {}
 }
 // A teammate message (Tania, Nov 13): "to" answers the note waiting in their chat, carries out any actions, and the answer
 // goes back to "from"'s chat; then "from" continues. Each hop is counted so two agents can't loop forever.

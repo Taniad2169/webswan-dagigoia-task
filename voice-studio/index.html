@@ -502,7 +502,13 @@ function renderPractice(c) {
 }
 function renderPracticeLive(c) {
   let v = {}; try { v = JSON.parse(localStorage.getItem('vs_live_practice') || '{}') || {}; } catch (e) {}
-  const callers = state.agents.filter((x) => ['monica', 'george', 'rebecca', 'alek', 'jenna'].includes(String(x.name).split(/\s+/)[0].toLowerCase()));
+  // Tania, Dec 6 2026: this list had gone stale -- it still offered alek and monica (both permanently
+  // DIALER_OFF since Dec 1/5, per dialer-plan.mjs and CLAUDE.md -- neither places a real call any more) and
+  // never offered jonathan or rachel, who do. That's the most likely reason last night's attempt to set up a
+  // compliance practice call found no live-caller slot for him: if she'd added a "Jonathan" agent card, this
+  // filter would have silently fallen back to whichever caller WAS on this list (callers[0], 'monica')
+  // instead, whose own script state has nothing to do with his.
+  const callers = state.agents.filter((x) => ['george', 'rebecca', 'jenna', 'jonathan', 'rachel'].includes(String(x.name).split(/\s+/)[0].toLowerCase()));
   if (!callers.some((x) => x.id === practice.agentId) && callers[0]) practice.agentId = callers[0].id;
   const a = byId('agents', practice.agentId), L = practice.live;
   c.innerHTML = `<div class="card section">

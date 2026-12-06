@@ -27,7 +27,7 @@ export default async () => {
   { const nyH = Number(local("America/New_York", { hour: "numeric", hourCycle: "h23" })), nyD = local("America/New_York", { weekday: "short" }); if (nyH >= 18 || nyD === "Sat" || nyD === "Sun" || nyD === "Fri") return new Response("after 6 PM New York time, Friday or weekend"); }
   const list = (await store.get("rachel-followups", { type: "json" })) || [];
   let dirty = await reportFinished(store, list); // Tania, Nov 24: Rachel posts how each call went in her chat
-  try { await rachelDailyBatchReport(store, list); } catch (e) {} // CSO's item 3 correction, Dec 6 2026 -- see function below
+  try { await rachelAllDoneReport(store, list); } catch (e) {} // Tania, Dec 6 2026 -- see function below
   // Tania, Nov 24: Rachel dials ONLY scripts Tania approved in Rachel's chat (records from before this rule have no
   // "approved" field and keep working). Waiting ones get one reminder a day in Rachel's chat.
   const waiting = list.filter((c) => c.status === "scheduled" && c.approved === false && Date.parse(c.callAt) <= Date.now());
@@ -119,48 +119,25 @@ async function reportFinished(store, list) {
   // are both untouched.
   return changed;
 }
-// CSO's item 3 correction, Dec 6 2026, her exact words: "If Rachel has ten leads assigned for her morning
-// follow-up and processes two per dispatcher cycle, the CEO does not want five separate notifications. She
-// wants one consolidated report after Rachel completes that assigned batch." A "batch" = every followup whose
-// callAt falls on the same PT calendar day (nextRachelSlot() in rachel-pipeline.mjs always assigns the same
-// fixed 8 AM PT slot to everyone due a given day, so this grouping is exact, not a guess). Fires once none of
-// that day's items are still "scheduled" (all have been called, cancelled, or hit a dispatch error), using
-// each item's own c.outcome that reportFinished() already wrote -- never re-reads Cartesia. One flag per day
-// (dayKeyPT) prevents a duplicate even across many runs; a day with newly added or rescheduled appointments
-// simply isn't "complete" yet, so it waits for those too, exactly as asked. Individual records (WorkPilot,
-// Rachel's own chat, Jonathan's receipt) are unaffected -- this only changes Mariska's own summary cadence.
-export function dayKeyPT(d) {
-  const pt = new Date(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
-  return pt.getFullYear() + "-" + String(pt.getMonth() + 1).padStart(2, "0") + "-" + String(pt.getDate()).padStart(2, "0");
-}
-export async function rachelDailyBatchReport(store, list) {
-  const byDay = new Map();
-  for (const c of list) {
-    const t = Date.parse(c.callAt || 0);
-    if (!t) continue;
-    const k = dayKeyPT(new Date(t));
-    if (!byDay.has(k)) byDay.set(k, []);
-    byDay.get(k).push(c);
-  }
-  for (const [day, items] of byDay) {
-    const stillPending = items.some((c) => c.status === "scheduled");
-    const reported = items.filter((c) => c.status === "called" && c.reportedAt);
-    if (stillPending || !reported.length) continue;
-    const flagKey = "rachel-daily-report-" + day;
-    if ((await store.get(flagKey)) === "1") continue;
+// Tania, Dec 6 2026 (superseding the per-day-batch correction from earlier the same day), her exact words:
+// "i don't want one by one notification the full task all prospect ... rachel will notify when she is done
+// with all calls" -- same whole-queue-done pattern as Sebastien, Eva and Jonathan (who already had it).
+// Fires once nothing in her WHOLE followups list is still "scheduled" (not just today's), using each item's
+// own c.outcome that reportFinished() already wrote. Reopens if a new/rescheduled item lands after the
+// report already went out, so a later batch still gets its own real completion message.
+export async function rachelAllDoneReport(store, list) {
+  const mine = list.filter((c) => c.callAt); // every followup this dispatcher is responsible for
+  const stillPending = mine.some((c) => c.status === "scheduled");
+  const reported = mine.filter((c) => c.status === "called" && c.reportedAt);
+  const flagKey = "rachel-all-done-notified";
+  const flag = await store.get(flagKey);
+  if (!stillPending && reported.length && flag !== "1") {
     const lines = reported.map((c) => "- " + titleOf(c) + " \u00b7 " + c.phone + " \u2014 " + (c.outcome || "no outcome on file"));
     try {
-      await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- " + reported.length + " call" + (reported.length > 1 ? "s" : "") + " for " + day + "):\n\n" + lines.join("\n") }]);
+      await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic): I'm done with every call you sent me -- " + reported.length + " total.\n\n" + lines.join("\n") }]);
     } catch (e) {}
     await store.set(flagKey, "1");
-  }
-  // Same reopen-on-new-arrival pattern as Jonathan's weekly report: a day already reported that picks up a
-  // new/rescheduled item landing back in "scheduled" gets its flag cleared, so a real follow-up report fires
-  // once that new item clears too, instead of it silently never being told to Mariska.
-  for (const [day, items] of byDay) {
-    if (items.some((c) => c.status === "scheduled")) {
-      const flagKey = "rachel-daily-report-" + day;
-      if ((await store.get(flagKey)) === "1") await store.set(flagKey, "0");
-    }
+  } else if (stillPending && flag === "1") {
+    await store.set(flagKey, "0");
   }
 }
