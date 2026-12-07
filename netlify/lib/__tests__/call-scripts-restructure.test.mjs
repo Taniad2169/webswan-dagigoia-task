@@ -181,6 +181,27 @@ test("Jonathan and Rebecca both have an explicit silence/skip_turn instruction i
   assert.match(rebeccaHow, /skip_turn/i);
 });
 
+// Tania, Dec 7 2026, second real-call review that night -- three concrete corrections from live practice calls:
+// Jonathan skipped the mandatory SSN/cookie analogy after only explaining the finding technically, and asked
+// his own "how can we help you move forward" instead of waiting for the prospect to ask it; his opener also
+// needed a "how's it going" pause before the appointment line; George was narrating his Spanish
+// language-detection reasoning out loud instead of deciding it silently.
+test("Jonathan opens with a how's-it-going pause before the appointment line, never asks his own buying-signal question, and the SSN analogy question itself is marked mandatory", () => {
+  const [jonathanHow, jonathanScript] = CALL_BLOCKS.jonathan;
+  assert.match(jonathanScript, /Hi, this is Jonathan\. How's it going\?/i, "must open with a how's-it-going line");
+  const greetIdx = jonathanScript.search(/How's it going\?/i), apptIdx = jonathanScript.search(/I have an appointment to talk to/i);
+  assert.ok(greetIdx >= 0 && apptIdx > greetIdx, "the how's-it-going beat must come before the appointment line, not after");
+  assert.match(jonathanScript, /NEVER ASK YOUR OWN "HOW CAN WE HELP YOU MOVE FORWARD"/i);
+  assert.match(jonathanScript, /the SSN QUESTION ITSELF below is the mandatory line/i);
+  assert.match(jonathanHow, /ONLY EVER FROM THE PROSPECT/i, "the buying-signal question must be marked prospect-only in HOW too");
+});
+
+test("George's Spanish language-detection rule tells him to decide silently, never narrate the decision", () => {
+  const [georgeHow] = CALL_BLOCKS.george;
+  assert.match(georgeHow, /SILENTLY/i);
+  assert.match(georgeHow, /never a thought you voice/i);
+});
+
 test("Rebecca's campaign content (advertising, Sentinel, SwanDesk) no longer repeats the shared greeting/disclosure, and carries the Dec 7 2026 refreshed hooks", async () => {
   const { campaignScriptFor } = await import("../rebecca-campaigns.mjs");
   for (const k of ["advertising_ppc", "advertising_nonppc", "swandesk", "sentinel_diy", "website_no_site"]) {

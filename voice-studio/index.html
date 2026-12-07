@@ -410,7 +410,9 @@ window.collapseDuplicateAgents = collapseDuplicateAgents;
 // Runs every starter top-up and the duplicate collapse together. Call this, not the individual pieces, from
 // both places agents get loaded (page-load migration and after a cloud pull).
 function ensureAllCallersAndDedupe() {
-  ['Jenna', 'Jonathan', 'Rachel', 'Rebecca (Inbound)'].forEach(ensureCaller);
+  // Tania, Dec 7 2026: stopped auto-seeding "Rebecca (Inbound)" -- Rebecca is an outbound-only agent in her
+  // current roster, and this card only ever produced a confusing duplicate-looking row next to "Rebecca".
+  ['Jenna', 'Jonathan', 'Rachel'].forEach(ensureCaller);
   return collapseDuplicateAgents();
 }
 (function migrateTeam() {
@@ -425,6 +427,16 @@ function ensureAllCallersAndDedupe() {
   const geo = state.agents.find(a => /^george$/i.test(a.name || ''));
   if (geo && /The WebSwan: websites & WSBPA/.test(geo.role || '')) Object.assign(geo, { role: STARTERS[3].role, opening: STARTERS[3].opening, script: STARTERS[3].script });
   if (old && !state.agents.some(a => /^monica$/i.test(a.name || ''))) state.agents.push({ id: uid(), rate: 1, pitch: 1, previewVoice: '', provider: '', ...STARTERS[1] });
+  // Tania, Dec 7 2026: "Rachel is not in my calling list... not in my drop down menu." Root cause: her Practice
+  // Call list only shows agentKey 'rachelout' (see `callers` filter below), and the Dec 6 2026 fix above gave
+  // the STARTERS "Rachel" seed card an explicit agentKey: 'rachelout' for exactly that reason -- but
+  // ensureCaller() only ADDS a seed card when no name match already exists, so an older "Rachel" card saved
+  // before that fix (no agentKey, or the wrong one) silently blocked the corrected seed from ever landing,
+  // and kept resolving to her inbound-only identity instead, which the Practice Call filter excludes on
+  // purpose. Patch any existing "Rachel" card forward to the real outbound key instead of waiting on a fresh
+  // seed that will never come.
+  const rachelOut = state.agents.find(a => /^rachel$/i.test(a.name || ''));
+  if (rachelOut && rachelOut.agentKey !== 'rachelout') rachelOut.agentKey = 'rachelout';
   ensureAllCallersAndDedupe();
   save();
 })();
@@ -580,10 +592,13 @@ function renderPracticeLive(c) {
   // compliance practice call found no live-caller slot for him: if she'd added a "Jonathan" agent card, this
   // filter would have silently fallen back to whichever caller WAS on this list (callers[0], 'monica')
   // instead, whose own script state has nothing to do with his.
-  // Dec 6 2026: 'rebeccain' added -- Mariska's separate inbound card (see STARTERS above) -- alongside the
-  // outbound 'rebecca'. agentKeyOf() so a card with an explicit agentKey (Rebecca (Inbound)) is matched and
-  // routed correctly, not just the first word of its display name.
-  const callers = state.agents.filter((x) => ['george', 'rebecca', 'rebeccain', 'jenna', 'jonathan', 'rachelout'].includes(agentKeyOf(x)));
+  // Tania, Dec 7 2026, her exact words: "Rebecca is listed twice and Rebecca is an outbound only agent, she is
+  // not inbound." Removed 'rebeccain' from Practice Call's own roster -- this picker is specifically for
+  // testing a real outbound call, and showing a second "Rebecca (Inbound)" row there read as a duplicate of
+  // one agent rather than two genuinely different identities. Not a backend removal of rebeccain itself
+  // (dialer-mode.mjs/phone-rules.mjs/voice-calls.mjs still treat it as its own real Cartesia agent/brain) --
+  // just stops it appearing where she practice-calls Rebecca's outbound campaigns.
+  const callers = state.agents.filter((x) => ['george', 'rebecca', 'jenna', 'jonathan', 'rachelout'].includes(agentKeyOf(x)));
   // Tania/CEO, Dec 6 2026, found live: a selected agent's id can go stale mid-session (a cloud pull or dedupe
   // pass removes the exact record it pointed at -- e.g. a duplicate Jenna she'd selected gets collapsed into
   // the survivor, or the roster resyncs between picking Jonathan and pressing Call). The old fallback here
