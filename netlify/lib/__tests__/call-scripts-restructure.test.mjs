@@ -364,3 +364,20 @@ test("Rachel's outbound script pushes a mandatory urgency heads-up and complianc
   const perfectScheduledIndex = rachelOutScript.search(/Perfect\. I have you scheduled/i);
   assert.ok(dayTriggerIndex >= 0 && perfectScheduledIndex > dayTriggerIndex, "the urgency escalation must come before the booking close, not after");
 });
+
+// CEO, Dec 7 2026: adapted for WebSwan the "defensible, explainable finding" idea Tania wanted in Jonathan's
+// brain -- when a finding is challenged, point to the actual verified source instead of just asserting it, and
+// never claim a legal certainty that belongs to the prospect's own counsel. Added in the HOW block (applies to
+// every call), freeing the headroom by trimming redundant dated-citation parentheticals, not content.
+test("Jonathan's HOW block tells him to show his work (the actual verified finding) when challenged, never just assert it", () => {
+  const [jonathanHow] = CALL_BLOCKS.jonathan;
+  assert.ok(/SHOW YOUR WORK/i.test(jonathanHow), "must have an explicit show-your-work rule");
+  assert.ok(/Sentinel actually verified/i.test(jonathanHow), "must point back to the actual verified technical finding, not a guess");
+  assert.ok(/counsel decides what it means for them/i.test(jonathanHow), "must leave the legal conclusion to the prospect's own counsel, never claim that certainty himself");
+});
+
+test("Jonathan's assembled prompt stays under Cartesia's hard cap with real headroom", () => {
+  const [how, script, reb] = CALL_BLOCKS.jonathan;
+  const assembled = withPhoneRules(how + "\n" + script + "\n" + reb, "jonathan");
+  assert.ok(assembled.length < PERMANENT_CHAR_HARD_CAP, `assembled length ${assembled.length} must stay under the ${PERMANENT_CHAR_HARD_CAP} cap`);
+});
