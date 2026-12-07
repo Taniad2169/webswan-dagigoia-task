@@ -130,3 +130,114 @@ for (const key of ["jenna", "rebecca"]) {
     assert.equal(check.ok, true);
   });
 }
+
+// CSO directive, Dec 6 2026, George's Spanish acceptance test: George's own full-rebuild size was never
+// guarded by a test like the one above for jenna/rebecca. Tonight's real-call corrections (website, lead_name,
+// Spanish-lock, screening/goodbye rules) pushed a from-scratch rebuild of George from 28,625 to 32,733 chars --
+// well past the 29,900 point where withPhoneRules() silently swaps in COMPACT_PHONE_RULES, discarding every one
+// of those corrections without any error. Trimmed back under the cap; this guards against it happening silently
+// again as more gets added to his shared HOW_PARTS/PHONE_RULES content.
+test("withPhoneRules() rebuild for george stays under the hard cap (a from-scratch rebuild is the exact mechanism used tonight)", () => {
+  const full = withPhoneRules(CALL_BLOCKS.george.join("\n\n"), "george");
+  const check = validateAssembledPrompt(full, { agentKey: "george" });
+  assert.equal(check.overHardCap, false, "george must never exceed the hard cap: " + check.reason);
+  assert.equal(check.ok, true);
+});
+
+// CSO directive, Dec 6 2026 (live test-call finding, not a sync defect): George's rebuilt script asked a real
+// receptionist for "the website address, so we have it on file" -- a real instruction in GEORGE_HOW/GEORGE_ES/
+// GEORGE_SCRIPT_EN that no longer serves the sales strategy. Callers are not responsible for acquiring website
+// addresses -- that's Sebastien's research job via WorkPilot/Lead Prospector. Removed from George in both
+// languages; Jenna's live phone blocks never had this ask in the first place (confirmed, not assumed).
+test("George's live prompt (English + Spanish) never asks the prospect for a website address", () => {
+  const [howSrc, scriptSrc] = CALL_BLOCKS.george;
+  const full = (howSrc + "\n" + scriptSrc + "\n" + GEORGE_SPANISH_SCRIPT).toLowerCase();
+  // These are the literal acquisition phrases that were removed -- checked directly rather than banning the
+  // words "website address" outright, since the surviving retirement rule legitimately names what NOT to ask.
+  assert.ok(!full.includes("ask once for the website address"), "George's HOW must not instruct him to ask for a website address");
+  assert.ok(!full.includes("what's the website address"), "George's SCRIPT must not contain the website-address question in English");
+  assert.ok(!full.includes("cuál es la dirección del sitio web"), "George's SCRIPT must not contain the website-address question in Spanish");
+  assert.ok(full.includes("never ask for a website address"), "the retirement of this ask must still be stated explicitly in English");
+  assert.ok(full.includes("ni por la dirección del sitio web"), "the retirement of this ask must still be stated explicitly in Spanish");
+});
+
+test("Jenna's live phone blocks (HOW/SCRIPT/REBUTTALS) never ask the prospect for a website address", () => {
+  const [howSrc, scriptSrc, rebSrc] = CALL_BLOCKS.jenna;
+  const full = (howSrc + "\n" + scriptSrc + "\n" + rebSrc).toLowerCase();
+  assert.ok(!full.includes("website address"), "Jenna's live phone blocks must never ask the prospect for a website address");
+});
+
+// CSO directive, Dec 6 2026 (same live test-call finding as above): a prospect asked which website George meant,
+// and he had nothing to answer with -- the shared HOW_PARTS block told every caller a website "comes from THIS
+// CALL" but no call ever actually supplied one via dynamic_variables. Every compliance caller shares HOW_PARTS,
+// so this locks the fix in for all of them at once, plus a graceful instruction for when it's genuinely missing.
+for (const key of ["monica", "george", "jenna", "rebecca", "rachelout", "jonathan", "rachel"]) {
+  test(`${key}'s HOW block can actually answer "which website" (references {{website}} with a graceful fallback)`, () => {
+    const [howSrc] = CALL_BLOCKS[key];
+    assert.ok(howSrc.includes("{{website}}"), `${key}'s HOW block must reference the real {{website}} dynamic variable`);
+    assert.ok(/don't have the exact url|don't guess/i.test(howSrc), `${key}'s HOW block must say what to do when {{website}} is empty, not guess`);
+  });
+}
+
+// CSO directive, Dec 6 2026, George's Spanish acceptance test (live call findings, three distinct defects):
+// 1. George answered a Google-Voice-style call-screening announcement ("if you'll record your name and the
+//    reason for your call, I'll see if this person is available") out loud, launching his full pitch into it --
+//    by the time the CEO actually picked up live, he was already mid-sentence talking to a machine (her own
+//    words: "he was already talking when I answered the phone, I have no idea what he was talking to himself
+//    about"). Rule 3 (RECORDINGS ARE NOT PEOPLE) now names this exact announcement explicitly, so it's treated
+//    like any other recording -- full silence, never answered -- rather than like a live person's own "let me
+//    check" screening, which rule 5 still covers separately for genuine live receptionist speech.
+// 2. George closed a flawless Spanish call correctly, then broke the language lock with an English
+//    "Thank you, goodbye." after the prospect had already answered -- GOODBYE_RULE (shared by every agent)
+//    now forbids any word, in any language other than the one locked in, after the final exchange.
+// 3. Ad-libbed phrases (a clarification request, email-address pronunciation) stayed in English mid-Spanish-call
+//    even once Spanish was locked in -- HOW_PARTS (shared by every agent) now states explicitly that the
+//    language lock covers everything said, not just YOUR SCRIPT's own lines, with a concrete Spanish example
+//    and "arroba"/"punto com" guidance for reading back an email on a Spanish-locked call.
+test("shared phone rules: the Google-Voice-style call-screening announcement is treated as a recording (full silence), not answered out loud", () => {
+  const rules = withPhoneRules(CALL_BLOCKS.george.join("\n\n"), "george");
+  assert.ok(/record your name and reason for calling/i.test(rules), "the exact screening phrase from the real call must be named under RECORDINGS ARE NOT PEOPLE");
+  assert.ok(/never answer out loud to recordings/i.test(rules), "must say to stay fully silent for it, like any other recording");
+});
+
+test("shared phone rules: a live receptionist's own 'let me check' screening still gets a brief wait, not full silence or the pitch", () => {
+  const rules = withPhoneRules(CALL_BLOCKS.george.join("\n\n"), "george");
+  assert.ok(/hold on \/ let me check/i.test(rules) && /live person screening you/i.test(rules), "the live-receptionist screening phrasing must still be distinguished under rule 5");
+  assert.ok(/never the full pitch or email ask/i.test(rules), "must still forbid launching the pitch off a live receptionist's screening line");
+});
+
+test("GOODBYE_RULE: the language lock holds through the very last word, with no closing word in a different language", () => {
+  const [howSrc] = CALL_BLOCKS.george;
+  assert.ok(/lock holds to the last word/i.test(howSrc), "George's HOW block must carry the strengthened language-lock-at-goodbye rule");
+  assert.ok(/end the call silently/i.test(howSrc), "must instruct ending silently rather than adding one more word");
+});
+
+test("HOW_PARTS: the Spanish language lock explicitly covers ad-libbed phrases, not just YOUR SCRIPT's lines", () => {
+  const [howSrc] = CALL_BLOCKS.george;
+  assert.ok(/spanish lock covers everything you say, not just your script/i.test(howSrc), "must state the lock covers everything said, not only scripted lines");
+  assert.ok(/arroba/i.test(howSrc) && /punto com/i.test(howSrc), "must give natural Spanish email pronunciation (arroba / punto com)");
+});
+
+test("George's closing no longer promises guaranteed protection from a penalty or a lawsuit, in English or Spanish", () => {
+  const [howSrc, scriptSrc] = CALL_BLOCKS.george;
+  const full = (howSrc + "\n" + scriptSrc + "\n" + GEORGE_SPANISH_SCRIPT).toLowerCase();
+  assert.ok(!full.includes("doesn't face any penalty or a lawsuit"), "the flat guarantee-sounding English phrase must be gone");
+  assert.ok(!full.includes("no enfrente ninguna sanción ni una demanda"), "the flat guarantee-sounding Spanish phrase must be gone");
+  assert.ok(full.includes("help reduce") || full.includes("ayudar a reducir"), "must use risk-reduction framing instead, in English and/or Spanish");
+});
+
+// CSO directive, Dec 6 2026 (live call finding): {{lead_name}} -- the doctor's or attorney's actual name -- is
+// already sent on every call (voice-calls.mjs/voice-autodial.mjs/alek-callbacks.mjs all send it), but nothing in
+// the prompt ever pointed any caller at it, so "Is the doctor available?" was said even when a real name was on
+// file. Fixed in the shared HOW_PARTS block (every agent) plus George's own three "ask if available" lines.
+test("HOW_PARTS: every agent is told to ask for the doctor/attorney by {{lead_name}} when it's there, not just generically", () => {
+  assert.ok(CALL_BLOCKS.george[0].includes("{{lead_name}}"), "George's HOW block must reference the real {{lead_name}} dynamic variable");
+  assert.ok(CALL_BLOCKS.monica[0].includes("{{lead_name}}"), "Monica's HOW block (shares HOW_PARTS) must reference {{lead_name}} too");
+});
+
+test("George's three 'ask if available' lines (HOW, English script, Spanish script) all reference {{lead_name}}", () => {
+  const [howSrc, scriptSrc] = CALL_BLOCKS.george;
+  assert.ok(/is dr\. \{\{lead_name\}\}|is attorney \{\{lead_name\}\}/i.test(howSrc), "George's HOW must give a concrete {{lead_name}} phrasing, not just 'by name if you have one'");
+  assert.ok(scriptSrc.includes("{{lead_name}}"), "George's English SCRIPT line 2 must reference {{lead_name}}");
+  assert.ok(GEORGE_SPANISH_SCRIPT.includes("{{lead_name}}") || scriptSrc.includes("{{lead_name}}"), "the ask-if-available line must carry {{lead_name}} through to the Spanish script too");
+});

@@ -146,7 +146,7 @@ function fill(text, lead, agent) {
 /* ---------- 🧠 Brain master: the live script on the Brain page drives practice calls, agent profiles and lead briefs ---------- */
 const BM = { data: {}, at: 0, busy: false };
 try { BM.data = JSON.parse(localStorage.getItem('vs_brain_master') || '{}') || {}; } catch (e) { BM.data = {}; }
-function bmFor(agent) { return agent && BM.data[String(agent.name || agent || '').trim().split(/\s+/)[0].toLowerCase()] || null; }
+function bmFor(agent) { return agent && BM.data[agentKeyOf(agent)] || null; }
 function bmSyncAgents() {
   let ch = false;
   (state.agents || []).forEach((a) => { const p = bmFor(a); if (!p) return; const op = p.script ? (p.opening || '') : '', sc = p.script ? (p.turns || []).slice(1).join('\n\n') : ''; if (a.opening !== op || a.script !== sc) { a.opening = op; a.script = sc; a.fromBrain = true; ch = true; } });
@@ -328,22 +328,84 @@ const STARTERS = [
   { name: 'Monica', role: 'WebSwan Digital Solutions: doctors & medical practices', voice: 'Calm, professional female, American accent', opening: 'Hi {name}, this is {agent} with WDS. Do you have a moment?', script: 'We offer medical practices a complimentary website compliance audit: accessibility, cookie consent and privacy.\n\nMany practices have an accessibility button or cookie banner but don’t know if it actually works. Would you like us to check {business}’s website at no cost and no obligation?\n\nWonderful. What’s the best email to send your audit results to?\n\nThank you, {name}. Have a great day!' },
   { name: 'Alek', role: 'WebSwan Media Network: doctors & attorneys (backup)', voice: 'Friendly, upbeat male, American accent', opening: 'Hi {name}, this is {agent} with WebSwan Media Network. Did I catch you at an OK time?', script: 'I’ll be quick. We help medical and legal practices like {business} get extra visibility online through a professional directory built for Google and AI search.\n\nWould it be worth a 10-minute call with our founder Tania to see if it’s a fit?\n\nPerfect. What’s the best day and time for you?\n\nThanks, {name}. Talk soon!' },
   { name: 'Jenna', role: 'WebSwan Intelligence Director (ID-DER) — market testing & sales, outbound', voice: "Rachel's voice (Jacqueline) — warm, poised female, American accent", opening: 'Hi {name}, this is {agent} with WDS. Do you have a quick minute?', script: 'Jenna never works from a fixed script. She calls with the brief you write for that one call — put your notes on the lead and push it to her, and those notes become her instructions. She is the only agent authorised to sell. Benefits before features, never quote a price on the phone.' },
-  { name: 'George', role: 'WebSwan Digital Solutions: attorneys & law firms', voice: 'Warm, steady male, American accent', opening: 'Hi {name}, this is {agent} with WDS. Is now a good time for a quick question?', script: 'We help law firms protect their websites from accessibility and privacy complaints, and we start with a complimentary compliance audit.\n\nDo you know if {business}’s website meets current accessibility standards?\n\nWe can check it at no cost and no obligation, and Tania, our founder, can walk you through the results in 10 minutes. Would that be helpful?\n\nThank you, {name}. Have a great day!' }
+  { name: 'George', role: 'WebSwan Digital Solutions: attorneys & law firms', voice: 'Warm, steady male, American accent', opening: 'Hi {name}, this is {agent} with WDS. Is now a good time for a quick question?', script: 'We help law firms protect their websites from accessibility and privacy complaints, and we start with a complimentary compliance audit.\n\nDo you know if {business}’s website meets current accessibility standards?\n\nWe can check it at no cost and no obligation, and Tania, our founder, can walk you through the results in 10 minutes. Would that be helpful?\n\nThank you, {name}. Have a great day!' },
+  // Tania/CEO, Dec 6 2026: added so the Practice Call picker has a card for every real backend calling agent
+  // (voice-calls.mjs's AGENTS list) that was missing one. Jonathan and Rachel are real, separate Cartesia
+  // agents that already place real calls (jonathan-orange.test.mjs, rachel-daily-batch.test.mjs) but never had
+  // a Voice Studio profile card, so Practice Call had nothing to show for them. "Rebecca (Inbound)" is Mariska's
+  // separate INBOUND agent ("rebeccain" in voice-calls.mjs/phone-rules.mjs/dialer-mode.mjs) -- a genuinely
+  // distinct Cartesia agent and brain from her outbound campaigns card above, never the same configuration, so
+  // this is a new card, not a rename of the existing "Rebecca"/Mariska one. agentKey is set explicitly for her
+  // because the usual "first word of the name, lowercased" rule would otherwise route her to the outbound
+  // agent ("rebecca") instead of her own ("rebeccain") -- see agentKeyOf() below.
+  { name: 'Jonathan', role: 'WebSwan compliance reviewer — walks a qualified lead through their audit findings and hands them to Tania to close', voice: 'Confident, steady male, American accent', opening: 'Hi {name}, this is {agent} following up on your compliance report. Do you have a few minutes?', script: 'Jonathan reviews the audit findings with {business}, answers questions, and hands the prospect to Tania to finish the conversation. His real script lives on the Brain page — refresh to pull it in.' },
+  { name: 'Rachel', role: 'Appointment coordinator — inbound calls and follow-ups to lock in the time for Tania', voice: 'Warm, organized female, American accent', opening: 'Hi {name}, this is {agent} with WebSwan, following up to get you on Tania’s calendar.', script: 'Rachel coordinates the actual appointment time after another agent has made the introduction. Her real script lives on the Brain page — refresh to pull it in.' },
+  { name: 'Rebecca (Inbound)', agentKey: 'rebeccain', role: 'Mariska Verna’s separate inbound line — answers when a prospect calls back; a different Cartesia agent/brain from her outbound campaigns card above', voice: 'Warm, confident female, American accent', opening: 'Thanks for calling WebSwan, this is {agent}.', script: 'This is Mariska’s INBOUND configuration, distinct from her outbound campaigns. Her real script lives on the Brain page — refresh to pull it in.' }
 ];
 // Tatiana is retired: remove her starter profile and move her campaigns to Mariska Verna (still keyed "rebecca" -- her retired identity's old Cartesia instrument, reused).
+// Tania/CEO, Dec 6 2026: resolves "the agent's own real backend key, when it's not just the first word of
+// their display name" -- used everywhere Practice Call needs to turn a profile card into the key voiceApi
+// calls expect (which Cartesia agent, which Brain-master data, which role-filter bucket). Falls back to the
+// old first-word behavior for every existing card, so nothing already working changes.
+function agentKeyOf(a) { return (a && a.agentKey) || String((a && a.name) || a || '').trim().split(/\s+/)[0].toLowerCase(); }
 // Tania, Nov 13: Jenna kept vanishing on the signed-in browser because the cloud pull runs
 // after the page-load migration. Make the top-up a named, idempotent function and call it
-// from both places, so nothing can drop her again.
-function ensureJenna() {
+// from both places, so nothing can drop her again. Dec 6 2026: generalized from Jenna-only to any starter by
+// exact name, so Jonathan/Rachel/Rebecca (Inbound) get the same "never missing" guarantee.
+function ensureCaller(name) {
   if (!Array.isArray(state.agents)) state.agents = [];
-  const jn = (typeof STARTERS !== 'undefined') && STARTERS.find(x => x.name === 'Jenna');
-  if (jn && !state.agents.some(a => /^jenna$/i.test(a.name || ''))) {
-    state.agents.push({ id: uid(), rate: 1, pitch: 1, previewVoice: '', provider: '', ...jn });
+  const starter = (typeof STARTERS !== 'undefined') && STARTERS.find(x => x.name === name);
+  if (!starter) return false;
+  const want = name.trim().toLowerCase();
+  if (!state.agents.some(a => String(a.name || '').trim().toLowerCase() === want)) {
+    state.agents.push({ id: uid(), rate: 1, pitch: 1, previewVoice: '', provider: '', ...starter });
     return true;
   }
   return false;
 }
+function ensureJenna() { return ensureCaller('Jenna'); } // kept: window.ensureJenna is called by name elsewhere (pull()).
 window.ensureJenna = ensureJenna;
+// Tania/CEO, Dec 6 2026, exact words: "we only need one jenna" -- the Practice Call picker was showing
+// roughly 10-12 duplicate "Jenna" rows. Root cause: ensureJenna() (now ensureCaller) only ever checked THIS
+// browser's in-memory agent list for a name match, which can run before this session's cloud pull() has
+// finished merging in whatever was already saved there -- so on a fresh browser profile, or a slow pull, it
+// seeded a brand-new "Jenna" card with its own id, and that new id became a permanently separate Firestore
+// doc once pushed (sync is id-keyed, not name-keyed, so two different-id "Jenna" docs never collapse on their
+// own). That's compounded across her several signed-in Chrome profiles for weeks. This pass collapses any
+// agents sharing the exact same full name (case/whitespace-insensitive) down to one survivor, repoints any
+// campaign that pointed at a removed duplicate's id to the survivor, and removes the losers -- which also
+// deletes their Firestore docs the next time push() runs, since push() diffs against what it last saw and
+// emits a delete for anything that disappeared, with no extra Firestore call needed here. Keyed on the FULL
+// name, never just the first word, so this can never merge two genuinely different configurations that
+// happen to share a first name -- e.g. "Rebecca" (outbound) and "Rebecca (Inbound)" stay two separate cards.
+function collapseDuplicateAgents() {
+  if (!Array.isArray(state.agents)) return 0;
+  const groups = new Map();
+  state.agents.forEach(a => {
+    const k = String(a.name || '').trim().toLowerCase();
+    if (!k) return;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(a);
+  });
+  let removed = 0;
+  groups.forEach(list => {
+    if (list.length < 2) return;
+    // Keep whichever looks most "real": loaded from the Brain, else the longest edited script, else the first (oldest).
+    const survivor = list.slice().sort((a, b) => (b.fromBrain ? 1 : 0) - (a.fromBrain ? 1 : 0) || String(b.script || '').length - String(a.script || '').length)[0];
+    const losers = new Set(list.filter(a => a !== survivor).map(a => a.id));
+    state.campaigns.forEach(c => { if (losers.has(c.agentId)) c.agentId = survivor.id; });
+    state.agents = state.agents.filter(a => !losers.has(a.id));
+    removed += losers.size;
+  });
+  return removed;
+}
+window.collapseDuplicateAgents = collapseDuplicateAgents;
+// Runs every starter top-up and the duplicate collapse together. Call this, not the individual pieces, from
+// both places agents get loaded (page-load migration and after a cloud pull).
+function ensureAllCallersAndDedupe() {
+  ['Jenna', 'Jonathan', 'Rachel', 'Rebecca (Inbound)'].forEach(ensureCaller);
+  return collapseDuplicateAgents();
+}
 (function migrateTeam() {
   const old = state.agents.find(a => /^tatiana$/i.test(a.name || ''));
   if (old) {
@@ -356,7 +418,7 @@ window.ensureJenna = ensureJenna;
   const geo = state.agents.find(a => /^george$/i.test(a.name || ''));
   if (geo && /The WebSwan: websites & WSBPA/.test(geo.role || '')) Object.assign(geo, { role: STARTERS[3].role, opening: STARTERS[3].opening, script: STARTERS[3].script });
   if (old && !state.agents.some(a => /^monica$/i.test(a.name || ''))) state.agents.push({ id: uid(), rate: 1, pitch: 1, previewVoice: '', provider: '', ...STARTERS[1] });
-  ensureJenna();
+  ensureAllCallersAndDedupe();
   save();
 })();
 function addStarters() {
@@ -511,7 +573,10 @@ function renderPracticeLive(c) {
   // compliance practice call found no live-caller slot for him: if she'd added a "Jonathan" agent card, this
   // filter would have silently fallen back to whichever caller WAS on this list (callers[0], 'monica')
   // instead, whose own script state has nothing to do with his.
-  const callers = state.agents.filter((x) => ['george', 'rebecca', 'jenna', 'jonathan', 'rachel'].includes(String(x.name).split(/\s+/)[0].toLowerCase()));
+  // Dec 6 2026: 'rebeccain' added -- Mariska's separate inbound card (see STARTERS above) -- alongside the
+  // outbound 'rebecca'. agentKeyOf() so a card with an explicit agentKey (Rebecca (Inbound)) is matched and
+  // routed correctly, not just the first word of its display name.
+  const callers = state.agents.filter((x) => ['george', 'rebecca', 'rebeccain', 'jenna', 'jonathan', 'rachel'].includes(agentKeyOf(x)));
   if (!callers.some((x) => x.id === practice.agentId) && callers[0]) practice.agentId = callers[0].id;
   const a = byId('agents', practice.agentId), L = practice.live;
   // Tania, Dec 6 2026: reproduced live -- Jenna is always "floating" (team's TASKED agent list, voice-calls.mjs)
@@ -519,13 +584,19 @@ function renderPracticeLive(c) {
   // form never had a field to give her one at all. That's the real shape of "it asked me to add a script but
   // there was nowhere to add one." Shown only for Jenna (and Alek, same TASKED rule, though he's retired and
   // off this list already) -- George, Rachel, Rebecca and Jonathan don't need it and never did.
-  const needsTask = ['jenna', 'alek'].includes(String(a && a.name || '').split(/\s+/)[0].toLowerCase());
+  const needsTask = ['jenna', 'alek'].includes(agentKeyOf(a));
+  // Tania/CEO, Dec 6 2026: "do not require me to understand internal technical fields just to test Jenna" --
+  // the field itself was already here and already labeled, but it started blank, so a first practice call with
+  // nothing typed in it got blocked. Pre-fill a sensible, clearly-generic default (still fully editable) so the
+  // call just works out of the box; the 10-character floor below still catches someone who clears it to "" or
+  // to junk, but no longer blocks a user who never touched the field at all.
+  const DEFAULT_PRACTICE_TASK = 'General practice call -- introduce WebSwan and gauge interest. No specific lead context for this test.';
   c.innerHTML = `<div class="card section">
     <div class="formgrid"><div>${select('Agent', 'lpAgent', callers.map((x) => ({ v: x.id, l: x.name })), practice.agentId)}</div><div>${select('Practice type', 'lpKind', ['Doctor', 'Attorney'], v.kind || 'Doctor')}</div></div>
     <div class="formgrid"><div>${field('Name of the person she calls', 'lpName', v.name || 'Tania')}</div><div>${field('Phone number to call', 'lpPhone', v.phone || '', 'tel')}</div></div>
     <div class="formgrid"><div>${field('Practice name (pretend)', 'lpPractice', v.practice || '')}</div><div>${field('State (2 letters)', 'lpState', v.state || 'CA')}</div></div>
     ${field('Website she mentions (optional)', 'lpSite', v.website || '')}
-    ${needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || '') : ''}
+    ${needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn green" onclick="pLiveCall()">📞 Call this number now</button></div>
     ${L ? `<p class="note">📞 ${esc(L.agent)} called ${esc(L.to)} at ${esc(new Date(L.at).toLocaleTimeString())}. Ask her to transfer you to Rachel anytime to test the transfer.</p>` : ''}
     <p class="muted" style="font-size:13px">A real phone call from her real Cartesia voice (same script as live leads), counted in your call budget. Nothing is added to Leads.</p></div>`;
@@ -536,11 +607,17 @@ async function pLiveCall() {
   const v = { name: $('f_lpName').value.trim(), phone: $('f_lpPhone').value.trim(), practice: $('f_lpPractice').value.trim(), kind: $('f_lpKind').value, state: $('f_lpState').value.trim().toUpperCase().slice(0, 2), website: $('f_lpSite').value.trim(), task: $('f_lpTask') ? $('f_lpTask').value.trim() : '' };
   try { localStorage.setItem('vs_live_practice', JSON.stringify(v)); } catch (e) {}
   if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the phone number she should call.');
-  const key = String(a.name).split(/\s+/)[0].toLowerCase();
+  const key = agentKeyOf(a);
   if (['jenna', 'alek'].includes(key) && v.task.length < 10) return toast('Give ' + a.name + ' the task or brief for this call first (10 characters or more).');
   if (!confirm(a.name + ' will really call ' + (v.name || 'this person') + ' at ' + v.phone + ' now. Continue?')) return;
   try {
-    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', findings: v.website ? 'Website: ' + v.website : 'none listed', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', force: true, lang: 'en' });
+    // practice: true -- Dec 6 2026, CEO: Rebecca's practice call was refused with "unrecognized campaign:
+    // practice call, not a lead" because her campaign-gate (rebecca-campaigns.mjs) never saw anything but a
+    // real, assigned campaign key as valid, and this literal placeholder string obviously isn't one. Rebecca
+    // must still never guess or substitute a REAL campaign -- that rule is untouched -- but a practice call
+    // isn't a campaign at all, so the backend now skips that one gate specifically when this flag is set,
+    // rather than this page trying to fake a real campaign key just to get past it.
+    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, force: true, lang: 'en' });
     practice.live = { agent: a.name, to: r.to || v.phone, at: Date.now(), callId: r.callId }; toast('📞 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now.'); render();
   } catch (e) { toast(e.message); }
 }
@@ -1822,7 +1899,7 @@ async function pull() {
     state[l] = [...m.values()];
   });
   state.calls.sort((a, b) => (b.at || 0) - (a.at || 0));
-  if (typeof ensureJenna === 'function') ensureJenna();
+  if (typeof ensureAllCallersAndDedupe === 'function') ensureAllCallersAndDedupe();
   if (cloud['meta/sdr']) { try { state.sdr = Object.assign(state.sdr || {}, JSON.parse(cloud['meta/sdr']), { lead: (state.sdr || {}).lead || '' }); } catch (e) {} }
   last = cloud; lastPull = Date.now();
   localSave(); render(); await push();
@@ -2290,10 +2367,14 @@ const BR = { agent: 'monica', text: '', loading: false, err: '', scriptExpiry: n
 // voice-changer for whichever agent is open on the Brain page -- reuses the same 'voices' action the create-
 // agent form already calls (the one voice pool this whole app treats as free to use), plus the existing but
 // never-wired 'agent_voice' backend action that actually patches a live Cartesia agent's voice.
-const VC = { gender: 'masculine', voices: [], loading: false, picked: '' };
-async function vcLoad(gender) {
-  VC.gender = gender; VC.loading = true; VC.voices = []; render();
-  try { const r = await voiceApi({ action: 'voices', gender }); VC.voices = r.voices || []; VC.picked = (VC.voices[0] || {}).id || ''; }
+const VC = { gender: 'masculine', lang: 'en', voices: [], loading: false, picked: '' };
+// CSO directive, Dec 6 2026 (real test-call finding): this picker always asked the 'voices' action for English
+// voices, with no way to ask for Spanish ones -- so a bilingual agent like George could only ever be given an
+// English-only voice here, however his prompt was written. George's accent is a voice-configuration problem,
+// not a prompt problem, and this was the actual gap: the catalog itself never offered a native Spanish option.
+async function vcLoad(gender, lang) {
+  VC.gender = gender; VC.lang = lang || VC.lang || 'en'; VC.loading = true; VC.voices = []; render();
+  try { const r = await voiceApi({ action: 'voices', gender, lang: VC.lang }); VC.voices = r.voices || []; VC.picked = (VC.voices[0] || {}).id || ''; }
   catch (e) { toast(e.message); }
   VC.loading = false; render();
 }
@@ -2311,7 +2392,7 @@ async function vcApply() {
 // here at all, even though voice-calls.mjs's agent_get/agent_prompt actions already recognize both agent keys.
 // Without this, there was no way to open Rachel's outbound identity or Jonathan's brain in this room, which
 // means no way to actually perform (or even see) the one-time full-prompt rebuild withPhoneRules() does.
-const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel (inbound)'], ['rachelout', 'Rachel (outbound)'], ['jonathan', 'Jonathan']];
+const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['rebeccain', 'Mariska (inbound)'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel (inbound)'], ['rachelout', 'Rachel (outbound)'], ['jonathan', 'Jonathan']];
 // The six agents voice-calls.mjs's agent_rebuild_from_source action actually recognizes (matches
 // BRAIN_PANEL_AGENTS server-side) -- kept as its own list so the rebuild button only ever appears where the
 // backend can actually do something with it, rather than offering it everywhere and failing silently.
@@ -2468,8 +2549,9 @@ function renderBrain(c) {
   const box = (title, body, hint) => `<div class="card section"><h2 style="margin:0 0 6px">${title}</h2>${hint ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${hint}</p>` : ''}<div style="white-space:pre-wrap;font-size:14px;line-height:1.5;background:#f7fbfe;border:1px solid #e1edf5;border-radius:10px;padding:12px;max-height:340px;overflow:auto">${body ? esc(body) : '<span class="muted">(none)</span>'}</div></div>`;
   c.innerHTML = `${renderBrainSyncPanel()}
   <div class="row section"><p>Everything your phone agents know, straight from their live Cartesia voice. Pick an agent.</p><div class="toolbar">${BR_AGENTS.map(([k, n]) => `<button class="btn ${BR.agent === k ? '' : 'outline'} small" onclick="brLoad('${k}')">${n}</button>`).join('')}<button class="btn outline small" onclick="brLoad(BR.agent)">↻ Refresh</button></div></div>
-  <div class="card section"><h2 style="margin:0 0 6px">🎙️ Voice</h2><p class="muted" style="margin:0 0 8px;font-size:13px">Pick a gender to browse voices, then apply one to ${esc(BR.agent[0].toUpperCase() + BR.agent.slice(1))}'s live Cartesia agent.</p>
-  <div class="toolbar"><button class="btn ${VC.gender === 'masculine' ? '' : 'outline'} small" onclick="vcLoad('masculine')">Male voices</button><button class="btn ${VC.gender === 'feminine' ? '' : 'outline'} small" onclick="vcLoad('feminine')">Female voices</button></div>
+  <div class="card section"><h2 style="margin:0 0 6px">🎙️ Voice</h2><p class="muted" style="margin:0 0 8px;font-size:13px">Pick a language and a gender to browse voices, then apply one to ${esc(BR.agent[0].toUpperCase() + BR.agent.slice(1))}'s live Cartesia agent. For a bilingual caller, the voice's accent comes from whichever one you apply here -- a Spanish accent needs a Spanish voice, no prompt wording can substitute for it.</p>
+  <div class="toolbar"><button class="btn ${VC.lang === 'en' ? '' : 'outline'} small" onclick="vcLoad(VC.gender, 'en')">English voices</button><button class="btn ${VC.lang === 'es' ? '' : 'outline'} small" onclick="vcLoad(VC.gender, 'es')">Spanish voices (native accent)</button></div>
+  <div class="toolbar" style="margin-top:6px"><button class="btn ${VC.gender === 'masculine' ? '' : 'outline'} small" onclick="vcLoad('masculine', VC.lang)">Male voices</button><button class="btn ${VC.gender === 'feminine' ? '' : 'outline'} small" onclick="vcLoad('feminine', VC.lang)">Female voices</button></div>
   ${VC.loading ? '<p class="muted">Loading voices…</p>' : VC.voices.length ? `<div class="toolbar" style="margin-top:8px;align-items:center"><select id="vcSelect">${VC.voices.map(v => `<option value="${esc(v.id)}">${esc(v.name)}${v.description ? ' — ' + esc(v.description.slice(0, 60)) : ''}</option>`).join('')}</select><button class="btn green small" onclick="vcApply()">Apply to ${esc(BR.agent)}</button></div>` : '<p class="muted">Press Male or Female voices to browse.</p>'}</div>
   ${BR.loading ? '<div class="card empty">Loading her brain…</div>' : BR.err ? `<div class="card empty">⚠️ ${esc(BR.err)}<br><br>Sign in with Google at the top, then press Refresh.</div>` : `
   ${box('💫 Personality', persona, 'How she sounds on every call (tone, confidence, natural delivery).')}

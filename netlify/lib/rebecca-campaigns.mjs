@@ -167,3 +167,12 @@ export function rebeccaCanDial(assignedCampaign) {
   const r = campaignScriptFor(assignedCampaign);
   return r.ok ? { ok: true } : { ok: false, reason: r.reason };
 }
+
+// CEO, Dec 6 2026: a real call for Rebecca must always carry one recognized campaign -- that rule is
+// untouched -- but a declared practice call (Voice Studio's own Practice Call page, which sets practice: true)
+// was never a campaign to begin with, and shouldn't be checked against the real campaign list at all.
+// Extracted so voice-calls.mjs's "start" handler and this file's own tests exercise the exact same boolean,
+// rather than the test re-deriving it by hand and silently drifting from the real gate.
+export function rebeccaCampaignGateApplies(agentName, body) {
+  return agentName === "rebecca" && !(body && body.practice === true);
+}

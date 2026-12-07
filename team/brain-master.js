@@ -57,5 +57,9 @@
     const p = split(j.instructions || ""); cache[k] = { at: Date.now(), p };
     return p;
   }
-  window.BrainMaster = { split, forRoleplay, get, cache, MASTER_AGENTS: ["monica", "george", "rebecca", "alek", "jenna", "rachel"] };
+  // Dec 6 2026: "jonathan" and "rebeccain" added -- both are real, already-calling Cartesia agents
+  // (voice-calls.mjs's AGENTS list), but neither had ever been added here, so their live prompt could never be
+  // fetched for the Brain page or Voice Studio's Practice Call panel -- not a routing bug, just a list that
+  // was never extended when they were added as backend agents.
+  window.BrainMaster = { split, forRoleplay, get, cache, MASTER_AGENTS: ["monica", "george", "rebecca", "rebeccain", "alek", "jenna", "rachel", "jonathan"] };
 })();

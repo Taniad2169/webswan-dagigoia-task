@@ -86,10 +86,11 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
 import { COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES } from "../lib/dialer-plan.mjs";
-import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
+import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
+import { recordVoiceVersion, getPreviousVoiceVersion } from "../lib/voice-history.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -904,6 +905,9 @@ export default async (req) => {
   }
 
   // ---------- change one agent's voice (keeps every other audio setting) ----------
+  // CSO, Dec 6 2026: "Preserve the original voice ID for rollback" -- before overwriting voice_id, record
+  // whatever was live as a rolling history entry (voice-history.mjs, same pattern as prompt rollback). This
+  // never blocks the voice change itself: a history-store failure still lets the real Cartesia write through.
   if (b.action === "agent_voice") {
     const name = String(b.agent || "").toLowerCase(), id = AGENTS.includes(name) ? agentId(agentKey(name, LANGS[b.lang] ? b.lang : "en")) : "";
     if (!id) return reply(400, { error: "No Cartesia agent is linked for " + (b.agent || "that agent") + "." }, origin);
@@ -911,9 +915,29 @@ export default async (req) => {
     try {
       const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
       const audio = JSON.parse(JSON.stringify((d.config || (d.agent && d.agent.config) || {}).audio || {}));
+      const previousVoiceId = (audio.output && audio.output.voice_id) || "";
+      const history = await recordVoiceVersion(name, previousVoiceId, { lang: b.lang || "en" });
       audio.output = Object.assign({}, audio.output || {}, { voice_id: String(b.voiceId) });
       await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { audio } });
-      return reply(200, { ok: true, agent: name, voiceId: String(b.voiceId) }, origin);
+      return reply(200, { ok: true, agent: name, voiceId: String(b.voiceId), previousVoiceId, historyRecorded: history.recorded }, origin);
+    } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
+  }
+
+  // ---------- undo the most recent voice change for one agent ----------
+  if (b.action === "agent_voice_rollback") {
+    const name = String(b.agent || "").toLowerCase(), id = AGENTS.includes(name) ? agentId(agentKey(name, LANGS[b.lang] ? b.lang : "en")) : "";
+    if (!id) return reply(400, { error: "No Cartesia agent is linked for " + (b.agent || "that agent") + "." }, origin);
+    const prev = await getPreviousVoiceVersion(name);
+    if (!prev || !prev.voiceId) return reply(400, { error: "No earlier voice on record for " + name + " to roll back to." }, origin);
+    try {
+      const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
+      const audio = JSON.parse(JSON.stringify((d.config || (d.agent && d.agent.config) || {}).audio || {}));
+      const currentVoiceId = (audio.output && audio.output.voice_id) || "";
+      // record the voice we're rolling back AWAY from too, so the rollback itself can be undone
+      await recordVoiceVersion(name, currentVoiceId, { lang: b.lang || "en", rollback: true });
+      audio.output = Object.assign({}, audio.output || {}, { voice_id: String(prev.voiceId) });
+      await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { audio } });
+      return reply(200, { ok: true, agent: name, voiceId: String(prev.voiceId), rolledBackFrom: currentVoiceId, recordedAt: prev.at }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
   }
 
@@ -1231,8 +1255,12 @@ export default async (req) => {
       if (!chk.ok) return reply(400, { error: chk.reason }, origin);
     }
     // CEO Executive Directive, Dec 5 2026: Rebecca is campaign-gated -- a manual call must carry exactly one
-    // recognized, assigned campaign (b.campaign), same rule the auto-dialer enforces.
-    if (name === "rebecca") {
+    // recognized, assigned campaign (b.campaign), same rule the auto-dialer enforces. CEO, Dec 6 2026: this
+    // gate must never be a way to sneak a real call through without a real campaign -- so it still applies to
+    // every manual call with that one exception, a declared practice call (b.practice === true, set only by
+    // Voice Studio's own Practice Call page), which was never a campaign to begin with and was never meant to
+    // be checked against the real campaign list.
+    if (rebeccaCampaignGateApplies(name, b)) {
       const rbChk = rebeccaCanDial(b.campaign);
       if (!rbChk.ok) return reply(400, { error: rbChk.reason }, origin);
     }
@@ -1270,7 +1298,7 @@ export default async (req) => {
     try {
       data = await cartesia("POST", "/agents/calls", V_CREATE, {
         agent_id: aid, from_number_id: pick.id,
-        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
+        outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), website: clean(b.website, 200), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
           ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
           // CSO directive, Dec 6 2026, item #4: George's Spanish script moved out of his static Cartesia prompt
           // (to make room under the character cap) into this per-call dynamic variable instead -- same proven
@@ -1447,7 +1475,7 @@ export default async (req) => {
       const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
       const cfg = d.config || (d.agent && d.agent.config) || {};
       const exp = (await teamStore().get("script-expiry", { type: "json" }).catch(() => null)) || {};
-      return reply(200, { agent: name, id, name: d.name || "", instructions: cfg.instructions || "", language: cfg.language || null, voiceId: (cfg.audio && cfg.audio.output && cfg.audio.output.voice_id) || "", scriptExpiry: exp[name] || null }, origin);
+      return reply(200, { agent: name, id, name: d.name || "", instructions: cfg.instructions || "", language: cfg.language || null, voiceId: (cfg.audio && cfg.audio.output && cfg.audio.output.voice_id) || "", initialMessage: cfg.initial_message || null, scriptExpiry: exp[name] || null }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
   }
 
