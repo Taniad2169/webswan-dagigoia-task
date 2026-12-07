@@ -88,8 +88,8 @@ import { withPhoneRules } from "../lib/phone-rules.mjs";
 import { COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
-import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP } from "../lib/prompt-safeguards.mjs";
-import { getLastVerifiedVersion } from "../lib/prompt-history.mjs";
+import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
+import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -1157,6 +1157,54 @@ export default async (req) => {
       await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { instructions: ins } });
       return reply(200, { ok: true, agent: name, chars: ins.length, notesKept, scriptExpiry }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
+  }
+
+  // ---------- one-time full prompt rebuild from CALL_BLOCKS source, discarding whatever's currently live ----------
+  // CEO/CSO final deployment memo, Dec 6 2026: "Complete the one-time rebuild of both Rachel identities." Her
+  // live prompt long predates the HOW/SCRIPT/REBUTTALS marker architecture, so the ordinary scheduled sync
+  // (restructure(), in rachel-after-call.mjs -- which can only find-and-replace content inside markers it
+  // RECOGNIZES as already present) can only ever append CALL_BLOCKS content next to whatever unmarked prose
+  // is already live, never cleanly replace it -- confirmed earlier this session by a dry run that grew her
+  // assembled prompt past the 30,000 hard cap (a safe failure: validateAssembledPrompt refuses it rather than
+  // writing anything, but it never performs the actual rebuild either). This is the real one-time fix: build
+  // fresh from CALL_BLOCKS alone via the same withPhoneRules() the manual Voice Studio save already trusts,
+  // discarding whatever currently lives there for the managed sections, then write and verify it exactly like
+  // the scheduled sync does (same VERIFIED/DRIFTED/UNVERIFIED read-back logic, same recorded history). Meant
+  // to be triggered once per agent, deliberately, from a clearly-labeled Brain Room button -- never scheduled.
+  if (b.action === "agent_rebuild_from_source") {
+    const key = String(b.agent || "").toLowerCase();
+    if (!BRAIN_PANEL_AGENTS.some(([k]) => k === key)) return reply(400, { error: "Unknown agent. This rebuild tool is scoped to the six managed operational brains only." }, origin);
+    const code = CALL_BLOCKS[key];
+    if (!code) return reply(400, { error: "No managed source blocks exist for " + key + " yet in call-scripts.mjs." }, origin);
+    const id = agentId(key);
+    if (!id) return reply(400, { error: "No Cartesia agent is linked for " + key + " (CARTESIA_AGENT_" + key.toUpperCase() + ")." }, origin);
+    const next = withPhoneRules(code.join("\n\n"), key);
+    const check = validateAssembledPrompt(next, { agentKey: key });
+    if (!check.ok) {
+      const entry = await recordPromptCheck(key, { ...check, state: SYNC_STATE.REFUSED, providerResponse: "not attempted -- refused locally before any write (manual one-time rebuild)" });
+      await notifySyncProblemChange(key, entry);
+      return reply(400, { error: "Refused: " + check.reason }, origin);
+    }
+    try {
+      await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { instructions: next } });
+    } catch (e) {
+      const entry = await recordPromptCheck(key, { ...check, ok: false, state: SYNC_STATE.FAILED, reason: "Cartesia rejected the one-time rebuild write: " + e.message, providerResponse: "PATCH error: " + e.message });
+      await notifySyncProblemChange(key, entry);
+      return reply(502, { error: "Cartesia: " + e.message }, origin);
+    }
+    let verified = false, readBackCompleted = false, providerResponse = "PATCH ok";
+    try {
+      const vd = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
+      const live = String(((vd.config || (vd.agent && vd.agent.config)) || {}).instructions || "");
+      verified = live === next; readBackCompleted = true;
+      providerResponse = "PATCH ok, verify GET ok";
+    } catch (e) { providerResponse = "PATCH ok, verify GET threw: " + e.message; }
+    await recordPromptVersion(key, next, { verified, agent: key });
+    const state = verified ? SYNC_STATE.VERIFIED : (readBackCompleted ? SYNC_STATE.DRIFTED : SYNC_STATE.UNVERIFIED);
+    const reason = verified ? "One-time rebuild from source, verified live" : readBackCompleted ? "Rebuild write accepted but the live read-back does not match -- treat as unsynced" : "Rebuild write accepted but could not be verified by reading it back";
+    const entry = await recordPromptCheck(key, { ...check, ok: verified, state, reason, providerResponse });
+    await notifySyncProblemChange(key, entry);
+    return reply(200, { ok: verified, agent: key, chars: next.length, state, reason }, origin);
   }
 
   // ---------- start one live call ----------

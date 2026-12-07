@@ -2306,7 +2306,16 @@ async function vcApply() {
   try { await voiceApi({ action: 'agent_voice', agent: BR.agent, voiceId }); toast(name + '\'s voice is now "' + label + '".'); }
   catch (e) { toast(e.message); }
 }
-const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel']];
+// CEO/CSO, Dec 6 2026 final deployment memo: "Complete the one-time rebuild of both Rachel identities" and
+// Jonathan is one of the six operational brains to verify -- neither "rachelout" nor "jonathan" had a button
+// here at all, even though voice-calls.mjs's agent_get/agent_prompt actions already recognize both agent keys.
+// Without this, there was no way to open Rachel's outbound identity or Jonathan's brain in this room, which
+// means no way to actually perform (or even see) the one-time full-prompt rebuild withPhoneRules() does.
+const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel (inbound)'], ['rachelout', 'Rachel (outbound)'], ['jonathan', 'Jonathan']];
+// The six agents voice-calls.mjs's agent_rebuild_from_source action actually recognizes (matches
+// BRAIN_PANEL_AGENTS server-side) -- kept as its own list so the rebuild button only ever appears where the
+// backend can actually do something with it, rather than offering it everywhere and failing silently.
+const BR_REBUILDABLE = ['jenna', 'george', 'rebecca', 'rachel', 'rachelout', 'jonathan'];
 // Tania, Nov 15: how long a freshly-saved campaign script stays live before it clears itself (script box only —
 // personality, rebuttals and the rest of the prompt are never touched). 0 = no expiry (stays until she changes it).
 const BR_SCRIPT_TTL = [[0, 'No expiry'], [24, '24 hours'], [48, '48 hours'], [72, '72 hours'], [168, '1 week']];
@@ -2353,6 +2362,20 @@ function brSaveScript() { const p = brSplit(BR.text || ''); p.script = $('brScri
 function brSaveRebuttals() { const p = brSplit(BR.text || ''); p.rebuttals = $('brRebuttals').value.trim(); brSaveText(brJoin(p), 'her REBUTTALS'); }
 function brSavePrompt() { const p = brSplit(BR.text || ''); p.prompt = $('brPrompt').value.trim(); brSaveText(brJoin(p), 'her PROMPT & PERSONALITY'); }
 async function brSave() { brSaveText($('brFull').value, 'this full prompt'); }
+// CEO/CSO final deployment memo, Dec 6 2026: "Complete the one-time rebuild of both Rachel identities." A
+// normal Save here only rebuilds the PHONE_RULES wrapper around whatever's already in the box -- it does NOT
+// pull in call-scripts.mjs's CALL_BLOCKS source, so it can't fix an agent whose live prompt predates the
+// HOW/SCRIPT/REBUTTALS marker architecture (confirmed: Rachel's live prompt has none of those markers, so the
+// scheduled sync can only append new blocks next to her old prose, not replace it). This calls the backend's
+// dedicated one-time rebuild instead, which discards the managed sections entirely and rebuilds from source.
+// Deliberately separate from the ordinary Save buttons and double-confirmed -- this overwrites, it doesn't merge.
+async function brRebuildFromSource() {
+  const nm = BR.agent[0].toUpperCase() + BR.agent.slice(1);
+  if (!confirm('⚠️ ONE-TIME REBUILD: this throws away ' + nm + '\'s current live prompt entirely (whatever is in the boxes above, including any hand edits) and replaces it with exactly what call-scripts.mjs says right now. Use this only when you know her live script predates the current architecture or is otherwise broken, not for routine edits. Continue?')) return;
+  if (!confirm('Really rebuild ' + nm + ' from source? This cannot be undone from here -- her last live version will no longer be the live one.')) return;
+  try { const r = await voiceApi({ action: 'agent_rebuild_from_source', agent: BR.agent }); toast((r.ok ? '✅ Rebuilt and verified: ' : '⚠️ Rebuilt but ' + r.state + ': ') + r.chars.toLocaleString() + ' characters. ' + r.reason); brLoad(BR.agent); brainSyncLoad(); }
+  catch (e) { toast(e.message); }
+}
 // CSO final deployment memo, Dec 6 2026, item #1: "Implement a compact Brain Synchronization Status panel
 // inside the existing Brain Room." Separate from the thin cross-page syncBanner above (which only ever says
 // "something's wrong, go look") -- this is the actual per-agent detail: size vs. both targets, the real
@@ -2456,7 +2479,9 @@ function renderBrain(c) {
   ${box('🤖 If asked "are you AI?"', ai)}
   ${box('🧠 Coaching notes from role plays', notes, 'Only the adjustments you approved; they never change her script or personality.')}<div style="margin:-8px 0 14px"><a class="btn small" href="../team/roleplay.html#notes=${BR.agent}" target="_blank" rel="noopener">✏️ Add, edit or remove coaching notes</a></div>
   <div class="card section"><h2 style="margin:0 0 6px">💫 Prompt &amp; personality <small class="muted" style="font-weight:400">how she behaves</small></h2><p class="muted" style="margin:0 0 8px;font-size:13px">Her personality, phone rules, HOW TO RUN YOUR CALL, rebuttals, booking and email rules. She follows these silently while she says the script. ${t.length.toLocaleString()} of 30,000 characters in total.</p>${ta('brPrompt', SP.prompt, 380)}<div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn small" onclick="brSavePrompt()">💾 Save prompt &amp; personality</button></div></div>
-  <details class="card section"><summary style="cursor:pointer;font-weight:700">🔧 Advanced: the full live prompt as Cartesia receives it</summary>  <div style="margin-top:10px"><p class="muted" style="margin:0 0 8px;font-size:13px">Her complete prompt: ${t.length.toLocaleString()} of 30,000 characters. Edit carefully; Save updates her live voice.</p><textarea id="brFull" style="width:100%;min-height:420px;font:13px/1.45 ui-monospace,Consolas,monospace;padding:10px;border-radius:10px;border:1px solid #cfd8e3">${esc(t)}</textarea><div class="toolbar" style="margin-top:8px"><button class="btn green" onclick="brSave()">💾 Save to live voice</button></div></div></details>`}`;
+  <details class="card section"><summary style="cursor:pointer;font-weight:700">🔧 Advanced: the full live prompt as Cartesia receives it</summary>  <div style="margin-top:10px"><p class="muted" style="margin:0 0 8px;font-size:13px">Her complete prompt: ${t.length.toLocaleString()} of 30,000 characters. Edit carefully; Save updates her live voice.</p><textarea id="brFull" style="width:100%;min-height:420px;font:13px/1.45 ui-monospace,Consolas,monospace;padding:10px;border-radius:10px;border:1px solid #cfd8e3">${esc(t)}</textarea><div class="toolbar" style="margin-top:8px"><button class="btn green" onclick="brSave()">💾 Save to live voice</button></div>
+  ${BR_REBUILDABLE.includes(BR.agent) ? `<div class="note warn" style="margin-top:14px"><b>⚠️ One-time rebuild from source</b> — throws away everything above and rebuilds ${esc(BR.agent[0].toUpperCase() + BR.agent.slice(1))}'s entire live prompt from call-scripts.mjs, for an agent whose live script predates the current HOW/SCRIPT/REBUTTALS architecture (or is otherwise known-broken). Not for routine edits — use the Save buttons above for those.<div class="toolbar" style="margin-top:8px"><button class="btn secondary" onclick="brRebuildFromSource()">🔧 Rebuild from source now</button></div></div>` : ''}
+  </div></details>`}`;
 }
 </script>
 
