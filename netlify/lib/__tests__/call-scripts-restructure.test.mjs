@@ -141,13 +141,83 @@ test("withPhoneRules() rebuild for jonathan stays under the hard cap after the D
   assert.equal(check.ok, true);
 });
 
-test("Jonathan's script confirms identity first, references when Rachel booked the appointment if questioned, and makes both analogies mandatory", () => {
+// CEO, Dec 6 2026, real call review: Rebecca crammed the availability question and the entire campaign pitch
+// into one breath, so a non-decision-maker sat through the whole $289/year pitch before anyone knew who was
+// listening, and she never once said the call may be recorded. Guard both fixes.
+test("Rebecca's script discloses recording up front and asks for the decision-maker before the full campaign pitch", () => {
+  const [, scriptSrc] = CALL_BLOCKS.rebecca;
+  assert.ok(/this call may be recorded/i.test(scriptSrc), "must disclose recording proactively, not only if asked");
+  assert.ok(/available/i.test(scriptSrc) && /PAUSE/.test(scriptSrc), "must ask for the decision-maker and pause for the real answer");
+  assert.ok(/NEVER folded into the same breath/i.test(scriptSrc), "must not fold the pitch and the availability question into one turn");
+});
+
+// CEO, Dec 7 2026, her exact want and exact order: doctor not available must be followed by "are you still
+// accepting new patients?" BEFORE the campaign pitch and its email ask -- never skip straight from "not
+// available" to the pitch. Dec 7 2026 refresh: the email ask itself now lives inside the per-campaign
+// {{campaign_script}} content (rebecca-campaigns.mjs), not in this shared script, so the ordering check is
+// against the {{campaign_script}} placeholder (everything after it is the campaign's own pitch + email ask).
+test("Rebecca asks whether they're still accepting new patients before the campaign pitch, and Rachel (never Rebecca) sets the appointment", () => {
+  const [, scriptSrc] = CALL_BLOCKS.rebecca;
+  assert.ok(/still accepting new patients/i.test(scriptSrc), "must ask the new-patients qualifying question");
+  const qIdx = scriptSrc.search(/still accepting new patients/i);
+  const campaignIdx = scriptSrc.indexOf("{{campaign_script}}");
+  assert.ok(qIdx >= 0 && campaignIdx > qIdx, "the new-patients question must come before the campaign pitch, not after");
+  assert.ok(/Rebecca never sets the appointment herself/i.test(scriptSrc), "must make clear Rebecca never books the appointment -- that's Rachel's job");
+});
+
+// Tania/CEO, Dec 7 2026: unifying restructure -- the greeting/disclosure/availability/qualifier is shared
+// (above), and every campaign's own content now starts straight into its hook and ends at the email ask,
+// never repeating the greeting or disclosure, with one shared closing line in REBECCA_SCRIPT itself.
+// Tania, Dec 7 2026 (second real-call review that night): Jonathan and Rebecca were the two agents with no
+// explicit "stay silent during rings/hold, wait using skip_turn" line in their own HOW block -- George, Jenna,
+// Monica and Rachelout already had it. The global skip_turn pre_tool_speech fix (tested above) stops Cartesia's
+// own filler-before-tool-call behavior; this guards the prompt-level instruction as a second, independent layer.
+test("Jonathan and Rebecca both have an explicit silence/skip_turn instruction in their own HOW block, not just the shared no-narration rule", () => {
+  const [jonathanHow] = CALL_BLOCKS.jonathan;
+  const [rebeccaHow] = CALL_BLOCKS.rebecca;
+  assert.match(jonathanHow, /SILENCE, NO EXCEPTIONS/i);
+  assert.match(jonathanHow, /skip_turn/i);
+  assert.match(rebeccaHow, /SILENCE, NO EXCEPTIONS/i);
+  assert.match(rebeccaHow, /skip_turn/i);
+});
+
+test("Rebecca's campaign content (advertising, Sentinel, SwanDesk) no longer repeats the shared greeting/disclosure, and carries the Dec 7 2026 refreshed hooks", async () => {
+  const { campaignScriptFor } = await import("../rebecca-campaigns.mjs");
+  for (const k of ["advertising_ppc", "advertising_nonppc", "swandesk", "sentinel_diy", "website_no_site"]) {
+    const { script } = campaignScriptFor(k);
+    assert.ok(!/Hi, this is Rebecca\. How's it going/i.test(script), `campaign "${k}" must not repeat the shared greeting`);
+    assert.ok(!/RECORDING DISCLOSURE/i.test(script), `campaign "${k}" must not repeat the shared recording disclosure`);
+  }
+  const ads = campaignScriptFor("advertising_nonppc").script;
+  assert.match(ads, /Craigslist/i, "advertising campaign must carry the new Craigslist analogy");
+  const sentinel = campaignScriptFor("sentinel_diy").script;
+  assert.match(sentinel, /ADA button/i, "Sentinel's refreshed hook must lead with the outdated-site\\/ADA finding");
+  const swandesk = campaignScriptFor("swandesk").script;
+  assert.match(swandesk, /competitor/i, "SwanDesk's refreshed hook must lead with the competitor-loss framing");
+});
+
+// Cartesia platform config, Dec 7 2026, real call review: agents were narrating while waiting on hold/rings
+// ("I need to pause here", "waiting for somebody to pick up the phone") -- skip_turn had no pre_tool_speech set,
+// unlike send_dtmf and voicemail_detection right beside it in agent_setup, so Cartesia's own default was free to
+// generate a spoken filler right before the silent wait. Guard against this config gap reappearing.
+test("agent_setup's skip_turn tool is explicitly silent (pre_tool_speech: off), matching send_dtmf and voicemail_detection", async () => {
+  const src = await (await import("node:fs/promises")).readFile(
+    new URL("../../functions/voice-calls.mjs", import.meta.url), "utf8");
+  const line = src.split("\n").find((l) => l.includes("system_tools:") && l.includes("skip_turn"));
+  assert.ok(line, "could not find the system_tools line containing skip_turn");
+  assert.match(line, /skip_turn:\s*\{\s*pre_tool_speech:\s*"off"/, "skip_turn must explicitly set pre_tool_speech: \"off\"");
+});
+
+test("Jonathan's script opens with the existing appointment (not a new one), references when Rachel booked it if questioned, and makes both analogies mandatory", () => {
   const [, scriptSrc] = CALL_BLOCKS.jonathan;
-  assert.ok(/is this \{\{lead_name\}\}/i.test(scriptSrc), "must ask for the specific person Rachel booked with, by name, before anything else");
-  assert.ok(/\{\{appointment_set_at\}\}/.test(scriptSrc), "must reference the real booking-time variable, not a vague/invented timeframe");
+  assert.ok(/\{\{appointment_time\}\}/.test(scriptSrc), "must reference the real booked appointment time, not a vague phrase");
+  assert.ok(/EXISTING APPOINTMENT YOU ALREADY HAVE/i.test(scriptSrc), "must frame this as the appointment he already has, never a new one he's arranging");
+  assert.ok(/\{\{appointment_set_at\}\}/.test(scriptSrc), "must still reference the real booking-time variable if questioned");
   assert.ok(/question who booked this|don't recall/i.test(scriptSrc), "must handle the person questioning or not recalling the booking");
   assert.ok(/small talk/i.test(scriptSrc), "must do a little small talk before the findings presentation");
-  assert.ok(/ADA analogy -- MANDATORY/.test(scriptSrc) && /privacy analogy -- MANDATORY/.test(scriptSrc), "both analogies must be mandatory for Jonathan, not conditional");
+  assert.ok(/FINDING A -- ADA/.test(scriptSrc) && /FINDING B -- COOKIES/.test(scriptSrc), "both analogies must be mandatory for Jonathan, not conditional");
+  assert.ok(/\{\{lead_email\}\}/.test(scriptSrc), "must read back the email already on file instead of asking fresh");
+  assert.ok(/penalty or lawsuit|penalt(?:y|ies) and lawsuit/i.test(scriptSrc), "must use the mandatory \"penalty or lawsuit\" phrase");
 });
 
 // CSO directive, Dec 6 2026, George's Spanish acceptance test: George's own full-rebuild size was never

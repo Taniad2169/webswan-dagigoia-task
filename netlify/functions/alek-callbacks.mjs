@@ -15,7 +15,7 @@ import { leadMemoryText } from "../lib/lead-memory.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 import { STATE_TZ } from "../lib/cal.mjs";
-import { appointmentSetAtPhrase } from "../lib/rachel-pipeline.mjs";
+import { appointmentSetAtPhrase, appointmentTimePhrase } from "../lib/rachel-pipeline.mjs";
 
 // Tania, Nov 14: trimmed off Saturday (the internal rule below already rejected every Saturday wake-up anyway,
 // so that was pure wasted credit) and the cron now stops waking at 8 PM Eastern instead of running past it.
@@ -77,11 +77,20 @@ export default async () => {
     // whenever it really was) -- never a made-up timeframe. c.createdAt is the real moment Rachel's "book" tool
     // wrote this callback (voice-tools.mjs), so this is the true answer, not a guess.
     const appointmentSetAt = who === "jonathan" ? appointmentSetAtPhrase(c.createdAt) : "";
+    // CTO/CSO directive, Dec 7 2026, real call review: Jonathan's opening must reference the EXISTING booked
+    // appointment time itself ("I have an appointment to talk to Dr. Thomas today at 10 a.m."), not a vague
+    // relative phrase about when it was booked (that's appointment_set_at above, a different fallback for a
+    // different question). c.callAt is the real slot the prospect picked -- the ground truth for this.
+    const appointmentTime = who === "jonathan" ? appointmentTimePhrase(c.callAt) : "";
+    // Same directive, item #7: Jonathan kept asking for an email already captured at booking time because
+    // nothing carried it through to him -- he has no "read the client profile" tool of his own. c.email is the
+    // real address from voice-tools.mjs's "book" action (now also carried by the manual callback_add path).
+    const leadEmail = who === "jonathan" ? (c.email || "") : "";
     try {
       const r = await fetch(API + "/agents/calls", { method: "POST", headers: { Authorization: "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_CREATE, "Content-Type": "application/json" },
         body: JSON.stringify({ agent_id: aid, from_number_id: who === "jenna" ? fromJenna : from,
           outbound_calls: [{ to_number: to, metadata: { leadId: c.id, lead: c.name || "", business: c.business || "", campaign: who === "jenna" ? "Jenna: lead from Tania" : "Jonathan: compliance review callback", by: "callback-calendar" },
-            dynamic_variables: { lead_id: c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, appointment_set_at: appointmentSetAt, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
+            dynamic_variables: { lead_id: c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, appointment_set_at: appointmentSetAt, appointment_time: appointmentTime, lead_email: leadEmail, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10 }) });
       const d = await r.json().catch(() => ({})); const c0 = (d.calls || [])[0] || {};
       if (!r.ok || !c0.agent_call_id) { c.status = "error"; c.note = String(d.message || d.error || ("HTTP " + r.status)).slice(0, 160); continue; }

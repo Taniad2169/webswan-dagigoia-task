@@ -652,7 +652,7 @@ async function pLiveCall() {
     // real one would.
     const SAMPLE_JONATHAN_FINDINGS = 'Accessibility: the contact form has no accessible label text for screen readers (WCAG 2.1 AA). Privacy: no cookie-consent banner was found despite the site collecting visitor analytics.';
     const findings = v.website ? 'Website: ' + v.website : (key === 'jonathan' ? SAMPLE_JONATHAN_FINDINGS : 'none listed');
-    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, force: true, lang: 'en' });
+    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', appointmentTime: 'in about ten minutes', leadEmail: key === 'jonathan' ? 'drthomas@dentist.com' : '', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, force: true, lang: 'en' });
     practice.live = { agent: a.name, to: r.to || v.phone, at: Date.now(), callId: r.callId }; toast('📞 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now.'); render();
   } catch (e) { toast(e.message); }
 }

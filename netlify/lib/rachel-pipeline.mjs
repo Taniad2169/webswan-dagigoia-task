@@ -37,6 +37,26 @@ export function appointmentSetAtPhrase(createdAtIso, now = new Date()) {
   return "a little while back";
 }
 
+// CEO/CSO, Dec 7 2026, her exact want (two real-call corrections, same night): Jonathan's opening must reference
+// the EXISTING booked appointment time itself ("I have an appointment to talk to Dr. Thomas today at 10 a.m. Is
+// he available?"), not a vague relative phrase about when it was booked -- that's what appointmentSetAtPhrase
+// above is for (a different question: "when did Rachel set this up"). This is the real booked time (callback's
+// callAt, the slot the prospect actually picked on the earlier call), said the way a person would say it on the
+// phone. Pacific time, matching the rest of this pipeline. Never throws on missing/invalid input.
+export function appointmentTimePhrase(callAtIso, now = new Date()) {
+  if (!callAtIso) return "";
+  const at = new Date(callAtIso);
+  if (isNaN(at)) return "";
+  const day = (d) => { const [m, dd, y] = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("/").map(Number); return Date.UTC(y, m - 1, dd); };
+  const diffDays = Math.round((day(at) - day(now)) / 864e5);
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "numeric" }).format(at).replace(":00 ", " "); // "10:00 AM" -> "10 AM", keeps "10:30 AM"
+  if (diffDays === 0) return `today at ${time}`;
+  if (diffDays === 1) return `tomorrow at ${time}`;
+  if (diffDays > 1 && diffDays < 7) return `this ${new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long" }).format(at)} at ${time}`;
+  if (diffDays < 0) return `earlier today at ${time}`; // overdue/missed -- script's own missed-appointment handling takes it from here
+  return `on ${new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric" }).format(at)} at ${time}`;
+}
+
 // Next Monday-Thursday at 8:00 AM Pacific (Rachel's follow-ups never run on Friday or the weekend -- Tania's rule).
 export function nextRachelSlot(from = new Date()) {
   const la = (d, o) => new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/Los_Angeles" }, o)).format(d);

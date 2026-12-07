@@ -81,7 +81,12 @@ export default async (req) => {
         if (ph && !/advertis|swandesk|swan desk|media network|directory|ai receptionist/i.test(note + " " + practice)) {
           const cbs = (await store.get("callbacks", { type: "json" })) || [];
           if (!cbs.some((x) => x.agent === "jonathan" && x.status === "scheduled" && x.phone === ph && Math.abs(Date.parse(x.callAt) - start.getTime()) < 30 * 60e3)) {
-            cbs.push({ id: "cb_" + crypto.randomBytes(5).toString("hex"), agent: "jonathan", name, business: practice, phone: ph, state: /^[A-Z]{2}$/.test(st2) ? st2 : "NY", lineType: "landline", consent: false, callAt: start.toISOString(),
+            // CTO/CSO directive, Dec 7 2026: Jonathan kept asking for an email already captured right here at
+            // booking time, because this record never carried it forward -- he had no way to "read the client
+            // profile" since nothing stored the profile for him to read. Carrying the real email through as its
+            // own field (not just buried in the free-text `script` summary) is what lets alek-callbacks.mjs
+            // surface it as {{lead_email}} so he can read it back and confirm instead of asking fresh.
+            cbs.push({ id: "cb_" + crypto.randomBytes(5).toString("hex"), agent: "jonathan", name, business: practice, phone: ph, email, state: /^[A-Z]{2}$/.test(st2) ? st2 : "NY", lineType: "landline", consent: false, callAt: start.toISOString(),
               subject: "Booked 10-minute compliance review", script: ["Booked 10-minute compliance review (they chose this time on a call).", practice && "Practice: " + practice, name && "Contact: " + name, email && "Email: " + email, note && "Notes: " + note].filter(Boolean).join(" ").slice(0, 900), lang: "en", status: "scheduled", createdAt: new Date().toISOString(), source: "booking" });
             await store.setJSON("callbacks", cbs.slice(-500));
           }

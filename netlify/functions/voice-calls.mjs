@@ -90,7 +90,7 @@ import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies } from ".
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
-import { recordVoiceVersion, getPreviousVoiceVersion } from "../lib/voice-history.mjs";
+import { recordVoiceVersion, getPreviousVoiceVersion, getVoiceVersionHistory, getOriginalVoiceVersion } from "../lib/voice-history.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -401,7 +401,7 @@ export default async (req) => {
         const conflict = list.find((x) => x.agent === "jonathan" && x.status === "scheduled" && Math.abs(Date.parse(x.callAt) - when) < 20 * 60e3);
         if (conflict) return reply(409, { error: "Jonathan already has a call booked at " + conflict.callAt + " -- pick a time at least 20 minutes away." }, origin);
       }
-      list.push({ id: "cb_" + crypto.randomBytes(5).toString("hex"), agent: cbAgent, name: clean(c.name, 120), business: clean(c.business, 160), phone, state: st, lineType: c.lineType === "cell" ? "cell" : "landline",
+      list.push({ id: "cb_" + crypto.randomBytes(5).toString("hex"), agent: cbAgent, name: clean(c.name, 120), business: clean(c.business, 160), phone, email: clean(c.email, 160).toLowerCase(), state: st, lineType: c.lineType === "cell" ? "cell" : "landline",
         consent: !!c.consent, callAt: new Date(when).toISOString(), subject: clean(c.subject, 160), script: String(c.script || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, cbAgent === "jenna" ? 2500 : cbAgent === "jonathan" ? 3000 : cbAgent === "rebecca" ? 2500 : 1300), lang: ["es", "pt"].includes(c.lang) ? c.lang : "en", status: "scheduled", createdAt: new Date().toISOString() });
       list = list.slice(-500);
       await store.setJSON("callbacks", list);
@@ -751,7 +751,12 @@ export default async (req) => {
           ...(a.split("_")[0] !== "alek" && !a.includes("_") ? { language: AGENT_LANGS(a.split("_")[0]) } : {}), // Nov 16: English + Latin Spanish for everyone
           ...(a.endsWith("_es") ? { language: { primary: "es-MX", additional: ["en"] } } : {}), // Spanish twin: native Latin Spanish voice, English ready
           tools: Object.entries(saved).filter(([k, x]) => x && TOOLSET(a.split("_")[0]).includes(k)).map(([, x]) => ({ id: x })),
-          system_tools: Object.assign({ end_call: {}, send_dtmf: { pre_tool_speech: "off" }, skip_turn: { wait_timeout_secs: 30 }, voicemail_detection: { pre_tool_speech: "off" } }, rachelTransfers(a.split("_")[0]) ? { transfer_to_number: { pre_tool_speech: "force", transfers: rachelTransfers(a.split("_")[0]) } } : {})
+          // Tania, Dec 7 2026, real call review -- agents kept narrating while they waited ("I need to pause here",
+          // "waiting for somebody to pick up the phone"): skip_turn had no pre_tool_speech set at all, unlike
+          // send_dtmf and voicemail_detection right beside it, so Cartesia's own default was free to generate a
+          // spoken filler right before the silent wait -- a platform-level leak no amount of prompt wording
+          // ("never think out loud") can fully close on its own. Explicit "off" matches its silent siblings.
+          system_tools: Object.assign({ end_call: {}, send_dtmf: { pre_tool_speech: "off" }, skip_turn: { pre_tool_speech: "off", wait_timeout_secs: 30 }, voicemail_detection: { pre_tool_speech: "off" } }, rachelTransfers(a.split("_")[0]) ? { transfer_to_number: { pre_tool_speech: "force", transfers: rachelTransfers(a.split("_")[0]) } } : {})
         } });
         // Tania, Nov 6: the "are you still there?" check-in fired after 5 s of ringing/hold. Outbound callers wait much longer.
         // Tania, Nov 16: agents were still talking while the phone rang and answering recordings ("this call is recorded").
@@ -921,6 +926,17 @@ export default async (req) => {
       await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { audio } });
       return reply(200, { ok: true, agent: name, voiceId: String(b.voiceId), previousVoiceId, historyRecorded: history.recorded }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
+  }
+
+  // ---------- read-only: show every recorded voice change for one agent, oldest first (Dec 7 2026 -- added so
+  // Tania can see whether "undo" (the most recent change) is enough, or whether she needs to go all the way
+  // back to the very first/original voice recorded, before picking either rollback). Never writes anything.
+  if (b.action === "agent_voice_history") {
+    const name = String(b.agent || "").toLowerCase();
+    const hist = await getVoiceVersionHistory(name);
+    const original = await getOriginalVoiceVersion(name);
+    const previous = await getPreviousVoiceVersion(name);
+    return reply(200, { agent: name, history: hist, original, previous }, origin);
   }
 
   // ---------- undo the most recent voice change for one agent ----------
@@ -1304,7 +1320,7 @@ export default async (req) => {
           // booking record's createdAt); this generic "start" action only ever reaches Jonathan from a Practice
           // Call, which has no real booking to read, so it takes whatever the caller supplied and falls back to
           // a plainly test-appropriate default rather than inventing a real-sounding timeframe.
-          appointment_set_at: clean(b.appointmentSetAt, 60) || "a few minutes ago", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
+          appointment_set_at: clean(b.appointmentSetAt, 60) || "a few minutes ago", appointment_time: clean(b.appointmentTime, 60) || "in just a moment", lead_email: clean(b.leadEmail, 160), lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
           ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
           // CSO directive, Dec 6 2026, item #4: George's Spanish script moved out of his static Cartesia prompt
           // (to make room under the character cap) into this per-call dynamic variable instead -- same proven

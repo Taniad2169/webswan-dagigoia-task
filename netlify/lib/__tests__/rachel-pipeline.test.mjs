@@ -5,7 +5,7 @@
 // so the phrase never drifts into something invented.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appointmentSetAtPhrase } from "../rachel-pipeline.mjs";
+import { appointmentSetAtPhrase, appointmentTimePhrase } from "../rachel-pipeline.mjs";
 
 // "now" fixed at noon Pacific on a Thursday so every case below is unambiguous regardless of when the suite runs.
 const NOW = new Date("2026-12-10T20:00:00.000Z"); // Thu Dec 10 2026, 12:00 PM PT
@@ -34,4 +34,34 @@ test("appointmentSetAtPhrase: missing or invalid timestamp never throws, falls b
   assert.equal(appointmentSetAtPhrase(undefined, NOW), "a little while back");
   assert.equal(appointmentSetAtPhrase("", NOW), "a little while back");
   assert.equal(appointmentSetAtPhrase("not a date", NOW), "a little while back");
+});
+
+// CTO/CSO directive, Dec 7 2026, real call review: Jonathan's opening must reference the real BOOKED appointment
+// time itself ("I have an appointment to talk to Dr. Thomas today at 10 a.m."), the opposite direction in time
+// from appointmentSetAtPhrase above (when it was booked) -- this is when it's FOR. Same NOW, same day-boundary
+// discipline, so the two helpers can never silently drift apart.
+test("appointmentTimePhrase: later the same Pacific day -> \"today at <time>\"", () => {
+  assert.equal(appointmentTimePhrase("2026-12-10T22:00:00.000Z", NOW), "today at 2 PM"); // 2 PM PT same day
+});
+
+test("appointmentTimePhrase: the next Pacific day -> \"tomorrow at <time>\"", () => {
+  assert.equal(appointmentTimePhrase("2026-12-11T18:00:00.000Z", NOW), "tomorrow at 10 AM");
+});
+
+test("appointmentTimePhrase: 3 days out -> \"this <Weekday> at <time>\"", () => {
+  assert.equal(appointmentTimePhrase("2026-12-13T17:00:00.000Z", NOW), "this Sunday at 9 AM");
+});
+
+test("appointmentTimePhrase: a week or more out -> full \"on <Weekday, Month Day> at <time>\"", () => {
+  assert.equal(appointmentTimePhrase("2026-12-20T17:00:00.000Z", NOW), "on Sunday, Dec 20 at 9 AM");
+});
+
+test("appointmentTimePhrase: a half-hour time keeps its minutes", () => {
+  assert.equal(appointmentTimePhrase("2026-12-10T22:30:00.000Z", NOW), "today at 2:30 PM");
+});
+
+test("appointmentTimePhrase: missing or invalid timestamp never throws, falls back to an empty string", () => {
+  assert.equal(appointmentTimePhrase(undefined, NOW), "");
+  assert.equal(appointmentTimePhrase("", NOW), "");
+  assert.equal(appointmentTimePhrase("not a date", NOW), "");
 });
