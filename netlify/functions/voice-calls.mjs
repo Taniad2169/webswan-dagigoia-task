@@ -87,7 +87,9 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
 import { withPhoneRules } from "../lib/phone-rules.mjs";
 import { COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
-import { CALL_BLOCKS } from "../lib/call-scripts.mjs";
+import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
+import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP } from "../lib/prompt-safeguards.mjs";
+import { getLastVerifiedVersion } from "../lib/prompt-history.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -1025,6 +1027,82 @@ export default async (req) => {
     catch (e) { return reply(502, { error: String(e.message || e).slice(0, 300) }, origin); }
   }
   if (b.action === "wp_sync_status") return reply(200, (await store.get("wp-sync-status", { type: "json" }).catch(() => null)) || { never: true }, origin);
+  // CSO directive, Dec 6 2026, item #3 ("make the failure visible in Voice Studio"): read-only view of the
+  // same per-agent prompt-sync health record the automated sync writes every run (prompt-safeguards.mjs). Any
+  // agent currently REFUSED or unverified is a real, live defect: its script fixes are not reaching the phone.
+  // CSO final deployment memo, Dec 6 2026, item #1: "Implement a compact Brain Synchronization Status panel
+  // inside the existing Brain Room." These are the exact six managed agents she asked to be able to see --
+  // "operational identity" is their real current calling name, distinct from the internal code key (rebecca's
+  // identity is Mariska Verna now; rachel's two rows are the same person in two different jobs). Kept as one
+  // fixed list so the panel never silently grows or shrinks just because a new sync-status record appears.
+  const BRAIN_PANEL_AGENTS = [
+    ["jenna", "Jenna Lightborn", "Compliance outbound caller (English)"],
+    ["george", "George Dominguez", "Doctor & attorney compliance (English/Spanish)"],
+    ["rebecca", "Mariska Verna", "Marketing Operations Director -- on-demand WSMN / SwanDesk AI dial"],
+    ["rachel", "Rachel Bennett", "Inbound receptionist"],
+    ["rachelout", "Rachel Bennett", "Outbound callback appointment setting"],
+    ["jonathan", "Jonathan Peters", "Compliance Intelligence Director"],
+  ];
+  if (b.action === "prompt_sync_status") {
+    try {
+      const all = await readPromptCheckStatus();
+      // Back-compat with the existing cross-page banner, now using the real four-state classification instead
+      // of only ever catching "refused" -- FAILED/DRIFTED/UNVERIFIED used to pass through this filter silently.
+      const problems = Object.entries(all).filter(([, v]) => v && (isProblemState(v.state) || v.ok === false)).map(([k]) => k);
+      const approvals = await getProductionApprovals();
+      // "The interface must consume actual backend data. Never display an assumed healthy status when data
+      // cannot be retrieved" -- an agent with no recorded check yet gets hasData: false and no state/size
+      // fields at all, rather than a fabricated "healthy" row. historyCount beats sending the full history
+      // array on every poll; the detail call below fetches it only when a person actually expands a row.
+      const panel = await Promise.all(BRAIN_PANEL_AGENTS.map(async ([key, name, identity]) => {
+        const entry = all[key] || null;
+        const lastVerified = await getLastVerifiedVersion(key).catch(() => null);
+        const history = await readPromptErrorHistory(key).catch(() => []);
+        const approval = approvals[key] || null;
+        return {
+          key, name, identity,
+          target: PERMANENT_CHAR_TARGET, hardCap: PERMANENT_CHAR_HARD_CAP,
+          hasData: !!entry,
+          promptSize: entry ? (entry.length || entry.promptSize || 0) : null,
+          state: entry ? entry.state || null : null,
+          lastCheckedAt: entry ? entry.at || null : null,
+          lastSyncedAt: entry && (entry.state === "verified" || entry.state === "drift-detected" || entry.state === "unverified") ? entry.at : null,
+          lastVerifiedAt: lastVerified ? lastVerified.at : null,
+          lastVerifiedFingerprint: lastVerified ? lastVerified.fingerprint : null,
+          errorCondition: entry && isProblemState(entry.state) ? entry.state : null,
+          errorReason: entry && isProblemState(entry.state) ? entry.reason || null : null,
+          providerResponse: entry && isProblemState(entry.state) ? entry.providerResponse || null : null,
+          correctiveAction: entry && isProblemState(entry.state) ? (entry.correctiveAction || correctiveAction(entry.state)) : null,
+          historyCount: Array.isArray(history) ? history.length : 0,
+          productionApproved: !!(approval && approval.approved),
+          productionApprovedAt: approval && approval.approved ? approval.at : null,
+          productionApprovedBy: approval && approval.approved ? approval.by : null,
+        };
+      }));
+      return reply(200, { agents: all, problems, panel }, origin);
+    } catch (e) { return reply(502, { error: String(e.message || e).slice(0, 300) }, origin); }
+  }
+  // Read-only detail call for one agent's expandable error-history section -- kept separate from the panel
+  // poll above so routine refreshes stay small; a person only pays for this when they actually open a row.
+  if (b.action === "prompt_sync_history") {
+    const key = String(b.agent || "").toLowerCase();
+    if (!BRAIN_PANEL_AGENTS.some(([k]) => k === key)) return reply(400, { error: "Unknown agent." }, origin);
+    try { return reply(200, { agent: key, history: await readPromptErrorHistory(key) }, origin); }
+    catch (e) { return reply(502, { error: String(e.message || e).slice(0, 300) }, origin); }
+  }
+  // "Production approval must remain independent of technical synchronization health" -- a deliberate CEO
+  // action, never inferred from a sync result. Who approved it is whatever Google account is already signed
+  // in to this session (verifyOwner, checked once at the top of this function) -- never trust a client-supplied name.
+  if (b.action === "prompt_production_approve" || b.action === "prompt_production_unapprove") {
+    const key = String(b.agent || "").toLowerCase();
+    if (!BRAIN_PANEL_AGENTS.some(([k]) => k === key)) return reply(400, { error: "Unknown agent." }, origin);
+    const approved = b.action === "prompt_production_approve";
+    try {
+      const r = await setProductionApproval(key, approved, email, b.note);
+      if (!r.ok) return reply(502, { error: r.error }, origin);
+      return reply(200, { ok: true, agent: key, approval: r.entry }, origin);
+    } catch (e) { return reply(502, { error: String(e.message || e).slice(0, 300) }, origin); }
+  }
 
   // ---------- update one agent's instructions (system prompt) in Cartesia ----------
   if (b.action === "agent_prompt") {
@@ -1145,7 +1223,13 @@ export default async (req) => {
       data = await cartesia("POST", "/agents/calls", V_CREATE, {
         agent_id: aid, from_number_id: pick.id,
         outbound_calls: [{ to_number: to, metadata, dynamic_variables: { lead_id: metadata.leadId, lead_name: metadata.lead, business: metadata.business, lead_state: clean(b.state, 2).toUpperCase(), findings: clean(b.findings, 900) || "none listed", lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
-          ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}) } }],
+          ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
+          // CSO directive, Dec 6 2026, item #4: George's Spanish script moved out of his static Cartesia prompt
+          // (to make room under the character cap) into this per-call dynamic variable instead -- same proven
+          // pattern as Rebecca's campaign_script above. Sent on every george call, English or Spanish, so it's
+          // there regardless of which language the lead ends up speaking; his HOW section already tells him to
+          // translate YOUR SCRIPT himself if this ever comes back empty, so a plumbing gap degrades gracefully.
+          ...(name === "george" ? { spanish_script: GEORGE_SPANISH_SCRIPT } : {}) } }],
         ringing_timeout_seconds: 30, max_call_duration_minutes: 10
       });
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }

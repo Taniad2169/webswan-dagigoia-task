@@ -1678,11 +1678,27 @@ export async function syncPhone(name, notes) {
 // Optional category: "knowledge" marks a note as research/reference material for the AI Office chat persona
 // only -- see phoneNotes() below -- never written into a phone agent's live Cartesia call script. Omitted (or
 // any other value) keeps the old behavior: a plain operational note that DOES sync to the live phone script.
+// CEO/CSO, Dec 6 2026 master remediation directive item #5 ("stop uncontrolled research accumulation,
+// ecosystem-wide"): every write into brain-notes needs the SAME duplicate guard, whether it comes from a
+// scheduled job's addBrainNote() call (which already had its own, different mechanism -- replacePrefix, caller-
+// specified) or a human typing a note by hand in Brain Room's UI (netlify/functions/team.mjs's brain_add action,
+// which previously had no dedup at all and relied solely on the 40-note cap). Pure, store-free and unit-testable
+// on its own -- a near-duplicate is the same first 60 characters, case-insensitive, which is enough to catch a
+// recurring research push phrased almost identically without flagging two genuinely different short notes.
+export function noteFingerprint(s) { return String(s || "").toLowerCase().slice(0, 60); }
+export function isDuplicateNote(list, note) {
+  const fp = noteFingerprint(note);
+  return (list || []).some((n) => noteFingerprint(n && n.note) === fp);
+}
 export async function addBrainNote(agent, note, ttlHours, replacePrefix, category) {
   const clean = String(note == null ? "" : note).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, 1200).replace(/\s*\n\s*/g, " ").trim();
   if (clean.length < 4) return { ok: false, error: "empty note" };
   const all = await getNotes(); let list = all[agent] || [];
   if (replacePrefix) list = list.filter((n) => !String((n && n.note) || "").startsWith(replacePrefix));
+  // Only guard against an exact-fingerprint duplicate when the caller ISN'T already using replacePrefix to
+  // consolidate a recurring note in place (that mechanism already prevents piling up duplicates by design, and
+  // enforcing both at once would reject the very update replacePrefix exists to perform).
+  if (!replacePrefix && isDuplicateNote(list, clean)) return { ok: false, error: "A near-duplicate note is already live for this agent." };
   const ttl = Math.max(0, Math.min(Number(ttlHours) || 0, 24 * 90));
   const expiresAt = ttl ? new Date(Date.now() + ttl * 3600 * 1000).toISOString() : null;
   const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), note: clean, at: new Date().toISOString(), expiresAt, ...(category ? { category } : {}) };

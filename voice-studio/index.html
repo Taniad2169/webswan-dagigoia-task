@@ -79,6 +79,7 @@ a{color:#137fae}
 <aside><div class="brand">🦢 WebSwan<small>VOICE STUDIO</small></div><button type="button" id="vsHelpBtn" onclick="window.openVSHelp && window.openVSHelp()" style="display:block;width:100%;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0ea5e9;color:#fff;font-weight:800;border:none;cursor:pointer;font-size:14px">❔ Help &amp; cheatsheet</button><a href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Open your Cartesia account: agents, voices, phone numbers and usage" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#111827;color:#fff;font-weight:800;text-decoration:none">🎧 My Cartesia account</a><a href="../team/roleplay.html" title="Practice with Monica, George, Mariska, Alek or Rachel by voice, or let Kobe play the doctor or attorney" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;text-decoration:none">🎭 Role play room</a><a href="../team/meeting.html" title="Hold a live voice meeting with your whole team: invite Kobe, Eva, Sentinel, Jimmy, Jonathan, Rachel and your callers, pick who talks, and talk live yourself" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;text-decoration:none">🏢 Meeting room</a><a href="rachel.html" title="Listen to every call Rachel answered: call-backs and transfers, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0b5c8a;color:#fff;font-weight:800;text-decoration:none">📞 Rachel's calls</a><a href="jenna.html" title="Listen to every call Jenna made or answered, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#6a3d9a;color:#fff;font-weight:800;text-decoration:none">📞 Jenna's calls</a><a href="mariska.html" title="Listen to every call Mariska Verna made or answered (the line that used to be Rebecca's, inbound and outbound both), with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#be185d;color:#fff;font-weight:800;text-decoration:none">📞 Mariska's calls</a><a href="jonathan.html" title="Listen to every compliance-review callback Jonathan placed, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f5132;color:#fff;font-weight:800;text-decoration:none">📞 Jonathan's calls</a><a href="sebastien.html" title="Listen to every inbound call Sebastien answered on WebSwan's main line, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9a3412;color:#fff;font-weight:800;text-decoration:none">📞 Sebastien's calls</a><a href="../team/#jenna-brief" title="Jenna briefs you on her own calls and who to call back first -- the same report Kobe gives for Monica, George, Mariska and Alek, scoped to Jenna's own line. Kobe stays the SDR trainer." style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9333ea;color:#fff;font-weight:800;text-decoration:none">🧭 SDR Outbound (Jenna)</a><a href="../team/" style="display:block;margin:6px 0 12px;padding:12px;border-radius:10px;background:#1182f0;color:#fff;font-weight:800;text-decoration:none">🏢 AI Office<br><small style="font-weight:600;opacity:.9">Eva · Sentinel · Jonathan · Rachel</small></a><a href="../team/#brief" style="display:block;margin:0 0 12px;padding:12px;border-radius:10px;background:#0b2f57;color:#fff;font-weight:800;text-decoration:none">🎙️ Voice briefing<br><small style="font-weight:600;opacity:.9">Talk with any agent by name</small></a><nav id="nav" aria-label="Sections"></nav><a href="../team/#sentinel" style="display:block;margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">📅 Content calendar (Sentinel)</a><a href="jennifer.html" style="display:block;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">👩‍💼 Jennifer Back Office</a><div class="asidefoot">YOUR PRIVATE WORKSPACE<br>Where your business takes flight.</div></aside>
 <main>
   <header><div class="ws-left"><img class="ws-me" src="../team/img/tania.jpg" alt="Tania Domingue"><div><div class="muted" style="font-size:13px">WEBSWAN VOICE STUDIO / <span id="crumb">OVERVIEW</span></div><h1 id="title">Overview</h1></div></div><div class="toolbar"><span class="pill" style="background:#e6f7ec;color:#17723a">● Live calling on · Cartesia</span><a class="btn outline small" href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Cartesia: your AI voice agents (Mariska, George), phone numbers, API keys and usage">🎧 Cartesia Agents</a><button type="button" id="cloudBtn" class="btn outline small" onclick="window.cloudClick && window.cloudClick()" title="Sync your workspace to your private WebSwan cloud">☁ Sign in to sync</button></div><img class="ws-logo" src="../team/img/webswan-logo.webp" alt="The WebSwan logo"></header>
+  <div id="syncBanner"></div>
   <div id="content" tabindex="-1"></div>
   <footer class="ws-ft">© 2026 The WebSwan. All rights reserved. · Designed by Tania Domingue</footer>
 </main>
@@ -234,6 +235,8 @@ function render() {
   $('title').textContent = page; $('crumb').textContent = page.toUpperCase();
   const c = $('content');
   ({ 'Overview': renderOverview, 'SDR AI': renderSDR, 'AI Team': cc => (typeof renderTeam === 'function' ? renderTeam(cc) : (cc.innerHTML = '<div class="card empty">Loading your AI team…</div>')), 'Leads': renderLeads, 'Agents': renderAgents, 'Brain': cc => (typeof renderBrain === 'function' ? renderBrain(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Campaigns': renderCampaigns, "Alek's calendar": cc => (typeof renderAlekCal === 'function' ? renderAlekCal(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Practice call': renderPractice, 'Call records': renderCalls, 'Tania call-back': cc => renderCallback(cc), 'Usage & setup': renderSetup }[page])(c);
+  renderSyncBanner();
+  if (!syncHealth) syncHealthRefresh();
 }
 
 function renderOverview(c) {
@@ -511,11 +514,18 @@ function renderPracticeLive(c) {
   const callers = state.agents.filter((x) => ['george', 'rebecca', 'jenna', 'jonathan', 'rachel'].includes(String(x.name).split(/\s+/)[0].toLowerCase()));
   if (!callers.some((x) => x.id === practice.agentId) && callers[0]) practice.agentId = callers[0].id;
   const a = byId('agents', practice.agentId), L = practice.live;
+  // Tania, Dec 6 2026: reproduced live -- Jenna is always "floating" (team's TASKED agent list, voice-calls.mjs)
+  // and the backend's start action refuses a floating/TASKED call under 10 characters of task/brief, but this
+  // form never had a field to give her one at all. That's the real shape of "it asked me to add a script but
+  // there was nowhere to add one." Shown only for Jenna (and Alek, same TASKED rule, though he's retired and
+  // off this list already) -- George, Rachel, Rebecca and Jonathan don't need it and never did.
+  const needsTask = ['jenna', 'alek'].includes(String(a && a.name || '').split(/\s+/)[0].toLowerCase());
   c.innerHTML = `<div class="card section">
     <div class="formgrid"><div>${select('Agent', 'lpAgent', callers.map((x) => ({ v: x.id, l: x.name })), practice.agentId)}</div><div>${select('Practice type', 'lpKind', ['Doctor', 'Attorney'], v.kind || 'Doctor')}</div></div>
     <div class="formgrid"><div>${field('Name of the person she calls', 'lpName', v.name || 'Tania')}</div><div>${field('Phone number to call', 'lpPhone', v.phone || '', 'tel')}</div></div>
     <div class="formgrid"><div>${field('Practice name (pretend)', 'lpPractice', v.practice || '')}</div><div>${field('State (2 letters)', 'lpState', v.state || 'CA')}</div></div>
     ${field('Website she mentions (optional)', 'lpSite', v.website || '')}
+    ${needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || '') : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn green" onclick="pLiveCall()">📞 Call this number now</button></div>
     ${L ? `<p class="note">📞 ${esc(L.agent)} called ${esc(L.to)} at ${esc(new Date(L.at).toLocaleTimeString())}. Ask her to transfer you to Rachel anytime to test the transfer.</p>` : ''}
     <p class="muted" style="font-size:13px">A real phone call from her real Cartesia voice (same script as live leads), counted in your call budget. Nothing is added to Leads.</p></div>`;
@@ -523,13 +533,14 @@ function renderPracticeLive(c) {
 }
 async function pLiveCall() {
   const a = byId('agents', practice.agentId); if (!a) return toast('Pick an agent.');
-  const v = { name: $('f_lpName').value.trim(), phone: $('f_lpPhone').value.trim(), practice: $('f_lpPractice').value.trim(), kind: $('f_lpKind').value, state: $('f_lpState').value.trim().toUpperCase().slice(0, 2), website: $('f_lpSite').value.trim() };
+  const v = { name: $('f_lpName').value.trim(), phone: $('f_lpPhone').value.trim(), practice: $('f_lpPractice').value.trim(), kind: $('f_lpKind').value, state: $('f_lpState').value.trim().toUpperCase().slice(0, 2), website: $('f_lpSite').value.trim(), task: $('f_lpTask') ? $('f_lpTask').value.trim() : '' };
   try { localStorage.setItem('vs_live_practice', JSON.stringify(v)); } catch (e) {}
   if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the phone number she should call.');
-  if (!confirm(a.name + ' will really call ' + (v.name || 'this person') + ' at ' + v.phone + ' now. Continue?')) return;
   const key = String(a.name).split(/\s+/)[0].toLowerCase();
+  if (['jenna', 'alek'].includes(key) && v.task.length < 10) return toast('Give ' + a.name + ' the task or brief for this call first (10 characters or more).');
+  if (!confirm(a.name + ' will really call ' + (v.name || 'this person') + ' at ' + v.phone + ' now. Continue?')) return;
   try {
-    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', force: true, lang: 'en' });
+    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', findings: v.website ? 'Website: ' + v.website : 'none listed', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', force: true, lang: 'en' });
     practice.live = { agent: a.name, to: r.to || v.phone, at: Date.now(), callId: r.callId }; toast('📞 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now.'); render();
   } catch (e) { toast(e.message); }
 }
@@ -1180,6 +1191,22 @@ async function brainApi(body) {
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (!r.ok) throw new Error(d.error || ('AI Office error ' + r.status));
   return d;
+}
+// CSO directive, Dec 6 2026, item #3 ("make the failure visible in Voice Studio"): a persistent banner, separate
+// from page content so it survives every page navigation, showing any agent whose live Cartesia prompt has
+// fallen out of sync with the approved source (refused write, or a write that didn't verify on read-back).
+// "Saved in this codebase" is not the same as "live on the phone" -- this is the one place that gap is visible.
+let syncHealth = null;
+async function syncHealthRefresh() {
+  try { syncHealth = await voiceApi({ action: 'prompt_sync_status' }); } catch (e) { syncHealth = null; }
+  renderSyncBanner();
+}
+function renderSyncBanner() {
+  const el = $('syncBanner'); if (!el) return;
+  const problems = (syncHealth && syncHealth.problems) || [];
+  if (!problems.length) { el.innerHTML = ''; return; }
+  const names = problems.map(k => esc(k)).join(', ');
+  el.innerHTML = `<div class="note warn section" role="status" style="margin:0 24px">⚠️ <b>Prompt sync failed for: ${names}.</b> These agents are running an OLDER live script, not your latest approved corrections -- fixes made in source are not reaching the phone for them yet. <a href="#" onclick="nav('Usage & setup');return false">See details →</a></div>`;
 }
 let liveStatus = null, liveTimer = null;
 // ---------- Alek's callback calendar: "call me back in 2 weeks" → Alek calls at that date and time with your script ----------
@@ -2326,8 +2353,88 @@ function brSaveScript() { const p = brSplit(BR.text || ''); p.script = $('brScri
 function brSaveRebuttals() { const p = brSplit(BR.text || ''); p.rebuttals = $('brRebuttals').value.trim(); brSaveText(brJoin(p), 'her REBUTTALS'); }
 function brSavePrompt() { const p = brSplit(BR.text || ''); p.prompt = $('brPrompt').value.trim(); brSaveText(brJoin(p), 'her PROMPT & PERSONALITY'); }
 async function brSave() { brSaveText($('brFull').value, 'this full prompt'); }
+// CSO final deployment memo, Dec 6 2026, item #1: "Implement a compact Brain Synchronization Status panel
+// inside the existing Brain Room." Separate from the thin cross-page syncBanner above (which only ever says
+// "something's wrong, go look") -- this is the actual per-agent detail: size vs. both targets, the real
+// lifecycle position, timestamps, the specific error condition and what to do about it, and the CEO's own
+// separate production-approval decision. Backed entirely by voice-calls.mjs's prompt_sync_status/
+// prompt_sync_history/prompt_production_approve actions -- never computed or assumed client-side.
+let brainSync = null, brainSyncErr = null, brainSyncLoading = false;
+const brainHistCache = {};
+async function brainSyncLoad() {
+  brainSyncLoading = true;
+  try { brainSync = await voiceApi({ action: 'prompt_sync_status' }); brainSyncErr = null; }
+  catch (e) { brainSyncErr = e.message; brainSync = null; } // never show a stale/assumed-healthy panel on error
+  brainSyncLoading = false;
+  if (page === 'Brain') render();
+}
+function syncStateLabel(row) {
+  if (!row.hasData) return { label: 'NO DATA YET', cls: 'info' };
+  const m = { verified: ['VERIFIED', 'ok'], 'drift-detected': ['DRIFTED', 'bad'], unverified: ['UNVERIFIED', 'warn'], refused: ['REFUSED', 'bad'], failed: ['FAILED', 'bad'] };
+  const hit = m[row.state];
+  return hit ? { label: hit[0], cls: hit[1] } : { label: String(row.state || 'UNKNOWN').toUpperCase(), cls: 'info' };
+}
+async function brainHistToggle(ev, key) {
+  if (!ev.target.open || brainHistCache[key]) return;
+  try { const r = await voiceApi({ action: 'prompt_sync_history', agent: key }); brainHistCache[key] = r.history || []; }
+  catch (e) { brainHistCache[key] = []; }
+  render();
+}
+function brainHistRows(key) {
+  const hist = brainHistCache[key];
+  if (!hist) return '<p class="muted" style="font-size:12px;margin:6px 0 0">Loading…</p>';
+  if (!hist.length) return '<p class="muted" style="font-size:12px;margin:6px 0 0">No recorded problems for this agent.</p>';
+  return hist.slice().reverse().map(h => `<div class="listitem row"><small><b>${esc(String(h.state || '').toUpperCase())}</b> · ${esc(fmtDate(h.at))}</small><small class="muted">${esc(h.reason || '')}</small></div>`).join('');
+}
+async function brainApprove(key, approve) {
+  if (approve && !confirm('Mark this agent production-approved? This should only follow a reviewed live test call -- it does not re-check technical sync health on its own.')) return;
+  if (!approve && !confirm('Revoke production approval for this agent?')) return;
+  try { await voiceApi({ action: approve ? 'prompt_production_approve' : 'prompt_production_unapprove', agent: key }); await brainSyncLoad(); }
+  catch (e) { toast(e.message); }
+}
+function brainSyncRow(row) {
+  const st = syncStateLabel(row);
+  const pillClass = st.cls === 'ok' ? ' ok' : st.cls === 'bad' ? ' bad' : st.cls === 'info' ? ' info' : '';
+  const pillStyle = st.cls === 'warn' ? 'background:#fff2dc;color:#8a5a14' : '';
+  const sizeKnown = row.hasData && row.promptSize != null;
+  const overCap = sizeKnown && row.promptSize > row.hardCap, overTarget = sizeKnown && row.promptSize > row.target;
+  const sizeColor = !sizeKnown ? '#64748b' : overCap ? '#9b2323' : overTarget ? '#8a5a14' : '#0b6b3a';
+  return `<div class="card section" style="margin-bottom:12px">
+    <div class="row" style="align-items:center;flex-wrap:wrap;gap:8px 10px">
+      <div style="flex:1;min-width:180px"><b>${esc(row.name)}</b> <span class="muted" style="font-size:13px">· ${esc(row.identity)}</span></div>
+      <span class="pill${pillClass}" style="${pillStyle}">${esc(st.label)}</span>
+      ${row.productionApproved ? '<span class="pill ok">✅ PRODUCTION-APPROVED</span>' : '<span class="pill" style="background:#f1f5f9;color:#475569">Not production-approved</span>'}
+    </div>
+    <div class="muted" style="font-size:13px;margin-top:6px">
+      <span style="color:${sizeColor};font-weight:700">${sizeKnown ? row.promptSize.toLocaleString() : '—'}</span> / ${row.target.toLocaleString()} target chars · ${row.hardCap.toLocaleString()} hard cap
+      ${row.lastSyncedAt ? ' · last synced ' + esc(fmtDate(row.lastSyncedAt)) : ' · never synced yet'}
+      ${row.lastVerifiedAt ? ' · last verified ' + esc(fmtDate(row.lastVerifiedAt)) + (row.lastVerifiedFingerprint ? ' (v' + esc(row.lastVerifiedFingerprint) + ')' : '') : ' · never independently verified'}
+    </div>
+    ${row.errorCondition ? `<div class="note warn" style="margin-top:8px">⚠️ <b>${esc(row.errorCondition.toUpperCase())}:</b> ${esc(row.errorReason || '')}${row.correctiveAction ? '<br><b>Recommended:</b> ' + esc(row.correctiveAction) : ''}</div>` : ''}
+    ${row.productionApproved && row.productionApprovedAt ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Approved by ${esc(row.productionApprovedBy || 'unknown')} on ${esc(fmtDate(row.productionApprovedAt))}</p>` : ''}
+    <div class="actions" style="justify-content:flex-start;margin-top:8px;gap:8px;flex-wrap:wrap">
+      ${row.productionApproved
+        ? `<button class="btn outline small" onclick="brainApprove('${row.key}', false)">Revoke production approval</button>`
+        : `<button class="btn green small" onclick="brainApprove('${row.key}', true)">✅ Approve for production</button>`}
+      <details ontoggle="brainHistToggle(event,'${row.key}')"><summary style="cursor:pointer;font-size:13px;display:inline">Error history${row.historyCount ? ' (' + row.historyCount + ')' : ''}</summary>
+        <div style="margin-top:6px">${brainHistRows(row.key)}</div>
+      </details>
+    </div>
+  </div>`;
+}
+function renderBrainSyncPanel() {
+  if (brainSyncErr) return `<div class="card section"><h2 style="margin:0 0 6px">🧠 Brain Synchronization Status</h2><p class="note warn">⚠️ Couldn't load sync status: ${esc(brainSyncErr)} — showing nothing rather than guessing it's healthy. <button class="btn outline small" onclick="brainSyncLoad()">↻ Try again</button></p></div>`;
+  if (!brainSync) return `<div class="card section"><h2 style="margin:0 0 6px">🧠 Brain Synchronization Status</h2><p class="muted">Loading…</p></div>`;
+  const panel = brainSync.panel || [];
+  return `<div class="card section">
+    <div class="row" style="align-items:center"><h2 style="margin:0;flex:1">🧠 Brain Synchronization Status</h2><button class="btn outline small" onclick="brainSyncLoad()">↻ Refresh</button></div>
+    <p class="muted" style="font-size:13px;margin:4px 0 12px">What's actually live on the phone for each of your six operational brains, read from the sync backend — not just what's saved in this codebase. "Saved" and "live" are different things; this is the live half.</p>
+    ${panel.map(brainSyncRow).join('')}
+  </div>`;
+}
 function renderBrain(c) {
   if (!BR.text && !BR.loading && !BR.err) { setTimeout(() => brLoad(BR.agent), 0); }
+  if (!brainSync && !brainSyncLoading) { brainSyncLoading = true; setTimeout(() => brainSyncLoad(), 0); }
   const t = BR.text || '';
   const persona = (t.match(/0\. YOUR PERSONALITY:[^\n]*/) || [''])[0].replace(/^0\. YOUR PERSONALITY:\s*/, '');
   const opening = brSection(t, '### COMPLIANCE OPENING (WebSwan)', '### END COMPLIANCE OPENING') || brSection(t, '### REBECCA ADVERTISING RULES (WebSwan)', '### END REBECCA ADVERTISING RULES') || brSection(t, '### RACHEL CALL RULES (WebSwan)', '### END RACHEL RULES');
@@ -2336,7 +2443,8 @@ function renderBrain(c) {
 
   const notes = brSection(t, "=== TANIA'S COACHING NOTES", '=== END OF TANIA');
   const box = (title, body, hint) => `<div class="card section"><h2 style="margin:0 0 6px">${title}</h2>${hint ? `<p class="muted" style="margin:0 0 8px;font-size:13px">${hint}</p>` : ''}<div style="white-space:pre-wrap;font-size:14px;line-height:1.5;background:#f7fbfe;border:1px solid #e1edf5;border-radius:10px;padding:12px;max-height:340px;overflow:auto">${body ? esc(body) : '<span class="muted">(none)</span>'}</div></div>`;
-  c.innerHTML = `<div class="row section"><p>Everything your phone agents know, straight from their live Cartesia voice. Pick an agent.</p><div class="toolbar">${BR_AGENTS.map(([k, n]) => `<button class="btn ${BR.agent === k ? '' : 'outline'} small" onclick="brLoad('${k}')">${n}</button>`).join('')}<button class="btn outline small" onclick="brLoad(BR.agent)">↻ Refresh</button></div></div>
+  c.innerHTML = `${renderBrainSyncPanel()}
+  <div class="row section"><p>Everything your phone agents know, straight from their live Cartesia voice. Pick an agent.</p><div class="toolbar">${BR_AGENTS.map(([k, n]) => `<button class="btn ${BR.agent === k ? '' : 'outline'} small" onclick="brLoad('${k}')">${n}</button>`).join('')}<button class="btn outline small" onclick="brLoad(BR.agent)">↻ Refresh</button></div></div>
   <div class="card section"><h2 style="margin:0 0 6px">🎙️ Voice</h2><p class="muted" style="margin:0 0 8px;font-size:13px">Pick a gender to browse voices, then apply one to ${esc(BR.agent[0].toUpperCase() + BR.agent.slice(1))}'s live Cartesia agent.</p>
   <div class="toolbar"><button class="btn ${VC.gender === 'masculine' ? '' : 'outline'} small" onclick="vcLoad('masculine')">Male voices</button><button class="btn ${VC.gender === 'feminine' ? '' : 'outline'} small" onclick="vcLoad('feminine')">Female voices</button></div>
   ${VC.loading ? '<p class="muted">Loading voices…</p>' : VC.voices.length ? `<div class="toolbar" style="margin-top:8px;align-items:center"><select id="vcSelect">${VC.voices.map(v => `<option value="${esc(v.id)}">${esc(v.name)}${v.description ? ' — ' + esc(v.description.slice(0, 60)) : ''}</option>`).join('')}</select><button class="btn green small" onclick="vcApply()">Apply to ${esc(BR.agent)}</button></div>` : '<p class="muted">Press Male or Female voices to browse.</p>'}</div>

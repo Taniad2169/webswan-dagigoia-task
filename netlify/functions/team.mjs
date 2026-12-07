@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, verifyOwner, ALLOWED_ORIGINS, OWNERS } from "../lib/auth.mjs";
-import { AGENTS, PROVIDERS, providerReady, askAI, brainFor, history, addMessages, getSettings, teamStore, readSite, siteStyle, webSearch, fmtResults, readPage, researchWeb, readImage, LIKE_JONATHAN, apolloLookup, formatApolloResult, clayLookup, intentSearch, formatIntentResult, makerPaused, agentPaused, PHONE, cart, phoneIds, liveScript, getNotes, getArchive, syncPhone, addBrainNote, queueSebastienAction } from "../lib/team.mjs";
+import { AGENTS, PROVIDERS, providerReady, askAI, brainFor, history, addMessages, getSettings, teamStore, readSite, siteStyle, webSearch, fmtResults, readPage, researchWeb, readImage, LIKE_JONATHAN, apolloLookup, formatApolloResult, clayLookup, intentSearch, formatIntentResult, makerPaused, agentPaused, PHONE, cart, phoneIds, liveScript, getNotes, getArchive, syncPhone, addBrainNote, isDuplicateNote, queueSebastienAction } from "../lib/team.mjs";
 import { readSwanBudget, formatSwanBudget, addSwanExpense, formatExpenseAdd } from "../lib/swan-budget.mjs";
 import { JOBS, scriptCall, scriptCallBiz, getPlan, savePlan, targetMonth, videoStore, attachChatPicture, screenSourceFromText, hotLeadsRequested } from "../lib/team-jobs.mjs";
 import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } from "../lib/content360.mjs";
@@ -408,6 +408,19 @@ export default async (req) => {
       if (b.action === "brain_add") {
         const note = clean(b.note, 1200).replace(/\s*\n\s*/g, " ").trim();
         if (note.length < 4) return reply(400, { error: "The note is empty." }, origin);
+        // CEO/CSO, Dec 6 2026 master remediation directive item #5 ("stop uncontrolled research accumulation,
+        // ecosystem-wide, not just team-jobs.mjs"): addBrainNote() (the one scheduled-job call site) has always
+        // deduped via its replacePrefix param, but THIS hand-entry path (Brain Room's own "add a note" button)
+        // had no dedup at all -- it relied solely on the .slice(-40) cap to eventually push old notes out. That
+        // gap is exactly how Rachel's live prompt accumulated 11 near-identical "NICHE COMPLIANCE STATES" dumps
+        // (confirmed Dec 6 2026) before her Dec 4 2026 addBrainNote() fix: those predate this code, but nothing
+        // here stopped the same pattern from recurring if a human re-submits similar research by hand. Reject a
+        // near-duplicate of an already-live note instead of silently appending another copy (same shared,
+        // unit-tested isDuplicateNote() helper addBrainNote() now also uses) -- a real edit still goes through
+        // brain_edit, which already re-syncs.
+        if (isDuplicateNote(list, note)) {
+          return reply(409, { error: "A near-duplicate note is already live for this agent -- edit the existing one (brain_edit) instead of adding another copy." }, origin);
+        }
         // ttlHours: how many hours from now this note should auto-expire; omit or 0 for permanent. Capped at
         // 24*90 (90 days) so a typo can't silently create a note that outlives any real need for one.
         const ttl = Math.max(0, Math.min(Number(b.ttlHours) || 0, 24 * 90));

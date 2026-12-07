@@ -5,7 +5,7 @@
 import { getStore } from "@netlify/blobs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
-import { validateAssembledPrompt, recordPromptCheck } from "../lib/prompt-safeguards.mjs";
+import { validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { recordPromptVersion } from "../lib/prompt-history.mjs";
 
 // Tania, Nov 14: pulled off 24/7 to cut Netlify credit burn — we're not a plumber, nothing needs round-the-clock
@@ -78,30 +78,62 @@ async function syncBlock(agent, start, end, block) {
 async function syncScript(agent, key) {
   const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
   const g = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
-  if (!g.ok) return "read " + g.status;
+  if (!g.ok) { // the very first read failing is a FAILED condition too -- previously this returned a bare string with no status recorded and no notification at all
+    const entry = await recordPromptCheck(key, { agentKey: key, ok: false, state: SYNC_STATE.FAILED, length: 0, reason: "Could not read the live agent to begin the sync (GET returned " + g.status + ")", providerResponse: "GET " + g.status });
+    await notifySyncProblemChange(key, entry);
+    return "read " + g.status;
+  }
   const d = await g.json(), cur = String(((d.config || (d.agent && d.agent.config)) || {}).instructions || "");
   if (cur.length < 200) return "ok";
   const next = restructure(cur, key);
   const check = validateAssembledPrompt(next, { agentKey: key });
-  await recordPromptCheck(key, check);
-  if (next === cur) return check.overTarget ? "ok (" + check.reason + ")" : "ok";
-  if (!check.ok) return "REFUSED -- " + check.reason; // hard-cap breach: never write; last verified version stays live
+  // CSO directive, Dec 6 2026, item #3: a REFUSED/FAILED/DRIFTED/UNVERIFIED sync must never be silently
+  // swallowed, and must never re-page the same unresolved problem every 10 minutes. recordPromptCheck() now
+  // compares against the previous run and tells us whether THIS result is new/changed; notifySyncProblemChange()
+  // only speaks up when it is -- once per new failure, once per recovery, silent in between.
+  if (next === cur) {
+    const entry = await recordPromptCheck(key, { ...check, state: check.ok ? SYNC_STATE.VERIFIED : SYNC_STATE.REFUSED });
+    await notifySyncProblemChange(key, entry);
+    return check.overTarget ? "ok (" + check.reason + ")" : "ok";
+  }
+  if (!check.ok) { // hard-cap breach: deliberate refusal, never even attempted -- last verified version stays live
+    const entry = await recordPromptCheck(key, { ...check, state: SYNC_STATE.REFUSED, providerResponse: "not attempted -- refused locally before any write" });
+    await notifySyncProblemChange(key, entry);
+    return "REFUSED -- " + check.reason;
+  }
   const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: { instructions: next } }) });
-  if (!u.ok) return "patch " + u.status;
-  // Tania, Dec 5 2026: "a synchronized indicator must represent a verified successful synchronization" -- a
-  // 200 from Cartesia's PATCH only means it accepted the write, never that the live prompt now actually
-  // matches. Read it back and compare before calling this "updated".
-  let verified = false;
+  if (!u.ok) { // Cartesia's API itself errored -- a failure, not a deliberate content-based refusal
+    const entry = await recordPromptCheck(key, { ...check, ok: false, state: SYNC_STATE.FAILED, reason: "Cartesia PATCH returned " + u.status + " -- write did not take; last verified version should still be live", providerResponse: "PATCH " + u.status });
+    await notifySyncProblemChange(key, entry);
+    return "patch " + u.status;
+  }
+  // SYNCED means only that Cartesia's API accepted the write (Tania, Dec 5 2026: "a synchronized indicator
+  // must represent a verified successful synchronization" -- a 200 here is NOT that). Read it back and compare
+  // before this is allowed to be called VERIFIED. Three distinct outcomes from here, per the CSO's Dec 6 2026
+  // clarification: the read-back GET itself can fail (UNVERIFIED -- we can't confirm either way), or it can
+  // succeed and match (VERIFIED), or succeed and NOT match (DRIFTED -- a confirmed mismatch, not a guess).
+  let verified = false, readBackCompleted = false, providerResponse = "PATCH 200";
   try {
     const vg = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
+    providerResponse = "PATCH 200, verify GET " + vg.status;
     if (vg.ok) {
       const vd = await vg.json();
       const live = String(((vd.config || (vd.agent && vd.agent.config)) || {}).instructions || "");
       verified = live === next;
+      readBackCompleted = true;
     }
-  } catch (e) {}
+  } catch (e) { providerResponse = "PATCH 200, verify GET threw: " + String((e && e.message) || e); }
   await recordPromptVersion(key, next, { verified, agent });
-  return (verified ? "updated (verified)" : "updated (UNVERIFIED -- re-check next run, do not trust as synced)") + (check.overTarget ? " -- " + check.reason : "");
+  const state = verified ? SYNC_STATE.VERIFIED : (readBackCompleted ? SYNC_STATE.DRIFTED : SYNC_STATE.UNVERIFIED);
+  const reason = verified
+    ? check.reason
+    : readBackCompleted
+      ? "Cartesia accepted the PATCH (200 OK) but the live instructions read back do not match what was sent -- treat as UNSYNCED, not as a local-save-is-enough false positive"
+      : "Cartesia accepted the PATCH (200 OK) but the verification read could not be completed -- the write may have succeeded, this is not a confirmed mismatch, just an unconfirmed one";
+  const entry = await recordPromptCheck(key, { ...check, ok: verified, state, reason, providerResponse });
+  await notifySyncProblemChange(key, entry);
+  const label = verified ? "updated (verified)" : state === SYNC_STATE.DRIFTED ? "updated (DRIFTED -- confirmed mismatch, re-check)" : "updated (UNVERIFIED -- could not confirm, re-check next run)";
+  return label + (check.overTarget ? " -- " + check.reason : "");
 }
 const syncRachelRules = (agent) => syncBlock(agent, RULES_START, RULES_END, RACHEL_RULES);
 // Rachel's opening line (Cartesia initial_message). Tania, Nov 6: no "virtual assistant" in the greeting, ever.

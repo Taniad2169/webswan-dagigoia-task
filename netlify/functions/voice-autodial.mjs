@@ -10,6 +10,7 @@ import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
 import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
+import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
@@ -304,7 +305,11 @@ export default async () => {
           agent_id: aid, from_number_id: pick.id,
           outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
             dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating ? lead.task : "none")) : floating ? lead.task : "none",
-            ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}) } }],
+            ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
+            // CSO directive, Dec 6 2026, item #4: this is George's real calling path (the scheduled auto-dialer,
+            // not just a manual call from Voice Studio) -- same spanish_script dynamic variable as voice-calls.mjs's
+            // manual "start" action must be sent here too, or every autodialed George call would be missing it.
+            ...(name === "george" ? { spanish_script: GEORGE_SPANISH_SCRIPT } : {}) } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10
         })
       });
