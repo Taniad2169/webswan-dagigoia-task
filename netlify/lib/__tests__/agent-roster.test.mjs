@@ -79,3 +79,18 @@ test("the intended caller roster has exactly one entry per real backend agent, J
   assert.equal(callers.length, 6);
   assert.deepEqual(new Set(callers.map(agentKeyOf)), new Set(CALLER_KEYS));
 });
+
+// Tania/CEO, Dec 6 2026, found live: an outbound practice call for the "Rachel" card was opening with her
+// INBOUND receptionist greeting ("This is Rachel Bennett, how can I help you") because, with no explicit
+// agentKey, agentKeyOf() fell back to the first word of her name ("rachel") -- which voice-calls.mjs treats as
+// her inbound-only identity (greets the instant the line connects, never waits for a human -- see its
+// inboundOnly list: rachel/sebastien/rebeccain). "rachelout" is her real outbound appointment-setting identity
+// (silent until a human speaks first, same as every other outbound caller), already a distinct key in
+// voice-calls.mjs's AGENTS list and its agent_update_all default roster -- this is the one the practice-call
+// card must route to, same pattern as "Rebecca (Inbound)" -> "rebeccain" above. The fix: voice-studio/index.html's
+// Rachel STARTERS entry now carries agentKey: 'rachelout'.
+test("Rachel's practice-call card routes to her OUTBOUND identity (rachelout), never her inbound-only one (rachel)", () => {
+  const rachelCard = { id: "6", name: "Rachel", agentKey: "rachelout" };
+  assert.equal(agentKeyOf(rachelCard), "rachelout");
+  assert.notEqual(agentKeyOf(rachelCard), "rachel");
+});

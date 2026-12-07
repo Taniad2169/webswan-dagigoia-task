@@ -131,6 +131,25 @@ for (const key of ["jenna", "rebecca"]) {
   });
 }
 
+// CEO, Dec 6 2026: Jonathan's script grew (identity check, small talk, both analogies made mandatory) to fix
+// "he didn't even know why he was calling" and "if they say anything, tell them when Rachel booked this" --
+// guard against that growth (or any future addition) silently pushing him over Cartesia's hard cap.
+test("withPhoneRules() rebuild for jonathan stays under the hard cap after the Dec 6 2026 identity-check/small-talk/mandatory-analogies addition", () => {
+  const full = withPhoneRules(CALL_BLOCKS.jonathan.join("\n\n"), "jonathan");
+  const check = validateAssembledPrompt(full, { agentKey: "jonathan" });
+  assert.equal(check.overHardCap, false, "jonathan must never exceed the hard cap: " + check.reason);
+  assert.equal(check.ok, true);
+});
+
+test("Jonathan's script confirms identity first, references when Rachel booked the appointment if questioned, and makes both analogies mandatory", () => {
+  const [, scriptSrc] = CALL_BLOCKS.jonathan;
+  assert.ok(/is this \{\{lead_name\}\}/i.test(scriptSrc), "must ask for the specific person Rachel booked with, by name, before anything else");
+  assert.ok(/\{\{appointment_set_at\}\}/.test(scriptSrc), "must reference the real booking-time variable, not a vague/invented timeframe");
+  assert.ok(/question who booked this|don't recall/i.test(scriptSrc), "must handle the person questioning or not recalling the booking");
+  assert.ok(/small talk/i.test(scriptSrc), "must do a little small talk before the findings presentation");
+  assert.ok(/ADA analogy -- MANDATORY/.test(scriptSrc) && /privacy analogy -- MANDATORY/.test(scriptSrc), "both analogies must be mandatory for Jonathan, not conditional");
+});
+
 // CSO directive, Dec 6 2026, George's Spanish acceptance test: George's own full-rebuild size was never
 // guarded by a test like the one above for jenna/rebecca. Tonight's real-call corrections (website, lead_name,
 // Spanish-lock, screening/goodbye rules) pushed a from-scratch rebuild of George from 28,625 to 32,733 chars --

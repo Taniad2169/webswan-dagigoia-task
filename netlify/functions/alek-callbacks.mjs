@@ -15,6 +15,7 @@ import { leadMemoryText } from "../lib/lead-memory.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 import { STATE_TZ } from "../lib/cal.mjs";
+import { appointmentSetAtPhrase } from "../lib/rachel-pipeline.mjs";
 
 // Tania, Nov 14: trimmed off Saturday (the internal rule below already rejected every Saturday wake-up anyway,
 // so that was pure wasted credit) and the cron now stops waking at 8 PM Eastern instead of running past it.
@@ -71,11 +72,16 @@ export default async () => {
       : ""; // Jonathan isn't floating/tasked -- he runs his own fixed script and reads {{findings}} directly, set below.
     // Jonathan's whole call is going over the real findings Rachel/Jenna entered when they booked this -- never "none listed" for him.
     const findings = who === "jonathan" ? (String(c.script || "").trim() || "none listed") : "none listed";
+    // CEO, Dec 6 2026, her exact want: Jonathan confirms the person Rachel set the appointment with first, and
+    // if they question it or don't recall, he tells them WHEN Rachel actually set it up (yesterday, last week,
+    // whenever it really was) -- never a made-up timeframe. c.createdAt is the real moment Rachel's "book" tool
+    // wrote this callback (voice-tools.mjs), so this is the true answer, not a guess.
+    const appointmentSetAt = who === "jonathan" ? appointmentSetAtPhrase(c.createdAt) : "";
     try {
       const r = await fetch(API + "/agents/calls", { method: "POST", headers: { Authorization: "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_CREATE, "Content-Type": "application/json" },
         body: JSON.stringify({ agent_id: aid, from_number_id: who === "jenna" ? fromJenna : from,
           outbound_calls: [{ to_number: to, metadata: { leadId: c.id, lead: c.name || "", business: c.business || "", campaign: who === "jenna" ? "Jenna: lead from Tania" : "Jonathan: compliance review callback", by: "callback-calendar" },
-            dynamic_variables: { lead_id: c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
+            dynamic_variables: { lead_id: c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, appointment_set_at: appointmentSetAt, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10 }) });
       const d = await r.json().catch(() => ({})); const c0 = (d.calls || [])[0] || {};
       if (!r.ok || !c0.agent_call_id) { c.status = "error"; c.note = String(d.message || d.error || ("HTTP " + r.status)).slice(0, 160); continue; }

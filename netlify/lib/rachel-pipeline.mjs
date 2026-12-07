@@ -18,6 +18,25 @@ const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b
 export const titleOf = (c) => `**${c.name ? c.name + " — " : ""}${c.business || c.email || "Prospect"}**`;
 export const ptTime = (iso) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
 
+// CEO, Dec 6 2026, her exact want: if a prospect questions Jonathan or doesn't recall the appointment, "he
+// will tell them yesterday, last week, whenever Rachel set the appointment for him" -- a natural phrase, not a
+// made-up one, so it has to come from the real booking record (voice-tools.mjs's "book" action writes
+// callbacks[].createdAt the instant Rachel's live call actually books it). Used as the {{appointment_set_at}}
+// dynamic variable on Jonathan's real callback call (alek-callbacks.mjs). Pacific time, same zone as the rest
+// of this pipeline, so "today"/"yesterday" line up with when Rachel actually worked, not server UTC.
+export function appointmentSetAtPhrase(createdAtIso, now = new Date()) {
+  if (!createdAtIso) return "a little while back";
+  const created = new Date(createdAtIso);
+  if (isNaN(created)) return "a little while back";
+  const day = (d) => { const [m, dd, y] = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).split("/").map(Number); return Date.UTC(y, m - 1, dd); };
+  const diffDays = Math.round((day(now) - day(created)) / 864e5);
+  if (diffDays <= 0) return "earlier today";
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return "on " + new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "long" }).format(created);
+  if (diffDays < 14) return "last week";
+  return "a little while back";
+}
+
 // Next Monday-Thursday at 8:00 AM Pacific (Rachel's follow-ups never run on Friday or the weekend -- Tania's rule).
 export function nextRachelSlot(from = new Date()) {
   const la = (d, o) => new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/Los_Angeles" }, o)).format(d);
