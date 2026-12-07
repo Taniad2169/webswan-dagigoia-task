@@ -351,3 +351,16 @@ test("George's three 'ask if available' lines (HOW, English script, Spanish scri
   assert.ok(scriptSrc.includes("{{lead_name}}"), "George's English SCRIPT line 2 must reference {{lead_name}}");
   assert.ok(GEORGE_SPANISH_SCRIPT.includes("{{lead_name}}") || scriptSrc.includes("{{lead_name}}"), "the ask-if-available line must carry {{lead_name}} through to the Spanish script too");
 });
+
+// CEO directive, Dec 7 2026, exact dictated wording: if Rachel can't find a day for Jonathan, she must push the
+// HIPAA/ADA/cookie-privacy state-regulation heads-up before letting the call end, then pivot to whoever handles
+// compliance -- "her job IS to get an appointment," not just to reach the named doctor/attorney.
+test("Rachel's outbound script pushes a mandatory urgency heads-up and compliance-person pivot when no day can be found", () => {
+  const [, rachelOutScript] = CALL_BLOCKS.rachelout;
+  assert.ok(/THEY CAN'T FIND A DAY FOR HIM/i.test(rachelOutScript), "must have an explicit trigger for the no-available-day case");
+  assert.ok(/heads-up/i.test(rachelOutScript) && /HIPAA, ADA and cookie privacy/i.test(rachelOutScript), "must carry the exact state-regulation heads-up line");
+  assert.ok(/who handles compliance for your practice\/firm/i.test(rachelOutScript), "must pivot to asking who handles compliance, not just give up");
+  const dayTriggerIndex = rachelOutScript.search(/THEY CAN'T FIND A DAY FOR HIM/i);
+  const perfectScheduledIndex = rachelOutScript.search(/Perfect\. I have you scheduled/i);
+  assert.ok(dayTriggerIndex >= 0 && perfectScheduledIndex > dayTriggerIndex, "the urgency escalation must come before the booking close, not after");
+});

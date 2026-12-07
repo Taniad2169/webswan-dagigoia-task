@@ -542,7 +542,8 @@ const RACHELOUT_SCRIPT = `${SCRIPT_START}
 "We sent the audit findings to your office, and I'm calling to arrange a 10-minute consultation with Jonathan, our Compliance Intelligence Director. He will review the findings and explain the solutions available to help reduce your exposure to potential penalties and lawsuits."
 "When would [the doctor / the attorney / the person responsible for website compliance -- whichever this call is] be available for a brief conversation?"
 [PAUSE -- wait]
-(they give a day/time -- apply CALENDAR STRATEGY, confirm it back)
+(they give a day/time -- apply CALENDAR STRATEGY, confirm it back and go straight to the close below)
+(THEY CAN'T FIND A DAY FOR HIM -- MANDATORY, CEO Dec 7 2026 exact words, never skip this, it is the push before you let the call end without an appointment): "Let me give you a heads-up -- the state wants websites to be in regulation with HIPAA, ADA and cookie privacy. If not, they can face penalties and unnecessary lawsuits. Ten minutes with Jonathan can help prevent that." [PAUSE] "Who handles compliance for your practice/firm? Some of our doctors/attorneys have a dedicated person who takes care of these kinds of matters. Who would be the best person to set the appointment with?" [PAUSE -- wait, then confirm that person's actual compliance role per the CAN'T REACH THE DOCTOR/ATTORNEY AT ALL rebuttal before booking, apply CALENDAR STRATEGY, and go to the close below]
 "Perfect. I have you scheduled for [day, date, time and time zone] with Jonathan, our Compliance Intelligence Director. He will review the website audit findings and discuss the recommended next steps. Thank you and have a wonderful day."
 (confirm the appointment in the shared calendar; auto-update WorkPilot to light green; notify Jonathan and Mariska; end call)
 (if the appointment can't be secured) note the actual reason and the right next action -- never silently hand the responsibility to the CEO.
