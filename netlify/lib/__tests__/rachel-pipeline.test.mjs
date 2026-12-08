@@ -65,3 +65,9 @@ test("appointmentTimePhrase: missing or invalid timestamp never throws, falls ba
   assert.equal(appointmentTimePhrase("", NOW), "");
   assert.equal(appointmentTimePhrase("not a date", NOW), "");
 });
+
+import { isMetaRefusal } from "../rachel-pipeline.mjs";
+test("isMetaRefusal: catches the Dec 8 draft text, passes a real finding", () => {
+  assert.ok(isMetaRefusal("No specific finding about Family Dental Healthcare's own site at drcerio.com was provided to me for this email, so I can't name one without inventing it. Paragraph 2 needs a real, measured finding."));
+  assert.ok(!isMetaRefusal("Your site loads Google Analytics and a Facebook pixel before any visitor consents, and 7 images have no alt text."));
+});

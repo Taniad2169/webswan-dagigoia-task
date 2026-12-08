@@ -480,8 +480,15 @@ Paragraph 2 is 1 to 3 plain sentences naming the one real, specific thing found 
 Never generic, never invented, never a statute number, dollar figure, case name or link you cannot confirm, no headers, no greeting, no sign-off. Output just the paragraph.`;
     const a = await askAI(brainFor(s, "linda"), AGENTS.linda.system, [{ role: "user", content: ask }], 400);
     const out = stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).trim().slice(0, 900);
-    return /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i.test(out) ? "" : out;
+    return /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i.test(out) || isMetaRefusal(out) ? "" : out;
   } catch (e) { return ""; }
+}
+
+// Dec 8 2026: a model with no findings to work from wrote "No specific finding ... was provided to me ... Paragraph 2
+// needs a real, measured finding" INTO the email body, and Eva saved it as a draft. A paragraph that talks about
+// its own inputs is never email copy -- treat it as "no paragraph" so the job stays pending instead.
+export function isMetaRefusal(t) {
+  return /\b(?:no specific finding|(?:was|were) (?:not )?provided to me|wasn['\u2019]t provided|not provided to me|I can['\u2019]?t name|without inventing|paragraph 2 needs|needs a real,? measured|pulled from a sentinel|as an ai\b|I (?:don['\u2019]t|do not) have (?:any )?(?:specific )?(?:finding|information|data))/i.test(String(t || ""));
 }
 
 // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action
