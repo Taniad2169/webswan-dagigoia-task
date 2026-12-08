@@ -505,7 +505,8 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
   // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action
   // together in the exact order Tania asked for. No markdown headers; three plain paragraphs.
   // Dec 8 2026: fixed template A/B/C (paragraphs 1 and 3 word for word) + paragraph 2 from Jonathan (falls back to Sebastien's own findings paragraph).
-  const p2 = lawPara || (sebOut && sebOut.findings) || "";
+  const sf = String((sebOut && sebOut.findings) || "").trim();
+  const p2 = lawPara || (isMetaRefusal(sf) ? "" : sf);
   const built = buildComplianceBody(c, p2, linksEmailBlock(c.links));
   const body = built.body;
   return { subject: (sebOut && sebOut.subject) || ("A quick note about " + (c.business || "your website")), body };

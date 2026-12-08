@@ -766,11 +766,12 @@ async function lavenderQueue() {
       // rachelFollowupScript for this lead over its own auto-generated one, instead of silently overriding it
       // (CEO's operating vision, Dec 4, item #6).
       const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind, leadId: pkg.id || "", links: pkg.links || [] };
-      const [sebOut, lawPara] = await Promise.all([sebastienEmailAndScript(c), kind === "advertising" ? Promise.resolve("") : jonathanParagraphTwo(c)]);
+      // Dec 8 2026 (Tania): the email templates are Sebastien's -- he writes paragraph 2 from his own live site inspection; Jonathan is not part of this email.
+      const sebOut = await sebastienEmailAndScript(c), lawPara = "";
       const assembled = assembleLavenderEmail(c, sebOut, lawPara);
-      if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien and Jonathan couldn't produce enough content for this one yet");
+      if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien couldn't produce enough content for this one yet");
       // Dec 8 2026: the fixed template paragraphs make the body long on their own, so require a real paragraph 2 (Jonathan's or Sebastien's findings) -- never email a template with a hole in the middle.
-      if (kind !== "advertising" && !String(lawPara || (sebOut && sebOut.findings) || "").trim()) throw new Error("Neither Jonathan nor Sebastien could write paragraph 2 (the AI models may be out of credits) -- still pending");
+      if (kind !== "advertising" && !String(lawPara || (sebOut && sebOut.findings) || "").trim()) throw new Error("Sebastien could not write paragraph 2 (his AI model may be out or the site could not be inspected) -- still pending");
       await st.setJSON("evaq-" + it.id, {
         to: pkg.to, practice: pkg.practice, contact: pkg.contact, phone: pkg.phone, state: pkg.state, website: pkg.website,
         findings: pkg.findings, notes: pkg.social || "", subject: assembled.subject, body: assembled.body,

@@ -28,6 +28,6 @@ test("falls back to Sebastien's findings for paragraph 2 only when Jonathan's is
   assert.ok(r.body.includes("SEB FINDINGS"));
 });
 test("the queue refuses to email a template with no paragraph 2", () => {
-  assert.match(fs.readFileSync(new URL("../team-jobs.mjs", import.meta.url), "utf8"), /Neither Jonathan nor Sebastien could write paragraph 2/);
+  assert.match(fs.readFileSync(new URL("../team-jobs.mjs", import.meta.url), "utf8"), /Sebastien could not write paragraph 2/);
   assert.equal(buildComplianceBody({ note: "" }, "").body.includes("\n\n\n"), false);
 });
