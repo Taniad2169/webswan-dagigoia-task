@@ -33,13 +33,13 @@ test("Jenna: NY/NJ/PA/CT greeting wording is untouched", () => {
 });
 
 test("Jenna: Tania's Dec 7 doctor script is word-for-word in her baseline, per-call task and must-say block", () => {
-  const DOC_CLOSE = "Rebecca will be calling to set an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Have a great day.";
+  const DOC_CLOSE = "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day.";
   const REBUT = "Plaintiff firms now run automated scans on doctors' websites. They look for two things: accessibility barriers on appointment booking and patient forms, and tracking pixels on appointment pages. Under HIPAA that can count as PHI (protected health information). The pixel issue is the bigger one for doctors.";
   const flat = (x) => x.replace(/\s+/g, " ");
   assert.ok(flat(CALL_BLOCKS.jenna[1]).includes(DOC_CLOSE), "baseline script close");
   assert.ok(flat(CALL_BLOCKS.jenna[2] || CALL_BLOCKS.jenna.join(" ")).includes(REBUT), "baseline rebuttal");
   assert.ok(flat(JENNA_COMPLIANCE_TASK).includes(DOC_CLOSE), "per-call task close");
-  assert.ok(flat(JENNA_COMPLIANCE_TASK).includes("I need the best email to send the audit report concerning HIPAA and ADA"), "per-call task email ask");
+  assert.ok(flat(JENNA_COMPLIANCE_TASK).includes("I just need the best email to send the doctor the audit report concerning HIPAA, ADA and cookie privacy compliance"), "per-call task email ask");
   const ms = read("../../functions/rachel-after-call.mjs");
   assert.ok(ms.includes(DOC_CLOSE) && ms.includes('name === "Jenna" ?'), "MUST-SAY closing is Jenna-specific");
   assert.ok(!/office administrator/.test(jenna), "doctor-or-administrator question gone from Jenna");
