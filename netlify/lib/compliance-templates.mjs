@@ -27,3 +27,15 @@ export async function verifyLinks(text, fetchFn = fetch) {
 export function buildComplianceBody(c, p1, p2, linksBlock = "") {
   return { body: [String(p1 || "").trim(), String(p2 || "").trim(), p3For(c), linksBlock].filter(Boolean).join("\n\n") };
 }
+
+// Perplexity answers come back as text with [1] [2] markers plus a "Sources:" list appended by askAI (team.mjs). The email
+// must carry real clickable links, never the markers or the raw list: turn each [n] into a markdown link to the n-th source,
+// drop markers with no matching source, and cut the Sources list off.
+export function linkifyCitations(raw) {
+  const text = String(raw || "");
+  const si = text.search(/\n\s*Sources:\s*\n/);
+  const body = si >= 0 ? text.slice(0, si) : text;
+  const block = si >= 0 ? text.slice(si) : "";
+  const srcs = [...block.matchAll(/^\s*-\s+(.*?)\s+\((https?:\/\/[^\s)]+)\)\s*$/gm)].map((m) => ({ title: m[1].replace(/[\[\]()]/g, "").slice(0, 60) || "source", url: m[2] }));
+  return body.replace(/\s?\[(\d{1,2})\](?!\()/g, (m, n) => (srcs[n - 1] ? ` [${srcs[n - 1].title}](${srcs[n - 1].url})` : "")).trim();
+}

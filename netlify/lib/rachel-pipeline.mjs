@@ -10,7 +10,7 @@ import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, getSettings, addMessages, readSite } from "./team.mjs";
 import { leadMemoryText } from "./lead-memory.mjs";
 import { getDoc } from "./workpilot-firestore.mjs";
-import { buildComplianceBody, verifyLinks } from "./compliance-templates.mjs";
+import { buildComplianceBody, verifyLinks, linkifyCitations } from "./compliance-templates.mjs";
 
 const vs = () => getStore({ name: "voice-studio", consistency: "strong" });
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
@@ -483,7 +483,7 @@ export async function lawParagraphWithLinks(c, checkFetch) {
 Cover, in 3 to 5 plain, warm-but-direct sentences: the specific ${c.state || ""} state and federal rules a ${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "law firm" : "medical practice"} website must follow (ADA/WCAG accessibility, state privacy and cookie rules${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "" : ", and HIPAA"}), the real penalty for not complying, and a real lawsuit or enforcement action in ${c.state || "that state"} that shows it actually happens.
 Every claim needs a clickable markdown source link [text](https://...) to a real government, court or legal-reference page so the reader can verify it themselves. Use ONLY links you actually found; never invent a statute, dollar figure, case or URL. Output just the paragraph.`;
     const a = await askAI(provider, AGENTS.sebastien.system, [{ role: "user", content: ask }], 700);
-    const out = stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).trim().slice(0, 1800);
+    const out = stripTeamRelay(linkifyCitations(String((a && a.text) || "").replace(/```[a-z]*|```/g, ""))).trim().slice(0, 2200);
     if (!out || /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b/i.test(out) || isMetaRefusal(out)) return { text: "", why: "no usable paragraph" };
     const v = await verifyLinks(out, checkFetch);
     return v.ok ? { text: out, why: "" } : { text: "", why: v.why };

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { P3_DOCTOR, P3_FIRM, p3For, extractUrls, verifyLinks, buildComplianceBody } from "../compliance-templates.mjs";
+import { linkifyCitations, P3_DOCTOR, P3_FIRM, p3For, extractUrls, verifyLinks, buildComplianceBody } from "../compliance-templates.mjs";
 import { assembleLavenderEmail } from "../rachel-pipeline.mjs";
 
 test("paragraph 3 says Rebecca calls to set the appointment; Sebastien's brain carries the same words", () => {
@@ -38,4 +38,10 @@ test("the queue refuses to draft without paragraph 1 links or paragraph 2", () =
   assert.match(src, /could not prepare paragraph 1 with verified source links/);
   assert.match(src, /Sebastien could not write paragraph 2/);
   assert.equal(buildComplianceBody({ business: "X" }, "", "").body.includes("\n\n\n"), false);
+});
+test("Perplexity citations: [n] markers become real links and the Sources list is cut", () => {
+  const raw = "California requires access [1] and fines apply [2]. Lawsuits are common [3].\n\nSources:\n- ADA.gov (https://www.ada.gov/web) \n- CA Civil Code (https://leginfo.legislature.ca.gov/x)";
+  const out = linkifyCitations(raw);
+  assert.ok(out.includes("[ADA.gov](https://www.ada.gov/web)") && out.includes("[CA Civil Code](https://leginfo.legislature.ca.gov/x)"));
+  assert.ok(!/Sources:|\[3\]|\[1\]/.test(out), out);
 });
