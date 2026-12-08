@@ -37,5 +37,8 @@ export function linkifyCitations(raw) {
   const body = si >= 0 ? text.slice(0, si) : text;
   const block = si >= 0 ? text.slice(si) : "";
   const srcs = [...block.matchAll(/^\s*-\s+(.*?)\s+\((https?:\/\/[^\s)]+)\)\s*$/gm)].map((m) => ({ title: m[1].replace(/[\[\]()]/g, "").slice(0, 60) || "source", url: m[2] }));
-  return body.replace(/\s?\[(\d{1,2})\](?!\()/g, (m, n) => (srcs[n - 1] ? ` [${srcs[n - 1].title}](${srcs[n - 1].url})` : "")).trim();
+  let out = body.replace(/\s?\[(\d{1,2})\](?!\()/g, (m, n) => (srcs[n - 1] ? ` [${srcs[n - 1].title}](${srcs[n - 1].url})` : "")).trim();
+  // No inline markers came back but real sources did: attach the top ones so the reader can still verify (the link check runs after this).
+  if (!/https?:\/\//.test(out) && srcs.length) out += " You can verify this yourself: " + srcs.slice(0, 3).map((x) => `[${x.title}](${x.url})`).join(", ") + ".";
+  return out;
 }

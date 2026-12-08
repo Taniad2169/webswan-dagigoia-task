@@ -1339,7 +1339,10 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
     const msg = (j.output || []).find((x) => x.type === "message") || {};
     const text = (msg.content || []).filter((c) => c.type === "output_text").map((c) => c.text || "").join("");
     const sources = (j.output || []).find((x) => x.type === "search_results");
-    const cites = sources && sources.results && sources.results.length ? "\n\nSources:\n" + sources.results.slice(0, 8).map((s) => "- " + s.title + " (" + s.url + ")").join("\n") : "";
+    // Dec 8 2026: the answer's own inline citations (annotations) can carry the URLs even when no separate search_results block comes back.
+    const annotated = (msg.content || []).flatMap((c) => c.annotations || []).filter((x) => x && x.url).map((x) => ({ title: x.title || x.url, url: x.url }));
+    const merged = [...((sources && sources.results) || []).map((x) => ({ title: x.title, url: x.url })), ...annotated].filter((x, i, arr) => x.url && arr.findIndex((y) => y.url === x.url) === i);
+    const cites = merged.length ? "\n\nSources:\n" + merged.slice(0, 8).map((s) => "- " + String(s.title || s.url).replace(/[()]/g, "") + " (" + s.url + ")").join("\n") : "";
     return { text: (text || "") + cites, provider: p };
   }
   if (p === "gemini") {

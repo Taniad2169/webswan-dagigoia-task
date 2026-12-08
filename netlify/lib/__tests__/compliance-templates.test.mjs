@@ -45,3 +45,7 @@ test("Perplexity citations: [n] markers become real links and the Sources list i
   assert.ok(out.includes("[ADA.gov](https://www.ada.gov/web)") && out.includes("[CA Civil Code](https://leginfo.legislature.ca.gov/x)"));
   assert.ok(!/Sources:|\[3\]|\[1\]/.test(out), out);
 });
+test("Perplexity with no inline markers: top sources are attached as real links", () => {
+  const out = linkifyCitations("Georgia requires accessible sites and fines apply.\n\nSources:\n- ADA.gov (https://www.ada.gov/web)\n- Justia (https://law.justia.com/x)");
+  assert.ok(out.includes("[ADA.gov](https://www.ada.gov/web)") && !/Sources:/.test(out), out);
+});
