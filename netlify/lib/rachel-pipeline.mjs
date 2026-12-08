@@ -485,7 +485,7 @@ export async function lawParagraphWithLinks(c, checkFetch) {
     const ask = `MANDATORY: write paragraph 1 -- the opening -- of Tania's compliance outreach email to ${c.business || "this practice"} in ${c.state || "their state"}.
 Cover, in 3 to 5 plain, warm-but-direct sentences: the specific ${c.state || ""} state and federal rules a ${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "law firm" : "medical practice"} website must follow (ADA/WCAG accessibility, state privacy and cookie rules${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "" : ", and HIPAA"}), the real penalty for not complying, and a real lawsuit or enforcement action in ${c.state || "that state"} that shows it actually happens.
 Every claim needs a clickable markdown source link [text](https://...) to a real government, court or legal-reference page so the reader can verify it themselves. Use ONLY links you actually found; never invent a statute, dollar figure, case or URL. Output just the paragraph.`;
-    const a = await askAI(provider, AGENTS.sebastien.system, [{ role: "user", content: ask }], 700);
+    const a = await askAI(provider, "You are a compliance research writer for WebSwan. Search the live web now, yourself, and write the requested paragraph from what you find, with real source links. Never say you lack research or will ask someone else; never describe your own process.", [{ role: "user", content: ask }], 700);
     const rawText = String((a && a.text) || "");
     const out = stripTeamRelay(linkifyCitations(rawText.replace(/```[a-z]*|```/g, ""))).trim().slice(0, 2200);
     if (!out || /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b/i.test(out) || isMetaRefusal(out)) return { text: "", why: "no usable paragraph" };
@@ -513,7 +513,7 @@ Never generic, never invented, never a statute number, dollar figure, case name 
 // needs a real, measured finding" INTO the email body, and Eva saved it as a draft. A paragraph that talks about
 // its own inputs is never email copy -- treat it as "no paragraph" so the job stays pending instead.
 export function isMetaRefusal(t) {
-  return /\b(?:no specific finding|(?:was|were) (?:not )?provided to me|wasn['\u2019]t provided|not provided to me|I can['\u2019]?t name|without inventing|paragraph 2 needs|needs a real,? measured|pulled from a sentinel|as an ai\b|I (?:don['\u2019]t|do not) have (?:any )?(?:specific )?(?:finding|information|data))/i.test(String(t || ""));
+  return /\b(?:I don['\u2019]?t yet have|I(?:['\u2019]m| am) asking Eva|run the real lookup|live research|I won['\u2019]t invent|per my own rules|no specific finding|(?:was|were) (?:not )?provided to me|wasn['\u2019]t provided|not provided to me|I can['\u2019]?t name|without inventing|paragraph 2 needs|needs a real,? measured|pulled from a sentinel|as an ai\b|I (?:don['\u2019]t|do not) have (?:any )?(?:specific )?(?:finding|information|data))/i.test(String(t || ""));
 }
 
 // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action

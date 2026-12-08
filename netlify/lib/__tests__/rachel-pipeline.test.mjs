@@ -71,3 +71,9 @@ test("isMetaRefusal: catches the Dec 8 draft text, passes a real finding", () =>
   assert.ok(isMetaRefusal("No specific finding about Family Dental Healthcare's own site at drcerio.com was provided to me for this email, so I can't name one without inventing it. Paragraph 2 needs a real, measured finding."));
   assert.ok(!isMetaRefusal("Your site loads Google Analytics and a Facebook pixel before any visitor consents, and 7 images have no alt text."));
 });
+
+test("isMetaRefusal catches Sebastien's 'I don't yet have live research' paragraph", async () => {
+  const { isMetaRefusal } = await import("../rachel-pipeline.mjs");
+  assert.equal(isMetaRefusal("I don't yet have live research pulled for New York specifically — and per my own rules I won't invent a statute. So I'm asking Eva to run the real lookup now."), true);
+  assert.equal(isMetaRefusal("New York requires accessible websites under the ADA [ADA.gov](https://www.ada.gov/web)."), false);
+});

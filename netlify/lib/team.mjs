@@ -1332,8 +1332,10 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
     // query at most; raise PERPLEXITY_EFFORT in Netlify if a specific job ever needs deeper research.
     const effort = process.env.PERPLEXITY_EFFORT || "fast";
     const input = system + "\n\n" + messages.map((m) => (m.role === "assistant" ? "Assistant: " : "User: ") + m.content).join("\n\n");
-    r = await fetch("https://api.perplexity.ai/v1/agent", { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ effort, input }) });
+    // Dec 8 2026: a "fast" answer with no search tool came back with no sources (the compliance paragraph had no links), so ask for web search explicitly; if the API rejects the tools field, retry exactly as before.
+    const callPplx = (body) => fetch("https://api.perplexity.ai/v1/agent", { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    r = await callPplx({ effort, input, tools: [{ type: "web_search" }] });
+    if (!r.ok && r.status >= 400 && r.status < 500) r = await callPplx({ effort, input });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("Perplexity: " + ((j.error && (j.error.message || j.error)) || r.status));
     const msg = (j.output || []).find((x) => x.type === "message") || {};
