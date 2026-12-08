@@ -33,7 +33,7 @@ test("Jenna: NY/NJ/PA/CT greeting wording is untouched", () => {
 });
 
 test("Jenna: Tania's Dec 7 doctor script is word-for-word in her baseline, per-call task and must-say block", () => {
-  const DOC_CLOSE = "Rebecca will be calling to set an appointment with the doctor and Jonathan, our Compliance Intelligence Director, to go over the findings and find the solution to avoid any lawsuit or state penalty. Have a great rest of your day.";
+  const DOC_CLOSE = "Rebecca will be calling to set an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Have a great day.";
   const REBUT = "Plaintiff firms now run automated scans on doctors' websites. They look for two things: accessibility barriers on appointment booking and patient forms, and tracking pixels on appointment pages. Under HIPAA that can count as PHI (protected health information). The pixel issue is the bigger one for doctors.";
   const flat = (x) => x.replace(/\s+/g, " ");
   assert.ok(flat(CALL_BLOCKS.jenna[1]).includes(DOC_CLOSE), "baseline script close");

@@ -300,7 +300,7 @@ const JENNA_SCRIPT = `${SCRIPT_START}
 2. "Is Dr. {{lead_name}} available?" (or "Is the doctor available?" if {{lead_name}} is empty) [PAUSE -- whatever the answer, go to line 3]
 3. "I need the best email to send the audit report concerning HIPAA and ADA for the practice. What is the best email I can send the results to?" [PAUSE -- get the email, read it back naturally ("so that's jsmith at smithdental dot com, right?"), never spell it letter by letter]
 (if they do not give an email) the REBUTTAL, once, exactly as written in REBUTTALS: "Plaintiff firms now run automated scans on doctors' websites..." ending "What is the best email to send the report to?" [PAUSE]
-4. "Rebecca will be calling to set an appointment with the doctor and Jonathan, our Compliance Intelligence Director, to go over the findings and find the solution to avoid any lawsuit or state penalty. Have a great rest of your day." [PAUSE -- let them answer; see ENDING THE CALL]
+4. "Rebecca will be calling to set an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Have a great day." [PAUSE -- let them answer; see ENDING THE CALL]
 (if they say they're busy, with a patient, or can't talk) "Totally understand, I'll let you go -- have a great day." Then end the call.
 (if you hear the doctor retired, left, sold, or changed hands) "Oh, I'm sorry to hear that -- who's the doctor there now?" [PAUSE -- then continue the flow]
 ${SCRIPT_END}`;

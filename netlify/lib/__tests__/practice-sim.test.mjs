@@ -20,7 +20,7 @@ for (const a of SIM_AGENTS) {
 test("Jenna practice runs the real per-call doctor task and locked opening", () => {
   const p = buildSimPrompt("jenna", { kind: "doctor", leadName: "Dr. Patel", state: "CA", findings: "copyright 2019" }, liveBlocksFor("jenna"));
   assert.match(p, /Hi, this is Jenna\. How is it going\?/);
-  assert.match(p, /Rebecca will be calling to set an appointment with the doctor and Jonathan/);
+  assert.match(p, /Rebecca will be calling to set an appointment with Jonathan/);
 });
 test("attorney practice uses the attorney ADS script", () => {
   const p = buildSimPrompt("jenna", { kind: "attorney", leadName: "Ms. Lee", state: "GA" }, liveBlocksFor("jenna"));
