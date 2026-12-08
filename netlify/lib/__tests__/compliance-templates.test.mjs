@@ -13,7 +13,9 @@ test("template pick: A by default, C when something present is broken, B only wh
   assert.equal(pickComplianceTemplate({ note: "no accessibility tool, no banner" }), "A");
   assert.equal(pickComplianceTemplate({ note: "cookie banner has no reject-all option" }), "C");
   assert.equal(pickComplianceTemplate({ note: "accessibility widget is broken" }), "C");
-  assert.equal(pickComplianceTemplate({ note: "no banner", noCookieLaw: true }), "B");
+  assert.equal(pickComplianceTemplate({ note: "has a cookie banner, no accessibility tool" }), "B_ADA");
+  assert.equal(pickComplianceTemplate({ note: "has an accessibility widget but no cookie banner" }), "B_COOKIE");
+  assert.equal(pickComplianceTemplate({ note: "no cookie banner and no accessibility tool" }), "A");
   assert.equal(pickComplianceTemplate({ note: "no banner", state: "TX" }), "A", "never guess a state has no cookie law");
 });
 test("assembled compliance email = fixed P1 + Jonathan's paragraph 2 + fixed P3 (+ links), in that order", () => {
