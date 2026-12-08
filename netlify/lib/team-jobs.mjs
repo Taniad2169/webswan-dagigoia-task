@@ -772,7 +772,8 @@ async function lavenderQueue() {
       const assembled = assembleLavenderEmail(c, sebOut, lawPara);
       if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien couldn't produce enough content for this one yet");
       // Dec 8 2026: the fixed template paragraphs make the body long on their own, so require a real paragraph 2 (Jonathan's or Sebastien's findings) -- never email a template with a hole in the middle.
-      if (kind !== "advertising" && !lawPara) throw new Error("Sebastien could not prepare paragraph 1 with verified source links (" + (law.why || "unknown") + ") -- still pending, nothing was drafted");
+      if (kind !== "advertising" && !lawPara) throw new Error("Sebastien could not write paragraph 1 (" + (law.why || "no answer") + ") -- still pending, nothing was drafted");
+      if (kind !== "advertising" && !String((sebOut && sebOut.solution) || "").trim()) throw new Error("Sebastien could not write paragraph 3 -- still pending, nothing was drafted");
       if (kind !== "advertising" && !String((sebOut && sebOut.findings) || "").trim()) throw new Error("Sebastien could not write paragraph 2 (his AI model may be out or the site could not be inspected) -- still pending");
       await st.setJSON("evaq-" + it.id, {
         to: pkg.to, practice: pkg.practice, contact: pkg.contact, phone: pkg.phone, state: pkg.state, website: pkg.website,
@@ -784,7 +785,7 @@ async function lavenderQueue() {
       const eidx = ((await st.get("evaq-index", { type: "json" })) || []).filter((x) => x.id !== it.id);
       eidx.push({ id: it.id, practice: pkg.practice, to: pkg.to, status: "pending", at: new Date().toISOString() });
       await st.setJSON("evaq-index", eidx.slice(-400));
-      try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
+      try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${law.warn ? "\u26a0\ufe0f Check paragraph 1 links before sending: " + law.warn + "\n\n" : ""}${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
       // Dec 8 2026 (Tania): Jonathan is not part of this email -- no hand-off message to his chat.
       // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all prospect"
       // -- superseding the Dec 3 per-lead Mariska message that used to be right here. His own chat log two

@@ -10,7 +10,7 @@ import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, getSettings, addMessages, readSite } from "./team.mjs";
 import { leadMemoryText } from "./lead-memory.mjs";
 import { getDoc } from "./workpilot-firestore.mjs";
-import { buildComplianceBody, verifyLinks, linkifyCitations } from "./compliance-templates.mjs";
+import { verifyLinks, linkifyCitations } from "./compliance-templates.mjs";
 
 const vs = () => getStore({ name: "voice-studio", consistency: "strong" });
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
@@ -433,6 +433,7 @@ ${site || "(none)"}
 WRITE EXACTLY THIS FORMAT, plain text, no markdown headers, no asterisks:
 SUBJECT: a punchy, specific subject line under 70 characters naming their ACTUAL situation (a real finding or real risk from the inspection) -- never "free audit," "website audit report," or any generic compliance-sounding subject. It has to make a doctor or attorney actually open the email.
 FINDINGS: 2 to 3 warm, plain-English sentences naming EXACTLY 2 real compliance issues from the inspection above (never invent one, never more or fewer than 2) -- written as email prose Tania could paste straight into a message, not a bulleted list, like you're telling them what you personally noticed on their own site.
+SOLUTION: paragraph 3 of the email, 2 to 3 plain sentences in your own words: the findings and the solutions get gone over in a 10-minute appointment so they avoid any state penalty or lawsuit, and Rebecca (never Rachel, never Jonathan) will be calling to set that appointment with the doctor or the person in charge of compliance for their practice (the attorney or person in charge of compliance, for a law firm). No fixed wording -- write it naturally for THIS prospect.
 SCRIPT:
 Rebecca's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at ${c.business || "the practice"}. Spoken words in "quotes", silent directions in [brackets], [PAUSE] after each question. Open: "Hi, this is Rebecca with WebSwan." Goal: book a 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the full report and find a solution that prevents the state penalty and lawsuit risk -- that appointment, with him, is the ONLY goal of this call, never a generic callback and never Mariska's ad/SwanDesk pitch. Only mention findings written above. No legal advice, no invented prices or promises. End by confirming their name and thanking them.
 Keep the whole answer under 2,000 characters.`;
@@ -440,11 +441,13 @@ Keep the whole answer under 2,000 characters.`;
     const out = String((ans && ans.text) || "").replace(/```[a-z]*|```/g, "").replace(/\*\*/g, "").trim();
     if (out.length < 60) return await withDedicatedOverride(c, { subject: "", findings: "", script: "", brief: "", scan });
     const subjM = out.match(/SUBJECT:\s*([^\n]+)/i);
-    const findM = out.match(/FINDINGS:\s*([\s\S]*?)(?=\n\s*SCRIPT:|$)/i);
+    const findM = out.match(/FINDINGS:\s*([\s\S]*?)(?=\n\s*(?:SOLUTION|SCRIPT):|$)/i);
+    const solM = out.match(/SOLUTION:\s*([\s\S]*?)(?=\n\s*SCRIPT:|$)/i);
     const scriptI = out.search(/SCRIPT:/i);
     return await withDedicatedOverride(c, {
       subject: clean(subjM ? subjM[1] : "", 160),
       findings: clean(stripTeamRelay(findM ? findM[1] : ""), 900),
+      solution: clean(stripTeamRelay(solM ? solM[1] : ""), 700),
       script: clean(stripTeamRelay(scriptI >= 0 ? out.slice(scriptI + 7) : out), 1800),
       brief: (screen ? "CALLS (Sebastien's screening): " + screen + "\n" : "") + out.slice(0, 2400),
       scan
@@ -487,7 +490,9 @@ Every claim needs a clickable markdown source link [text](https://...) to a real
     const out = stripTeamRelay(linkifyCitations(rawText.replace(/```[a-z]*|```/g, ""))).trim().slice(0, 2200);
     if (!out || /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b/i.test(out) || isMetaRefusal(out)) return { text: "", why: "no usable paragraph" };
     const v = await verifyLinks(out, checkFetch);
-    return v.ok ? { text: out, why: "" } : { text: "", why: v.why + " [provider " + provider + ", " + out.length + " chars, " + (rawText.includes("Sources:") ? "sources list present" : "no sources list") + "]" };
+    if (v.ok) return { text: out, why: "" };
+    // Tania Dec 8 2026: Sebastien finds the rule online and links it himself; a link we could not confirm no longer blocks the draft -- it is flagged so she checks it before sending.
+    return { text: out, why: "", warn: v.why + " [provider " + provider + ", " + out.length + " chars, " + (rawText.includes("Sources:") ? "sources list present" : "no sources list") + "]" };
   } catch (e) { return { text: "", why: String(e.message || e).slice(0, 120) }; }
 }
 
@@ -525,10 +530,12 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
   // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action
   // together in the exact order Tania asked for. No markdown headers; three plain paragraphs.
   // Dec 8 2026: fixed template A/B/C (paragraphs 1 and 3 word for word) + paragraph 2 from Jonathan (falls back to Sebastien's own findings paragraph).
+  // Dec 8 2026 (Tania): no fixed templates -- Sebastien writes all three paragraphs himself (law with links, their findings, the solution/appointment with Rebecca).
   const sf = String((sebOut && sebOut.findings) || "").trim();
   const p2 = isMetaRefusal(sf) ? "" : sf;
-  const built = buildComplianceBody(c, lawPara, p2, linksEmailBlock(c.links));
-  const body = built.body;
+  const sol = String((sebOut && sebOut.solution) || "").trim();
+  const p3 = isMetaRefusal(sol) ? "" : sol;
+  const body = [String(lawPara || "").trim(), p2, p3, linksEmailBlock(c.links)].filter(Boolean).join("\n\n");
   return { subject: (sebOut && sebOut.subject) || ("A quick note about " + (c.business || "your website")), body };
 }
 
