@@ -17,7 +17,7 @@ test("rachelAllDoneReport: one message for the whole assigned batch, not per run
     askAI: async () => ({ text: "" }),
     brainFor: () => "claude",
     getSettings: async () => ({}),
-    readSite: async () => "",
+    readSite: async () => "", researchWeb: async () => "",
     AGENTS: {},
   } });
   const { rachelAllDoneReport } = await import("../../functions/rachel-followups.mjs");

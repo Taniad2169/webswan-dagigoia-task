@@ -77,3 +77,12 @@ test("isMetaRefusal catches Sebastien's 'I don't yet have live research' paragra
   assert.equal(isMetaRefusal("I don't yet have live research pulled for New York specifically — and per my own rules I won't invent a statute. So I'm asking Eva to run the real lookup now."), true);
   assert.equal(isMetaRefusal("New York requires accessible websites under the ADA [ADA.gov](https://www.ada.gov/web)."), false);
 });
+
+test("paragraph 1 is written from live web search results, any state, no Perplexity", async () => {
+  const { lawParagraphWithLinks } = await import("../rachel-pipeline.mjs");
+  const queries = [];
+  const r = await lawParagraphWithLinks({ business: "Lee Dental", state: "NY" }, async () => ({ status: 200 }), async (q) => { queries.push(q); return ""; });
+  assert.equal(r.text, "");
+  assert.match(r.why, /web search returned nothing/);
+  assert.ok(queries.some((q) => /^NY /.test(q)) && queries.some((q) => /most website accessibility/.test(q)));
+});
