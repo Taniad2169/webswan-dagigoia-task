@@ -12,7 +12,7 @@ import { addMessages } from "../lib/team.mjs";
 
 // Tania, Nov 14: the internal rule below already cuts calls off at 6 PM New York, so waking past that was
 // pure wasted credit -- trimmed the cron window to stop at the same 6 PM Eastern cutoff.
-export const config = { schedule: "*/15 13-22 * * 1-5" };
+export const config = { schedule: "0 13-22 * * 1-5" }; // Dec 8 2026 (Tania): hourly -- this run only reports finished follow-up calls and sends a daily reminder, it dials nothing
 const API = "https://api.cartesia.ai";
 
 export default async () => {
