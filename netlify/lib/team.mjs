@@ -1340,8 +1340,12 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
     const text = (msg.content || []).filter((c) => c.type === "output_text").map((c) => c.text || "").join("");
     const sources = (j.output || []).find((x) => x.type === "search_results");
     // Dec 8 2026: the answer's own inline citations (annotations) can carry the URLs even when no separate search_results block comes back.
-    const annotated = (msg.content || []).flatMap((c) => c.annotations || []).filter((x) => x && x.url).map((x) => ({ title: x.title || x.url, url: x.url }));
-    const merged = [...((sources && sources.results) || []).map((x) => ({ title: x.title, url: x.url })), ...annotated].filter((x, i, arr) => x.url && arr.findIndex((y) => y.url === x.url) === i);
+    // Collect every {url,title} Perplexity returned, wherever it put them (search_results, inline annotations, top-level citations).
+    const found = [];
+    const walk = (v, d) => { if (!v || d > 6) return; if (Array.isArray(v)) { v.forEach((x) => walk(x, d + 1)); return; } if (typeof v !== "object") return; if (typeof v.url === "string" && /^https?:\/\//.test(v.url)) found.push({ title: v.title || v.name || v.url, url: v.url }); for (const k of Object.keys(v)) if (k !== "url") walk(v[k], d + 1); };
+    walk(j.output, 0); walk(j.search_results, 0); walk(j.citations, 0);
+    for (const c of (Array.isArray(j.citations) ? j.citations : [])) if (typeof c === "string" && /^https?:\/\//.test(c)) found.push({ title: c, url: c });
+    const merged = found.filter((x, i, arr) => arr.findIndex((y) => y.url === x.url) === i);
     const cites = merged.length ? "\n\nSources:\n" + merged.slice(0, 8).map((s) => "- " + String(s.title || s.url).replace(/[()]/g, "") + " (" + s.url + ")").join("\n") : "";
     return { text: (text || "") + cites, provider: p };
   }
