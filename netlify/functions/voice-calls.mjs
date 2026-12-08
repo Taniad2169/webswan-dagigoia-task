@@ -12,13 +12,16 @@
 //   VOICE_DAILY_CAP           optional: max calls per number per day (default 80)
 import { startWatch } from "../lib/call-watch.mjs";
 import { leadMemoryText, getLeadMemory, getIdentityMemory, isDuplicateContact } from "../lib/lead-memory.mjs";
+import { findActiveCallback } from "../lib/callback-dedupe.mjs";
+import { stripWpPrefix } from "../lib/wp-sync-helpers.mjs";
 import { runWorkpilotSync, recentProspectorLeads } from "./ai-calls-workpilot.mjs";
 import { askAI, webSearch, fmtResults, researchWeb, getSettings, brainFor, teamStore, addMessages, phoneNotes } from "../lib/team.mjs";
 import { startJobs } from "./team-daily.mjs";
 import crypto from "node:crypto";
 import { verifyOwner } from "../lib/auth.mjs";
 import { getStore } from "@netlify/blobs";
-import { sanitizeCal, callScript, openSlots, pickChoices, say, busyWindow, scriptCode } from "../lib/cal.mjs";
+import { sanitizeCal, callScript, openSlots, pickChoices, say, busyWindow, scriptCode, STATE_TZ } from "../lib/cal.mjs";
+import { fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
 import { loadBudget, budgetSummary, budgetGate, budgetRecord, budgetSync, allAgentIds, sanitizeBudget } from "../lib/budget.mjs";
 
 const PROJECT_ID = "webswan-voice-studio";
@@ -38,6 +41,10 @@ const ALLOWED_ORIGINS = ["https://taniad2169.github.io", "https://webswan-billin
 const AGENTS = ["george", "rebecca", "rebeccain", "monica", "alek", "jenna", "jennifer", "rachel", "rachelout", "sebastien", "jonathan"];
 // Tania, Nov 12: Alek and Jenna never work from a fixed script. They only call with her task/brief for that call.
 const TASKED = (n) => n === "alek" || n === "jenna";
+// Tania, Dec 7 2026: Rebecca is her on-demand floating outbound caller + appointment setter. She keeps her ready-made
+// campaigns but also accepts a free-form per-call brief (sent as {{task}}), so the floating-brief checks cover her too.
+const BRIEFED = (n) => TASKED(n) || n === "rebecca";
+const BRIEFED_NAME = (n) => n === "jenna" ? "Jenna" : n === "rebecca" ? "Rebecca" : "Alek";
 // Rachel, Tania's virtual coordinator, now answers both compliance and WebSwan Media Network (advertising) questions on one line.
 // Tania, Nov 14: the old (239) 667-0151 compliance line was Marblism, which she no longer uses — everything
 // runs on her own Voice Studio now, so compliance and advertising both default to the one real line (316-248-6839)
@@ -54,7 +61,7 @@ function rachelTransfers(agent) {
   const plusTania = (list) => (list || []).concat(toTania && !(list || []).some((x) => x.destination.phone_number === tania) ? toTania : []);
   // When both lines are the same (our own Rachel answers both), merge them into one transfer: Cartesia needs unique destinations.
   const both = RACHEL_COMPLIANCE === RACHEL_ADVERTISING ? [{ destination: comp.destination, condition: "The person has questions about website compliance (ADA, privacy, HIPAA, the audit findings or the risk) or about WebSwan Media Network (advertising, visibility, the directory), and agrees to be transferred to Rachel." }] : [comp, ads];
-  const map = { monica: [comp], george: both, rebecca: [ads], rebeccain: toTania, alek: both, jenna: both, rachel: toTania, jonathan: toTania }; // Tania, Nov 24: Jonathan hands the prospect to Tania at the end of his review
+  const map = { monica: [comp], george: both, rebecca: [ads], rebeccain: toTania, alek: both, jenna: both, rachel: null, jonathan: toTania }; // Tania, Nov 24: Jonathan hands the prospect to Tania at the end of his review. Tania, Dec 7 2026: Rachel (inbound) NEVER transfers to Tania -- she always takes a message (rachel-after-call.mjs RACHEL_RULES rule 3b), so she gets no transfer_to_number tool.
   // Tania, Nov 13: Jenna NEVER blind-transfers to Tania — she keeps the prospect engaged and books the calendar instead (see her chat briefing). Still fine for Rachel (compliance/ads).
   if (["monica", "george", "rebecca", "alek"].includes(agent)) return plusTania(map[agent]);
   if (agent === "jenna") return map.jenna;
@@ -85,8 +92,8 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
-import { COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES } from "../lib/dialer-plan.mjs";
-import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies } from "../lib/rebecca-campaigns.mjs";
+import { planTaskFor, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
+import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
@@ -159,10 +166,10 @@ const agentId = (name) => process.env["CARTESIA_AGENT_" + String(name || "").toU
 const LANGS = { en: "English", es: "Latin American Spanish", pt: "Brazilian Portuguese" };
 // Tania, Nov 23: Jenna calls natively in all three languages -- English, Latin American Spanish and Brazilian
 // Portuguese -- each its own Cartesia agent with its own native voice, same pattern as her Spanish agent already.
-const ALLOWED_LANGS = { rebecca: ["en", "es"], rebeccain: ["en", "es"], monica: ["en", "es"], george: ["en", "es"], alek: ["en", "es", "pt"], jennifer: ["en", "es"], jenna: ["en", "es", "pt"] };
+const ALLOWED_LANGS = { rebecca: ["en", "es", "pt"], rebeccain: ["en", "es"], monica: ["en", "es"], george: ["en", "es"], alek: ["en", "es", "pt"], jennifer: ["en", "es"], jenna: ["en", "es", "pt"] };
 const agentKey = (name, lang) => (lang && lang !== "en" ? name + "_" + lang : name);
 // The English agents are multilingual (English + Mexican Spanish), so Spanish calls use them when no separate Spanish agent exists.
-const callAgentId = (name, lang) => agentId(agentKey(name, lang)) || (lang === "es" || (name === "alek" && lang === "pt") ? agentId(name) : "");
+const callAgentId = (name, lang) => agentId(agentKey(name, lang)) || (lang === "es" || ((name === "alek" || name === "rebecca") && lang === "pt") ? agentId(name) : "");
 // Alek has no separate Portuguese agent (plan limit): his one agent switches to Brazilian Portuguese for a pt call
 // and back to English + Mexican Spanish for the next English or Spanish call.
 // Tania, Nov 11: Alek speaks ONE language per call. Mixing English and Spanish in the same call gets him hung up on,
@@ -173,6 +180,17 @@ const ALEK_LANGS = { en: { primary: "en", additional: ["es-MX"] }, es: { primary
 // Starting language per agent (all bilingual): English first, Spanish ready. Tania, Nov 24: George's English agent is
 // English-first too (his Spanish agent, george_es, handles Spanish leads) -- he was saying "Hola" to English greetings.
 const AGENT_LANGS = (n) => ({ primary: "en", additional: ["es-MX"] });
+// Tania, Dec 7 2026: Rebecca keeps her one voice/accent for every language (no separate Portuguese agent), so a
+// Brazilian Portuguese call runs on HER own agent with Portuguese as the primary language and English ready --
+// the same fall-back pattern as Alek's pt -- and the next English/Spanish call puts her back to English + Latin
+// Spanish. Only touches the agent when it actually has to (a pt call, or restoring after one).
+async function rebeccaLanguage(id, lang) {
+  const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
+  const cur = ((d.config || (d.agent && d.agent.config)) || {}).language || {};
+  const isPt = String(cur.primary || "") === "pt-BR";
+  if (lang === "pt") { if (!isPt) await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { language: { primary: "pt-BR", additional: ["en"] } } }); return; }
+  if (isPt) await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { language: AGENT_LANGS("rebecca") } });
+}
 async function alekLanguage(id, lang, store) {
   const want = ALEK_LANGS[lang] || ALEK_LANGS.en;
   const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
@@ -455,7 +473,7 @@ export default async (req) => {
       "Goal: confirm they received the email, then book the 10-minute appointment with Tania (Alek can also set it up). If they have questions about the report, offer Rachel."
     ].filter(Boolean).join(" ");
     const q = (await store.get("queue", { type: "json" })) || { settings: {}, leads: [], paused: true };
-    const item = { id: clean(x.id, 60) || "eva_" + crypto.randomBytes(4).toString("hex"), name: clean(x.contact || x.spokeWith, 120), business: clean(x.business, 160), phone, state: st, agent, lang: "en", mode: agent === "alek" ? "floating" : "selling", task: agent === "alek" ? facts.slice(0, 1500) : "",
+    const item = { id: clean(x.id, 60) || "eva_" + crypto.randomBytes(4).toString("hex"), name: clean(x.contact || x.spokeWith, 120), business: clean(x.business, 160), phone, state: st, agent, lang: "en", mode: agent === "alek" || agent === "rebecca" ? "floating" : "selling", task: agent === "alek" ? facts.slice(0, 1500) : agent === "rebecca" ? facts.replace(/\(Mariska Verna\)/g, "(Rebecca)").slice(0, 1500) : "",
       findings: facts.slice(0, 900), campaign: "Eva follow-up (" + agent + ")", status: "queued", addedAt: Date.now(), notBefore, followup: true, emailSentAt: new Date(sentAt).toISOString() };
     const same = q.leads.find((l) => l.status === "queued" && e164(l.phone) === phone);
     if (same) Object.assign(same, item, { id: same.id || item.id }); else q.leads.push(item);
@@ -492,7 +510,7 @@ export default async (req) => {
     // pipeline) to try personally, same push-to-queue path as Monica/George/Mariska -- never Sebastien, who
     // doesn't take outbound calls.
     // Tania, Dec 4 2026: Alek is retired -- he no longer receives leads here, manually or otherwise.
-    if (!["monica", "george", "rebecca", "jenna", "jonathan"].includes(want)) return reply(400, { error: "Pick an agent: Monica, George, Mariska, Jenna or Jonathan." }, origin);
+    if (!["monica", "george", "rebecca", "jenna", "jonathan"].includes(want)) return reply(400, { error: "Pick an agent: Monica, George, Rebecca, Jenna or Jonathan." }, origin);
     const agent = want, lang = LANGS[x.lang] ? x.lang : "en";
     const contact = clean(x.contact || x.name, 120), business = clean(x.business, 160);
     const notes = clean(x.notes || x.findings || x.comment, TASKED(want) ? 2500 : 820);
@@ -517,8 +535,22 @@ export default async (req) => {
     if (agent === "jenna" || agent === "jonathan" || (agent === "alek" && x.callNow === true)) {
       const list = (await store.get("callbacks", { type: "json" })) || [];
       const url = clean(x.url, 200);
+      // Dec 7 2026: keep the WorkPilot lead id on the callback (WorkPilot sends 'wp-' + lead.id; the Firestore doc id is the part after
+      // 'wp-') so alek-callbacks.mjs can send it as metadata.leadId / lead_id and the AI-call sync writes the call onto THAT lead.
+      const wpLeadId = clean(stripWpPrefix(x.id), 80);
       const cb = { id: "cb_" + crypto.randomBytes(5).toString("hex"), agent, name: contact, business, phone, state: st, lineType: "landline", consent: false, warm: true,
-        callAt: new Date().toISOString(), subject: clean(x.subject, 160) || "Lead from Tania" + (url ? " (website: " + url + ")" : ""), script: alekTask, docName: docPart ? doc.name : undefined, lang: ["es", "pt"].includes(lang) ? lang : "en", status: "scheduled", createdAt: new Date().toISOString() };
+        callAt: new Date().toISOString(), subject: clean(x.subject, 160) || "Lead from Tania" + (url ? " (website: " + url + ")" : ""), script: alekTask, docName: docPart ? doc.name : undefined, lang: ["es", "pt"].includes(lang) ? lang : "en", status: "scheduled", createdAt: new Date().toISOString(), ...(wpLeadId ? { wpLeadId } : {}) };
+      // Dec 7 2026 duplicate-call fix: a second push for the same number + same agent while the first is still "scheduled" (or "dialing")
+      // updates that entry instead of queueing a second call (Jenna called 3157350131 twice back to back).
+      const dupCb = findActiveCallback(list, agent, phone);
+      if (dupCb) {
+        if (dupCb.status === "scheduled") Object.assign(dupCb, { name: contact, business, state: st, subject: cb.subject, script: alekTask, docName: cb.docName, lang: cb.lang, ...(wpLeadId ? { wpLeadId } : {}) });
+        await store.setJSON("callbacks", list.slice(-500));
+        const logD = (await store.get("eva-handoffs", { type: "json" })) || [];
+        logD.push({ at: new Date().toISOString(), by: email, business, phone, state: st, agent, campaign: "WorkPilot call request", updated: true, deduped: true });
+        await store.setJSON("eva-handoffs", logD.slice(-500));
+        return reply(200, { ok: true, agent, scheduled: true, deduped: true, updated: true, callbackId: dupCb.id, callAt: dupCb.callAt, inProgress: dupCb.status === "dialing", docAttached: docPart ? doc.name : null }, origin);
+      }
       list.push(cb);
       await store.setJSON("callbacks", list.slice(-500));
       const log0 = (await store.get("eva-handoffs", { type: "json" })) || [];
@@ -526,7 +558,11 @@ export default async (req) => {
       await store.setJSON("eva-handoffs", log0.slice(-500));
       return reply(200, { ok: true, agent, scheduled: true, callbackId: cb.id, callAt: cb.callAt, docAttached: docPart ? doc.name : null }, origin);
     }
-    const item = { id: clean(x.id, 60) || "wp_" + crypto.randomBytes(4).toString("hex"), name: contact || business, business, phone, state: st, agent, lang, mode: agent === "alek" ? "floating" : "selling", task: alekTask,
+    // Tania, Dec 7 2026: a WorkPilot push to Rebecca carries Tania's notes as Rebecca's per-call floating brief (she has
+    // no campaign on a push, and the campaign gate would reject "WorkPilot push (rebecca)" as unknown). No notes, no push.
+    const rbPushBrief = agent === "rebecca" ? clean(x.notes || x.findings || x.comment, 1500) : "";
+    if (agent === "rebecca" && !rebeccaBriefOk(rbPushBrief)) return reply(400, { error: "Rebecca needs your notes as the script/brief for this call (at least a sentence). Add them on the lead in WorkPilot and push again." }, origin);
+    const item = { id: clean(x.id, 60) || "wp_" + crypto.randomBytes(4).toString("hex"), name: contact || business, business, phone, state: st, agent, lang, mode: agent === "alek" || rbPushBrief ? "floating" : "selling", task: rbPushBrief || alekTask,
       findings: facts, campaign: "WorkPilot push (" + agent + ")", status: "queued", addedAt: Date.now() };
     const same = q.leads.find((l) => l.status === "queued" && e164(l.phone) === phone);
     if (same) Object.assign(same, item, { id: same.id || item.id }); else q.leads.push(item);
@@ -1004,7 +1040,7 @@ export default async (req) => {
     const to = String(b.to || "").toLowerCase(), ids = new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => String(x)));
     if (!AGENTS.includes(to) || !ids.size) return reply(400, { error: "Pick the caller and the leads to move." }, origin);
     const task = String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500);
-    if (TASKED(to) && b.mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (to === "jenna" ? "Jenna" : "Alek") + " the script." }, origin);
+    if (BRIEFED(to) && b.mode === "floating" && task.length < 10) return reply(400, { error: "Give " + BRIEFED_NAME(to) + " the script." }, origin);
     const q = (await store.get("queue", { type: "json" })) || { leads: [] };
     let moved = 0;
     for (const l of q.leads || []) {
@@ -1022,7 +1058,7 @@ export default async (req) => {
     if (!AGENTS.includes(from) || !AGENTS.includes(to)) return reply(400, { error: "Pick two callers." }, origin);
     const q = (await store.get("queue", { type: "json" })) || { leads: [] };
     const task = String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500);
-    if (TASKED(to) && b.mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (to === "jenna" ? "Jenna" : "Alek") + " the script." }, origin);
+    if (BRIEFED(to) && b.mode === "floating" && task.length < 10) return reply(400, { error: "Give " + BRIEFED_NAME(to) + " the script." }, origin);
     let moved = 0;
     for (const l of q.leads || []) {
       if (l.status !== "queued" || String(l.agent || "").toLowerCase() !== from) continue;
@@ -1078,7 +1114,7 @@ export default async (req) => {
   const BRAIN_PANEL_AGENTS = [
     ["jenna", "Jenna Lightborn", "Compliance outbound caller (English)"],
     ["george", "George Dominguez", "Doctor & attorney compliance (English/Spanish)"],
-    ["rebecca", "Mariska Verna", "Marketing Operations Director -- on-demand WSMN / SwanDesk AI dial"],
+    ["rebecca", "Rebecca", "Director of Marketing -- on-demand outbound caller and appointment setter (English/Spanish/Portuguese)"],
     ["rachel", "Rachel Bennett", "Inbound receptionist"],
     ["rachelout", "Rachel Bennett", "Outbound callback appointment setting"],
     ["jonathan", "Jonathan Peters", "Compliance Intelligence Director"],
@@ -1247,16 +1283,73 @@ export default async (req) => {
     return reply(200, { ok: verified, agent: key, chars: next.length, state, reason }, origin);
   }
 
+  // ---------- Rachel's scheduled follow-up -> Rebecca calls it NOW (Tania, Dec 7 2026) ----------
+  // Rachel's follow-ups no longer dial themselves (rachel-followups.mjs only reports now). Tania taps "Call now with
+  // Rebecca" on one item: this builds Rebecca's per-call brief from that follow-up's script and falls straight into the
+  // "start" action below, so every start gate (silence/Sunday, DNC, already-called-today, duplicate-contact, budget,
+  // number caps) runs exactly as for any manual call. Owner-only like every action here (viaOffice is refused above).
+  let followupCall = null;
+  if (b.action === "followup_call_rebecca") {
+    const fid = clean(b.id, 60);
+    const fl = (await store.get("rachel-followups", { type: "json" })) || [];
+    const f = fl.find((x) => x.id === fid);
+    if (!f) return reply(404, { error: "That follow-up wasn't found." }, origin);
+    if (f.status !== "scheduled") return reply(409, { error: "That follow-up is already " + f.status + "." }, origin);
+    if (f.approved === false) return reply(409, { error: "Approve this follow-up's script in Rachel's chat first, then call." }, origin);
+    const fphone = e164(f.phone);
+    if (!fphone) return reply(400, { error: "This follow-up has no valid US phone number." }, origin);
+    const d10 = (x) => String(x || "").replace(/\D/g, "").slice(-10);
+    const bk = ((await store.get("bookings", { type: "json" })) || []).find((x) => (x.email && f.email && x.email.toLowerCase() === f.email.toLowerCase()) || (x.phone && d10(x.phone) === d10(f.phone)));
+    if (bk) return reply(409, { error: "They already booked an appointment -- no call needed." }, origin);
+    const ftz = STATE_TZ[f.state] || "America/New_York";
+    const fh = Number(new Intl.DateTimeFormat("en-US", { timeZone: ftz, hour: "numeric", hourCycle: "h23" }).format(new Date())), fwd = new Intl.DateTimeFormat("en-US", { timeZone: ftz, weekday: "short" }).format(new Date());
+    if (!b.force && (fh < 8 || fh >= 17 || fwd === "Sat" || fwd === "Sun")) return reply(409, { error: "It's outside their business hours (8 AM-5 PM weekdays, their time) -- try again then." }, origin);
+    const fkind = f.kind === "advertising" ? "advertising" : "compliance";
+    const fbrief = ["RACHEL FOLLOW-UP CALL -- Tania asked you (Rebecca) to make it. The script below was written for Rachel: use its content in your own words, but say YOUR name (Rebecca, Director of Marketing), never Rachel or Mariska.",
+      "Tania emailed this " + (f.business ? f.business + " " : "") + (fkind === "advertising" ? "an advertising (WebSwan Media Network) offer" : "a website compliance report") + (f.email ? " at " + f.email : "") + ". Confirm they got it, then book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ").",
+      f.note && "Notes: " + f.note, f.website && "Website: " + f.website,
+      "SCRIPT: " + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
+    followupCall = f;
+    b = { action: "start", agent: "rebecca", phone: fphone, lang: "en", mode: "floating", task: fbrief, leadId: f.wpLeadId || f.id, leadName: f.name || "", business: f.business || "", state: f.state || "", website: f.website || "", findings: f.note || "", leadEmail: f.email || "", campaign: "Rachel follow-up (" + fkind + ")", force: !!b.force && b.force === true };
+  }
+
   // ---------- start one live call ----------
+  // Dec 7 2026: "computer practice" -- the agent's REAL prompt run through a text model: zero Cartesia minutes, no call placed, nothing dialed.
+  if (b.action === "practice_sim") {
+    const agent = String(b.agent || "").toLowerCase();
+    const sim = await import("../lib/practice-sim.mjs");
+    if (!sim.SIM_AGENTS.includes(agent)) return reply(400, { error: "Practice supports " + sim.SIM_AGENTS.join(", ") + "." }, origin);
+    let live = []; try { live = (await import("./rachel-after-call.mjs")).liveBlocksFor(agent); } catch (e) { live = []; }
+    let system; try { system = sim.buildSimPrompt(agent, b, live) + sim.SIM_FRAME; } catch (e) { return reply(400, { error: String(e.message || e) }, origin); }
+    const msgs = sim.simMessages(b.history);
+    if (!msgs.length || msgs[msgs.length - 1].role !== "user") return reply(400, { error: "Type what the other person says first." }, origin);
+    try {
+      const out = String(await askAI("claude", system, msgs, 400) || "").trim();
+      return reply(200, { reply: out, silent: /^\[SILENT\]$/i.test(out), promptChars: system.length }, origin);
+    } catch (e) { return reply(502, { error: "Practice model unavailable: " + String(e.message || e).slice(0, 160) }, origin); }
+  }
   if (b.action === "start") {
     if (!liveOn()) return reply(403, { error: "Live calling is switched off (VOICE_CALLING_ENABLED is not on)." }, origin);
     const name = String(b.agent || "").toLowerCase();
     const lang = LANGS[b.lang] ? b.lang : "en";
     if (AGENTS.includes(name) && !(ALLOWED_LANGS[name] || ["en"]).includes(lang)) return reply(400, { error: `${name} doesn't call in ${LANGS[lang]}.` }, origin);
     const aid = AGENTS.includes(name) ? callAgentId(name, lang) : "";
-    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500);
+    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (b.practice === true && b.realScript === true && name === "jenna")
+      // Tania, Dec 7 2026: a Jenna practice call must run the EXACT per-call script a live call gets (same planTaskFor the dialer uses), never a generic placeholder brief.
+      ? planTaskFor("jenna", { name: clean(b.leadName, 120), business: clean(b.business, 160), state: clean(b.state, 2).toUpperCase(), vertical: b.kind === "attorney" ? "attorney" : "doctor", tags: [b.kind === "attorney" ? "attorney" : "doctor"], campaign: "" }, clean(b.findings, 900) || "none listed").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim()
+      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 2500 : 1500);
     if (TASKED(name) && mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (name === "jenna" ? "Jenna" : "Alek") + " the task or brief for this call first." }, origin);
+    // Tania, Dec 7 2026: Rebecca's free-form per-call brief (>= 10 chars) -- accepted instead of a campaign below.
+    const rbBrief = name === "rebecca" && rebeccaBriefOk(task) ? task : "";
+    if (name === "rebecca" && b.mode === "floating" && !rbBrief) return reply(400, { error: "Give Rebecca the script or brief for this call first (at least a sentence)." }, origin);
+    // Manual calls never ran the silence/day check for Rebecca (only the auto-dialer's own copy did): a per-agent
+    // silence from Voice Studio, the dialer blackout and Sundays must stop a hand-started Rebecca call too.
+    if (name === "rebecca") {
+      const sq = (await store.get("queue", { type: "json" })) || {};
+      if (!callerAllowed("rebecca", sq.silencedAgents)) return reply(403, { error: agentSilencedToday("rebecca", sq.silencedAgents) ? "Rebecca is switched off until " + sq.silencedAgents.rebecca + " (Voice Studio silence switch)." : "Rebecca doesn't place calls right now (no Sunday calls, and the dialer blackout applies to her too)." }, origin);
+    }
     if (name === "alek" && aid && !agentId("alek_pt")) { try { await alekLanguage(aid, lang, store); } catch (e) { return reply(502, { error: "Couldn't switch Alek's language: " + e.message }, origin); } }
+    if (name === "rebecca" && aid && !agentId("rebecca_pt")) { try { await rebeccaLanguage(aid, lang); } catch (e) { if (lang === "pt") return reply(502, { error: "Couldn't switch Rebecca to Portuguese: " + e.message }, origin); } }
     if (!aid) return reply(400, { error: lang === "en" ? `No Cartesia agent is set for ${b.agent || "this agent"} (CARTESIA_AGENT_${name.toUpperCase() || "NAME"}).` : `${name}'s ${LANGS[lang]} version isn't created yet (AI Team > Coach > Live Cartesia agents).` }, origin);
     if (!nums.length) return reply(400, { error: "No caller-ID numbers yet (CARTESIA_FROM_NUMBER_IDS)." }, origin);
     const to = e164(b.phone);
@@ -1277,7 +1370,8 @@ export default async (req) => {
     // Voice Studio's own Practice Call page), which was never a campaign to begin with and was never meant to
     // be checked against the real campaign list.
     if (rebeccaCampaignGateApplies(name, b)) {
-      const rbChk = rebeccaCanDial(b.campaign);
+      // Dec 7 2026: ...or a real per-call brief from Tania (rbBrief, >= 10 chars). Neither -> still refused.
+      const rbChk = rebeccaCanDialWithBrief(b.campaign, rbBrief);
       if (!rbChk.ok) return reply(400, { error: rbChk.reason }, origin);
     }
     const dnc = (await store.get("dnc", { type: "json" })) || [];
@@ -1320,7 +1414,7 @@ export default async (req) => {
           // booking record's createdAt); this generic "start" action only ever reaches Jonathan from a Practice
           // Call, which has no real booking to read, so it takes whatever the caller supplied and falls back to
           // a plainly test-appropriate default rather than inventing a real-sounding timeframe.
-          appointment_set_at: clean(b.appointmentSetAt, 60) || "a few minutes ago", appointment_time: clean(b.appointmentTime, 60) || "in just a moment", lead_email: clean(b.leadEmail, 160), lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : "standard", task: TASKED(name) && mode === "floating" ? task : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
+          appointment_set_at: clean(b.appointmentSetAt, 60) || "a few minutes ago", appointment_time: clean(b.appointmentTime, 60) || "in just a moment", lead_email: clean(b.leadEmail, 160), lead_memory: await leadMemoryText(to), lead_language: LANGS[lang], call_mode: TASKED(name) ? MODES[mode] : rbBrief ? MODES.floating : "standard", task: TASKED(name) && mode === "floating" ? task : rbBrief ? rbBrief : "none", industry_kind: classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry }), compliance_topic: COMPLIANCE_TOPIC[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })], compliance_topic_es: COMPLIANCE_TOPIC_ES[classifyIndustry({ business: b.business, name: b.leadName, campaign: b.campaign, findings: b.findings, notes: b.notes, industry: b.industry })],
           ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(b.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
           // CSO directive, Dec 6 2026, item #4: George's Spanish script moved out of his static Cartesia prompt
           // (to make room under the character cap) into this per-call dynamic variable instead -- same proven
@@ -1337,6 +1431,9 @@ export default async (req) => {
     await store.setJSON(countsKey, counts); await store.setJSON(dialedKey, dialed);
     await budgetRecord(store, { id: r0.agent_call_id, agent: name, by: email, maxMin: 6 });
     await startWatch(r0.agent_call_id, name, to, { business: b.business || "", docName: b.leadName || "" });
+    if (followupCall) { // Rachel's follow-up now called by Rebecca: mark it so it can't be called twice and reportFinished() still reports it
+      try { const fl2 = (await store.get("rachel-followups", { type: "json" })) || [], f2 = fl2.find((x) => x.id === followupCall.id); if (f2 && f2.status === "scheduled") { f2.status = "called"; f2.callId = r0.agent_call_id; f2.calledAt = new Date().toISOString(); f2.caller = "rebecca"; await store.setJSON("rachel-followups", fl2); } } catch (e) {}
+    }
     return reply(200, { callId: r0.agent_call_id, to, fromNumberId: pick.id, agent: name, lang }, origin);
   }
 

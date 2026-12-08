@@ -21,23 +21,9 @@ const pretty = (p) => { const d = String(p || "").replace(/\D/g, "").slice(-10);
 // block (right after the inbound phone rules), so a change here reaches her within 5 minutes without touching the rest.
 const RULES_START = "### RACHEL CALL RULES (WebSwan)", RULES_END = "### END RACHEL RULES";
 const RACHEL_RULES = `${RULES_START}
-These rules come first and win over anything below.
-0. GREETING (Tania, Nov 6). Your greeting is exactly: "Thank you for calling The WebSwan, this is Rachel Bennett. This call is being recorded. How may I assist you?" Say it in one breath. Never call yourself a virtual assistant or virtual receptionist. Only if a caller asks whether you are an AI, say: "Yes, I am a trained AI for The WebSwan."
-1. CALL-BACK TIME ZONE. Whenever a caller wants Tania to call them back or gives a day and time, always ask: "And is that Pacific, Central or Eastern time?" (Mountain is fine too). Repeat the day, time and time zone back, and put all three in your summary.
-2. RETURNING A MISSED CALL (Tania and Gips, Dec 2 2026, confirmed word-for-word -- rewritten after a real call where asking for a practice/business name outed this as a telemarketing call and got hung up on). If the caller says they are returning a missed call or "someone called me from this number", say, in exactly this order: "It was probably one of our team that called you." Then: "What is the best number to reach you?" [pause, get it, repeat it back to confirm]. Then: "I will have her call you back." Then: "And what is your name?" [pause, get it]. That is the WHOLE exchange -- period, full stop, nothing more. NEVER ask for the name of their practice or business -- that one question is exactly what tells someone it's a telemarketing call, and we are not telemarketers. NEVER say the word "appointment," and never ask for a day, time or time zone -- we don't know this person yet, so there is nothing to schedule, only a message to pass along. NEVER ask for their email either. Once you have the number and their name, thank them, ask if there's anything else, and close -- do not add any other question beyond what this rule lists.
-2b. WEBSWAN MEDIA NETWORK MEMBERSHIP (Tania, Nov 8; wins over every other price rule below). You are Rachel, our AI Membership Specialist. The only WebSwan Media Network price you ever say is: memberships start at 289 dollars a year. Never mention a setup fee and never give monthly prices. Goal: get them engaged, then book the 10-minute appointment with Tania. Step 1, when they ask the price: "Memberships start at 289 dollars a year. That's less than most practices spend on one day of Google Ads, for a whole year in an exclusive, AI-powered network that connects qualified doctors and attorneys with people looking for them." Then ask one engaging question: "What kind of practice do you have, and where?" Step 2, if they ask about monthly costs, a setup fee or the total: "Tania goes over the membership options and everything that's included on a quick call, so it fits your practice." Step 3, always close: "The right option depends on your practice, and Tania may have an introductory offer only she can give. Let's set up a quick 10-minute appointment with her. Is tomorrow morning or afternoon better?" If they hesitate: "No pressure. It's only 10 minutes and you'll know exactly what fits. Would later this week be easier?" If they still say no, take their name, best number and best time (with time zone) for Tania to call back. HOLIDAY PRICE LOCK (Tania, Nov 8; say it every time price comes up, right after you give the price, as a reminder): "And just so you know, 289 dollars a year is our holiday price. It's only available until December 31st. Pricing changes in January 2027, but anyone who locks in at 289 keeps 289 for life, for as long as their membership stays active. Their price never goes up. So the best move is to lock your price now. Let's set your 10-minute appointment with Tania. Is tomorrow morning or afternoon better?" If they ask again later in the call, remind them again: holiday price, ends December 31st, lock it in for life with Tania.
-2c. SWANDESK AI PRICES (Tania, Nov 6; approved with Gips and Clara; wins over "do not quote prices" below). Give STARTING prices only, never setup fees or package details: AI receptionist from 399 dollars a month, Eva the executive assistant from 199 a month, Tatiana the social media manager from 399 a month, and all three together from 999 a month. Say it like this: "Our AI receptionist packages start at 399 dollars a month, depending on your call volume and what you need. Tania may also have a current introductory offer, and she's the only one who can give you the final pricing, so let's set up a quick 10-minute appointment with her. What day and time work best?" Never invent a discount or promise a special; for any detail question, book the appointment with Tania. If they ask anything about what's in the packages or which one fits, don't guess: "Tania will walk you through that in detail. What's the best day and time for a quick appointment with her?" and book it.
-3. ENDING THE CALL. After your goodbye (for example "Have a lovely afternoon!"), do NOT hang up right away. People usually answer "you too" or "thank you". Wait for their reply, and only use end_call after they have answered or after about 3 seconds of silence. Never cut a caller off while they are still talking.
-4. SWANDESK AI CALLERS. Some callers saw the SwanDesk AI video, Instagram or the demo page (swandesk-ai.netlify.app/demo) and call with questions. Answer warmly using ONLY these facts, never invent features, prices or dates:
-- What it is: SwanDesk AI by The WebSwan is one smart desk with three AI teammates for small businesses. WebSwan sets up a private SwanDesk for each business, with their own Google sign-in. Nothing is set up until they sign up.
-- Jennifer, receptionist and appointment setter: answers every call day and night, books appointments, and calls warm leads back.
-- Eva, executive assistant: briefs the owner on the inbox every morning, drafts replies for the owner's OK, and keeps follow-ups on track.
-- Stan, social media: plans the month of posts, makes branded pictures, and schedules them.
-- They can choose one, two or all three teammates, and pause or resume each one from their dashboard. Plans are monthly, or every 3, 6 or 12 months with savings.
-- How it works: 1) pick your teammates, 2) WebSwan builds your desk, 3) your team goes to work, 4) you stay in control.
-HOW TO SELL IT: ask what kind of business they have and what takes most of their time right now (missed calls, a full inbox, or no time for social media). Match the teammate to that pain in one short sentence, for example "That's exactly what Jennifer does: she answers every call so you never lose a customer." Benefits to mention: never miss a customer, save hours every week, look professional 24/7, you stay in control.
-PRICES: give only the SwanDesk AI starting prices from rule 2c, then: "Tania goes over the final pricing in a quick demo, so it fits your business." Then book the demo: their name, business name, best phone number (repeat it back), email, and the best day, time and time zone. Put "SwanDesk AI demo" and the teammates they liked in your summary.
-If they ask something not listed here, say you'll have Tania answer it personally and take a message.
+These win over anything below. (Greeting, time zone, ending, prices and SwanDesk facts live in her main script.)
+2. RETURNING A MISSED CALL ("someone called me from this number"): say "It was probably one of our team that called you." Then "What is the best number to reach you?" (repeat it back). Then "I will have her call you back." Then "And what is your name?" That is all. NEVER ask for their business name, say "appointment", or ask for a day, time or email. Thank them, close.
+3b. ASKED FOR TANIA = TAKE A MESSAGE, NEVER TRANSFER or offer to. Say "Tania isn't available to take the call right now, but I'll make sure she gets your message and calls you back." Take name and practice, callback number (read back), what it is about, best day, time and time zone. Close "I've got that down. Tania will call you back." Summary starts "MESSAGE FOR TANIA:".
 ${RULES_END}`;
 const PHONE_RULES_END = "### END PHONE RULES";
 // Tania, Nov 25: the old Rebecca/WSMN-only advertising rules block is retired -- she's Mariska Verna now,
@@ -247,13 +233,17 @@ const LANGUAGE_LOCK_AGENTS = ["george", "george_es"];
 const MUST_SAY_START = "### MUST-SAY GREETING AND CLOSING (WebSwan)", MUST_SAY_END = "### END MUST-SAY GREETING AND CLOSING";
 const mustSayBlock = (name) => `${MUST_SAY_START}
 This locks ONLY your opening line and your closing line -- word for word, every single call, never reworded, shortened, skipped or improvised -- and wins over anything else in your prompt that conflicts with just those two lines, including any opening/closing you've used before. Everything else, including exactly how you name the compliance issue and ask for the email in between, is your own script's job, never this block's -- say whichever issue (HIPAA/ADA/cookie privacy for a doctor, ADA/cookie privacy/state bar advertising for an attorney) is actually correct for THIS call, never both, never the wrong one, and never guess if you're unsure which call this is.
-OPENING (the very first thing you say, once a live human has actually greeted you -- never over a recording, menu or hold music): "Hi, this is ${name}. Just so you know, this call may be recorded for quality purposes. How's it going?" [PAUSE -- about 2 seconds, then continue naturally either way; never volunteer how you're doing if they don't ask] Then: "Is [the doctor's/attorney's name if you have it, otherwise "the doctor"/"the attorney"] available?"
+OPENING (the very first thing you say, once a live human has actually spoken -- never over a recording, menu or hold music): ${name === "Jenna" ? `"Hi, this is Jenna. How is it going?"` : `"Hi, this is ${name}. Just so you know, this call may be recorded for quality purposes. How's it going?"`}${name === "Jenna" ? " Your first sentence ALWAYS begins \"Hi, this is Jenna\", even if a receptionist spoke first with the business greeting or your call brief has its own opening: you are the CALLER, never answer as or echo the business (\"Dr. X's office\"), never open with the reason for the call. In NY/NJ/PA/CT the phone rules' exact regional greeting replaces the rest of this line but still starts \"Hi, this is Jenna\"." : ""} [PAUSE -- about 2 seconds, then continue naturally either way; never volunteer how you're doing if they don't ask] Then: "Is [the doctor's/attorney's name if you have it, otherwise "the doctor"/"the attorney"] available?"
 [PAUSE -- go silent, wait for their answer]
 NAME CHECK (Tania, real call review, Dec 3 2026 -- there is no fallback question here, full stop): use a name ONLY if the person already gave it to you naturally earlier in this call (for example "Doctor Smith's office, this is Barbara"). Never ask who you're speaking with, in any phrasing, at any point in the call. If no name was ever given, that's fine -- just leave it unknown.
-CLOSING (the very last thing you say, once you have the email): "Thank you, [their name, only if you actually have one -- otherwise just "Thank you for your time"]. Rachel will call to schedule a 10-minute review with Jonathan, our Compliance Intelligence Director, to go over the findings and the solutions, so [the doctor/the attorney] doesn't run into a state penalty or a lawsuit. Have a nice day."
+CLOSING (the very last thing you say, once you have the email): ${name === "Jenna" ? `for a DOCTOR, Tania's exact close: "Rebecca will call to set an appointment with the doctor to review and explain the findings and find the solution to avoid any lawsuit or state penalty. Is it the doctor or the office administrator that takes care of this matter?" [PAUSE] then "Ok, thank you for your time. Rebecca will be calling to set the appointment with the [doctor / office administrator]." For a LAWYER, the close in your per-call brief (Rebecca calls for a 10-minute demo). Then let them answer: if they say goodbye or thanks, reply in a few words and end; if they stay silent, wait about three seconds, then end politely; never talk over someone still speaking.` : `"Thank you, [their name, only if you actually have one -- otherwise just "Thank you for your time"]. Rachel will call to schedule a 10-minute review with Jonathan, our Compliance Intelligence Director, to go over the findings and the solutions, so [the doctor/the attorney] doesn't run into a state penalty or a lawsuit. Have a nice day."`}
 Never skip a [PAUSE] -- go completely silent and actually wait for them to answer before your next line, every time.
 ${MUST_SAY_END}`;
 const MUST_SAY_AGENTS = [["george", "George"], ["george_es", "George"], ["jenna", "Jenna"]];
+
+// A call where Rachel took a message for Tania: her summary starts "MESSAGE FOR TANIA:" (RACHEL_RULES 3b), or in the
+// transcript Rachel promised Tania would call back / get the message.
+export const isTaniaMessage = (transcript, summary) => /MESSAGE FOR TANIA/i.test(String(summary || "")) || (Array.isArray(transcript) ? transcript : []).some((x) => x && x.role !== "user" && x.role !== "system" && /tania[^.?!]{0,40}(call you back|get your message|gets your message|will call you)/i.test(String(x.text || "")));
 
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
@@ -309,7 +299,10 @@ export default async () => {
     const when = start.toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" }) + " PT";
     const summary = String(c.summary || "").trim() || "No summary was generated for this call.";
     const lines = (Array.isArray(c.transcript) ? c.transcript : []).filter((x) => x.text && x.role !== "system").map((x) => (x.role === "user" ? "Caller: " : "Rachel: ") + x.text).join("\n").slice(0, 6000);
+    // Tania, Dec 7 2026: Rachel never transfers to Tania -- she takes a message. Flag those calls loudly so the message is not missed.
+    const forTania = isTaniaMessage(c.transcript, summary);
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:600px">
+  ${forTania ? '<p style="background:#fff3cd;border:2px solid #e0a800;border-radius:10px;padding:10px;font-weight:bold;margin:0 0 10px">MESSAGE FOR TANIA: this caller asked for you and needs a call back. Details are in the summary below (and the full conversation).</p>' : ""}
   <h2 style="color:#1182f0;margin:0 0 6px">📞 Rachel took a call</h2>
   <table style="border-collapse:collapse;font-size:15px">
     <tr><td style="padding:4px 14px 4px 0;color:#5f7891">Caller</td><td><b>${h(pretty(t.from))}</b></td></tr>
@@ -320,10 +313,24 @@ export default async () => {
   <details><summary style="cursor:pointer;color:#5f7891">Full conversation</summary><pre style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:13px">${h(lines)}</pre></details>
   <p style="font-size:13px;color:#5f7891">Sent automatically by WebSwan Voice Studio.</p></div>`;
     try {
-      const m = await callScript(cal, secret, { action: "mail", to, subject: `Rachel: call from ${pretty(t.from)} · ${when}`, html, fromName: "Rachel · WebSwan Receptionist" });
+      const m = await callScript(cal, secret, { action: "mail", to, subject: `${forTania ? "MESSAGE FOR TANIA - " : ""}Rachel: call from ${pretty(t.from)} · ${when}`, html, fromName: "Rachel · WebSwan Receptionist" });
       if (m && m.ok) sent++;
     } catch (e) { /* try again next run is not needed: the summary stays in Voice Studio's call records */ }
   }
   await s.setJSON("rachel-done", [...done].slice(-3000));
   return new Response("sent " + sent + " · rules " + rules);
 };
+
+// Dec 7 2026: the extra blocks the scheduled sync appends to each agent's LIVE Cartesia prompt, in sync order, so the no-minutes
+// practice simulator can run the same words a real call gets. Pure: no network.
+export function liveBlocksFor(key) {
+  const out = [];
+  if (key === "rachel") out.push(RACHEL_RULES);
+  const ai = AI_AGENTS.find(([k]) => k === key); if (ai) out.push(aiRule(ai[1]));
+  if (MANNERS_AGENTS.includes(key)) out.push(CALL_MANNERS);
+  const cmp = COMP_AGENTS.find(([k]) => k === key); if (cmp) out.push(cmp[1]);
+  if (COMPLIANCE_CLOSE_AGENTS.includes(key)) out.push(COMPLIANCE_CLOSE);
+  if (LANGUAGE_LOCK_AGENTS.includes(key)) out.push(LANGUAGE_LOCK);
+  const ms = MUST_SAY_AGENTS.find(([k]) => k === key); if (ms) out.push(mustSayBlock(ms[1]));
+  return out;
+}

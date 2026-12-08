@@ -82,9 +82,11 @@ the test is wrong; never explain away a red result to get to a push.
 - `netlify/functions/*.mjs` -- the API plus every scheduled job. A `schedule` inside
   `export const config` is a cron in **UTC**.
 - `netlify/lib/dialer-plan.mjs` -- who may place an outbound call, and when. `DIALER_OFF` is the
-  permanent, unconditional off list (currently Alek, Monica, Sebastien -- corrected Dec 5 2026;
-  Rebecca was deliberately taken OFF this list Dec 1 2026, since she now runs Mariska's on-demand
-  outbound appointment-setting line), checked before every other rule. `DIALER_PLAN` is a dated
+  permanent, unconditional off list (currently Alek, Monica, Sebastien, George (retired Dec 7 2026),
+  rachelout (outbound follow-ups moved to Rebecca)), checked before every other rule. Rebecca is
+  deliberately NOT on it: she is Tania's on-demand floating outbound caller and appointment setter
+  (for Tania and Jonathan) -- always human-triggered with a campaign or a free-form brief, never on
+  the campaign dialer. Rachel (`rachel`) is inbound-only plus missed-call returns -- not dialer calls. `DIALER_PLAN` is a dated
   campaign; `STANDING_PLAN` is the Tue/Wed/Thu fallback once a dated plan lapses.
 - `netlify/lib/team.mjs` -- `AGENTS`, each agent's system prompt (the "brains").
 - `voice-studio/`, `team/` -- the pages Netlify serves.

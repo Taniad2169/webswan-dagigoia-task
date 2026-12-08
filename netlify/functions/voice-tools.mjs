@@ -78,7 +78,7 @@ export default async (req) => {
       // is put on the callback calendar at the booked time (advertising/SwanDesk bookings stay with Sebastien/Tania).
       try {
         const ph = e164(phone), st2 = clean(b.lead_state, 2).toUpperCase();
-        if (ph && !/advertis|swandesk|swan desk|media network|directory|ai receptionist/i.test(note + " " + practice)) {
+        if (ph && !/advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice)) {
           const cbs = (await store.get("callbacks", { type: "json" })) || [];
           if (!cbs.some((x) => x.agent === "jonathan" && x.status === "scheduled" && x.phone === ph && Math.abs(Date.parse(x.callAt) - start.getTime()) < 30 * 60e3)) {
             // CTO/CSO directive, Dec 7 2026: Jonathan kept asking for an email already captured right here at

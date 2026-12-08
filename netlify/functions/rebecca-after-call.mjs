@@ -4,18 +4,20 @@
 // voice-calls.mjs (not the scheduled "callbacks" list Jonathan/Alek use), and nothing wrote her outcomes to
 // WorkPilot or briefed Mariska before this. This fills that gap, modeled on jonathan-after-call.mjs's pattern.
 //
-// DORMANT BY DESIGN (no schedule set): per CLAUDE.md's rule to tell Tania the per-week invocation cost before
-// any new scheduled function goes live, this ships fully built but turned off. To activate, add e.g.:
-//   export const config = { schedule: "*/15 13-23,0 * * 1-6" };  // matches Rebecca's Mon-Sat on-demand window
-// At that cadence (96 runs/day x 6 days = 576 runs/week), each run is one cheap Blobs read when nothing of
-// hers has finished since the last check (the common case) -- real work (a Cartesia read + one short AI
-// classification + a couple of Blobs/WorkPilot writes) only happens on the runs where one of her calls has
-// actually just finished. Tell Tania this estimate and get her go-ahead before adding the schedule.
+// Tania, Dec 7 2026: LIVE now, on a deliberately modest schedule (see config below -- hourly, 14:00-23:00 UTC,
+// Mon-Sat = 60 runs/week; the earlier 576/week proposal was NOT used). Rebecca is Tania's on-demand floating caller
+// and appointment setter, so her call reports go to Rebecca's OWN desk in the AI Office (chat key "rebecca", the same
+// pattern Rachel's follow-up reports use for "rachel") -- never to Mariska, who is Tania's text-chat assistant only.
+// This function can NOT place a call: it only reads finished calls from Cartesia, reads the bookings list, makes one
+// short AI summary per finished conversation, and writes a chat notification. It writes NOTHING to WorkPilot --
+// ai-calls-workpilot.mjs already files every Rebecca call there (summary, outcome, email), so a second WorkPilot note
+// from here would double-report the same call. Each run is one cheap Cartesia read when nothing new has finished.
 import { getStore } from "@netlify/blobs";
-import { addMessages, getSettings, askAI, brainFor, teamStore, queueSebastienAction } from "../lib/team.mjs";
+import { addMessages, getSettings, askAI, brainFor, teamStore } from "../lib/team.mjs";
 import { confirmedAppointment } from "./jonathan-after-call.mjs";
 import { CAMPAIGN_LABELS } from "../lib/rebecca-campaigns.mjs";
 
+// ON HOLD (Tania/Gips, Dec 7 2026): no schedule until the per-run cost and value are reviewed. Proposed was "0 14-23 * * 1-6" (60 runs/week, ~4 credits/month, see the cost note given to Tania).
 export const config = {};
 const API = "https://api.cartesia.ai";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -63,15 +65,14 @@ export default async () => {
     // ---------- unanswered / unsuccessful: voicemail, no answer, hang-up before a real conversation ----------
     if (!said.trim()) {
       const outcome = /voicemail/i.test(reason) ? "voicemail (no message left)" : "no answer (" + (reason || "no answer") + ")";
-      if (lead) { try { await queueSebastienAction("comment", { leadId: lead.id, text: "Rebecca's call attempt: " + outcome + " -- campaign: " + campaignLabel, tag: "note", __by: "linda" }); } catch (e) {} }
-      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rebecca", text: "📨 From Rebecca (automatic -- call attempt):\n\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) + "\n" + campaignLabel + "\n📵 " + outcome }]); } catch (e) {}
+      try { await addMessages("rebecca", [{ role: "agent", kind: "rebecca_report", text: "## 📞 Call report (no conversation)\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) + "\n" + campaignLabel + "\n📵 " + outcome }]); } catch (e) {}
       continue;
     }
 
     // ---------- a real conversation happened: ask for a factual note + structured outcome, one isolated pass ----------
     let noteText = "", emailCaptured = "", permission = false, objections = "", questions = "", appointmentAgreed = false, appointmentWhen = "";
     try {
-      const ask = `Read this real phone call Rebecca (WebSwan's Business Development Representative, Outbound) made to a prospect about ${campaignLabel}.\n\nTRANSCRIPT:\n${lines || "(empty)"}\n\nReply with exactly these lines, nothing else:\nNOTE: a short, factual, plain-English note (2-4 sentences) on what was actually discussed and the outcome -- for the prospect's CRM profile. Never invent anything not in the transcript.\nEMAIL: the email address captured, if any, exactly as said on the call -- otherwise "none".\nPERMISSION: YES only if the prospect clearly agreed to receive product information by email -- otherwise NO.\nOBJECTIONS: a short comma-separated list of any objections raised (e.g. "already have a website, no time") -- otherwise "none".\nQUESTIONS: a short comma-separated list of questions the prospect asked -- otherwise "none".\nAPPOINTMENT: YES only if the prospect clearly agreed to a specific day/time for Mariska to call -- otherwise NO.\nWHEN: the agreed day/time in their own words if APPOINTMENT is YES -- otherwise "none".`;
+      const ask = `Read this real phone call Rebecca (WebSwan's Director of Marketing, on-demand outbound caller and appointment setter) made to a prospect about ${campaignLabel}.\n\nTRANSCRIPT:\n${lines || "(empty)"}\n\nReply with exactly these lines, nothing else:\nNOTE: a short, factual, plain-English note (2-4 sentences) on what was actually discussed and the outcome -- for the prospect's CRM profile. Never invent anything not in the transcript.\nEMAIL: the email address captured, if any, exactly as said on the call -- otherwise "none".\nPERMISSION: YES only if the prospect clearly agreed to receive product information by email -- otherwise NO.\nOBJECTIONS: a short comma-separated list of any objections raised (e.g. "already have a website, no time") -- otherwise "none".\nQUESTIONS: a short comma-separated list of questions the prospect asked -- otherwise "none".\nAPPOINTMENT: YES only if the prospect clearly agreed to a specific day/time for a 10-minute call with Tania or Jonathan -- otherwise NO.\nWHEN: the agreed day/time in their own words if APPOINTMENT is YES -- otherwise "none".`;
       const ans = await askAI(brainFor(s, "sebastien"), "You read call transcripts and write short, accurate, factual notes in exactly the reply format given. You never invent anything the transcript doesn't support.", [{ role: "user", content: ask }], 400);
       const out = String((ans && ans.text) || "").trim();
       const grab = (label) => { const m = out.match(new RegExp(label + ":\\s*([\\s\\S]*?)(?:\\n[A-Z]+:|$)", "i")); return m ? m[1].trim() : ""; };
@@ -88,39 +89,33 @@ export default async () => {
     // to an available date and time" -- the AI's read of the transcript is an interest/agreement signal only,
     // never the authoritative record. Same confirmedAppointment() check jonathan-after-call.mjs uses against
     // the real `bookings` list, reused here rather than re-implemented.
-    const confirmed = appointmentAgreed ? await confirmedAppointment(store, lead ? lead.id : "", phone, call.start_time || call.created_at || since) : null;
+    // Dec 7 2026: Rebecca books the appointment herself now (check_availability / book_appointment), so the real
+    // bookings record -- not the AI's read -- decides "confirmed", whether or not the summary flagged an agreement.
+    const confirmed = await confirmedAppointment(store, lead ? lead.id : "", phone, call.start_time || call.created_at || since);
+    let withWhom = "Tania";
+    if (confirmed) { try { const cbs = (await store.get("callbacks", { type: "json" })) || []; if (cbs.some((x) => x.agent === "jonathan" && x.status === "scheduled" && d10(x.phone) === d10(phone))) withWhom = "Jonathan"; } catch (e) {} }
 
-    let wpNote = "not matched to a WorkPilot lead by phone -- no profile note could be written";
-    if (lead) {
-      try {
-        const tagParts = [campaignLabel, noteText, emailCaptured ? "Email: " + emailCaptured : "", objections ? "Objections: " + objections : "", questions ? "Questions: " + questions : "", confirmed ? "Appointment confirmed with Mariska " + ptDate(confirmed.start) : appointmentAgreed ? "Appointment agreed (" + appointmentWhen + "), not yet confirmed on calendar" : "No appointment"].filter(Boolean);
-        const r1 = await queueSebastienAction("comment", { leadId: lead.id, text: "Rebecca's call: " + tagParts.join(" -- "), tag: "note", __by: "linda" });
-        wpNote = r1 && r1.ok ? "note added to lead #" + lead.id : "note failed: " + ((r1 && r1.error) || "unknown error");
-      } catch (e) { wpNote = "couldn't write to WorkPilot: " + String((e && e.message) || e).slice(0, 140); }
-    }
-
-    // ---------- Mariska's briefing: only once there's an actual confirmed appointment, per CEO rule #7/#8 ----------
+    // ---------- Rebecca's own desk: one report per finished conversation (appointment booked, or not yet) ----------
     if (confirmed) {
       try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rebecca", text:
-          "📨 From Rebecca (automatic -- appointment booked):\n\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) +
-          "\n🧡 Campaign: " + campaignLabel + "\n📅 Confirmed: " + ptDate(confirmed.start) +
+        await addMessages("rebecca", [{ role: "agent", kind: "rebecca_report", text:
+          "## 📅 Appointment booked\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) +
+          "\n🧡 Campaign: " + campaignLabel + "\n📅 Confirmed with " + withWhom + ": " + ptDate(confirmed.start) +
           "\n\n**Call notes:** " + noteText +
           (emailCaptured ? "\n**Email:** " + emailCaptured + (permission ? " (permission given to send info)" : "") : "") +
           (objections ? "\n**Objections raised:** " + objections : "") +
           (questions ? "\n**Questions asked:** " + questions : "") +
-          "\n\n_" + wpNote + "_\n\nFull call recording and transcript are in Voice Studio under Rebecca's calls." }]);
+          "\n\nFull call recording and transcript are in Voice Studio under Rebecca's calls (WorkPilot already has the call record)." }]);
       } catch (e) {}
     } else {
       try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rebecca", text:
-          "📨 From Rebecca (automatic -- call report, no confirmed appointment yet):\n\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) +
+        await addMessages("rebecca", [{ role: "agent", kind: "rebecca_report", text:
+          "## 📞 Call report (no confirmed appointment yet)\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) +
           "\n🔹 Campaign: " + campaignLabel + (appointmentAgreed ? "\n⏳ Prospect agreed to a time (" + appointmentWhen + ") -- not yet confirmed on the calendar, needs follow-up to lock it in" : "") +
           "\n\n**Call notes:** " + noteText +
           (emailCaptured ? "\n**Email:** " + emailCaptured + (permission ? " (permission given to send info)" : " (no permission confirmed -- do not send unsolicited)") : "") +
           (objections ? "\n**Objections raised:** " + objections : "") +
-          (questions ? "\n**Questions asked:** " + questions : "") +
-          "\n\n_" + wpNote + "_" }]);
+          (questions ? "\n**Questions asked:** " + questions : "") }]);
       } catch (e) {}
     }
   }

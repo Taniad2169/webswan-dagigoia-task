@@ -9,7 +9,7 @@
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
 import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
-import { rebeccaCanDial, campaignScriptFor } from "../lib/rebecca-campaigns.mjs";
+import { rebeccaCanDial, campaignScriptFor, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
@@ -82,6 +82,14 @@ async function cart(method, path, body) {
 // Tania, Nov 11: Alek speaks ONE language per call. Mixing English and Spanish in the same call gets him hung up on,
 // so his agent is set to a single primary language with no extra languages before every call.
 const ALEK_LANGS = { en: { primary: "en", additional: ["es-MX"] }, es: { primary: "es-MX", additional: ["en"] }, pt: { primary: "pt-BR", additional: [] } }; // Nov 16: bilingual EN + Latin Spanish
+// Tania, Dec 7 2026: Rebecca has no separate Portuguese agent -- same switch-on-demand pattern as voice-calls.mjs.
+async function rebeccaLanguage(id, lang) {
+  const d = await cart("GET", "/v1/agents/" + encodeURIComponent(id));
+  const cur = ((d.config || (d.agent && d.agent.config)) || {}).language || {};
+  const isPt = String(cur.primary || "") === "pt-BR";
+  if (lang === "pt") { if (!isPt) await cart("PATCH", "/v1/agents/" + encodeURIComponent(id), { config: { language: { primary: "pt-BR", additional: ["en"] } } }); return; }
+  if (isPt) await cart("PATCH", "/v1/agents/" + encodeURIComponent(id), { config: { language: { primary: "en", additional: ["es-MX"] } } });
+}
 async function alekLanguage(id, lang, store) {
   const want = ALEK_LANGS[lang] || ALEK_LANGS.en;
   const d = await cart("GET", "/v1/agents/" + encodeURIComponent(id));
@@ -253,7 +261,9 @@ export default async () => {
     // exactly one recognized, assigned campaign. The campaign key is the same field already used for her
     // metadata.campaign below (PLAN's own campaign for this window, or the lead's own `campaign` field).
     if (String(lead.agent || s.agent || "").toLowerCase().split("_")[0] === "rebecca") {
-      const rbChk = rebeccaCanDial(PLAN ? ACTIVE_PLAN.agents[String(lead.agent || s.agent).toLowerCase()].campaign : lead.campaign);
+      // Tania, Dec 7 2026: a lead Tania queued with her own script/brief (floating, >= 10 chars) is Rebecca's other
+      // valid way in; with neither a recognized campaign nor a brief the lead is still skipped exactly as before.
+      const rbChk = rebeccaCanDialWithBrief(PLAN ? ACTIVE_PLAN.agents[String(lead.agent || s.agent).toLowerCase()].campaign : lead.campaign, lead.mode === "floating" ? lead.task : "");
       if (!rbChk.ok) { lead.status = "skipped"; lead.note = rbChk.reason; logDecision(lead, lead.agent || s.agent, "skipped", rbChk.reason); continue; }
     }
     if (lead.notBefore && Date.now() < lead.notBefore) continue; // Eva follow-up: waits 24 hours after her email
@@ -270,7 +280,7 @@ export default async () => {
     const memo = await getLeadMemory(to); // Nov 17: what earlier calls to this number taught us
     if (memo && memo.dnc) { lead.status = "skipped"; lead.note = "Asked not to be called (lead memory)"; logDecision(lead, lead.agent || s.agent, "skipped", "Asked not to be called (lead memory)"); continue; }
     if (!leadOpen(lead)) continue; // outside the lead's business hours; stays in the queue
-    const name = PLAN ? planName : String(lead.agent || s.agent || "").toLowerCase(), lang = (PLAN && ACTIVE_PLAN.agents[planName].forceLang) || (["es", "pt"].includes(lead.lang) ? lead.lang : "en"), aid = agentId(lang === "en" ? name : name + "_" + lang) || (lang === "es" || (name === "alek" && lang === "pt") ? agentId(name) : "");
+    const name = PLAN ? planName : String(lead.agent || s.agent || "").toLowerCase(), lang = (PLAN && ACTIVE_PLAN.agents[planName].forceLang) || (["es", "pt"].includes(lead.lang) ? lead.lang : "en"), aid = agentId(lang === "en" ? name : name + "_" + lang) || (lang === "es" || ((name === "alek" || name === "rebecca") && lang === "pt") ? agentId(name) :"");
     // Tania, Nov 23: Monica called a practice on Nov 10, then Jenna called the SAME number again on Nov 18 with the
     // same compliance pitch -- a cold-opener re-pitching a business another cold-opener already worked, from a
     // separate lead record that never checked the number's call history. Checked two ways: by phone number, and by
@@ -295,6 +305,8 @@ export default async () => {
     if (name === "george" && lang === "en") { try { await alekLanguage(aid, "en", store); } catch (e) { lead.note = "language switch: " + String(e.message).slice(0, 100); continue; } }
     if (name === "alek" && !agentId("alek_pt")) { try { await alekLanguage(aid, lang, store); } catch (e) { lead.note = "language switch: " + String(e.message).slice(0, 100); continue; } }
     const floating = name === "alek" && lead.mode === "floating" && String(lead.task || "").length >= 10;
+    const rbBrief = name === "rebecca" && lead.mode === "floating" && rebeccaBriefOk(lead.task); // Dec 7 2026: Tania's per-call brief for Rebecca
+    if (name === "rebecca" && !agentId("rebecca_pt")) { try { await rebeccaLanguage(aid, lang); } catch (e) { if (lang === "pt") { lead.note = "language switch: " + String(e.message).slice(0, 100); continue; } } }
     const pick = floating && ALEK_NUM() ? { id: ALEK_NUM() } : numberIds().map((id) => ({ id, n: counts[id] || 0 })).filter((x) => x.n < cap()).sort((x, y) => x.n - y.n)[0];
     if (!pick) break; // every number hit today's cap
     try {
@@ -304,7 +316,7 @@ export default async () => {
         body: JSON.stringify({
           agent_id: aid, from_number_id: pick.id,
           outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
-            dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", website: lead.website || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating ? lead.task : "none")) : floating ? lead.task : "none",
+            dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", website: lead.website || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : rbBrief ? "Floating: follow Tania's task below" : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating || rbBrief ? lead.task : "none")) : (floating || rbBrief) ? lead.task : "none",
             ...(name === "rebecca" ? (() => { const rb = campaignScriptFor(PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign); return { campaign_label: rb.ok ? rb.label : "", campaign_script: rb.ok ? rb.script : "" }; })() : {}),
             // CSO directive, Dec 6 2026, item #4: this is George's real calling path (the scheduled auto-dialer,
             // not just a manual call from Voice Studio) -- same spanish_script dynamic variable as voice-calls.mjs's
@@ -320,10 +332,13 @@ export default async () => {
       lead.status = "called"; lead.callId = c0.agent_call_id; lead.calledAt = Date.now(); lead.note = "";
       logDecision(lead, name, "called", PLAN ? ("plan:" + planName) : "");
       if (!(floating && ALEK_NUM())) counts[pick.id] = (counts[pick.id] || 0) + 1; dialed.push(to); placed++; placedBy[ln] = (placedBy[ln] || 0) + 1; winCounts[wk] = (winCounts[wk] || 0) + 1;
+      // Dec 7 2026: persist THIS call right away (not only after the whole loop), so a timeout/crash later in the run can never leave a
+      // lead 'queued' with no dialed marker -- the next run, two minutes later, used to redial it (back-to-back duplicate call).
+      try { const f = (await store.get(dialedKey, { type: "json" })) || []; await store.setJSON(dialedKey, [...new Set([...f, ...dialed])]); await store.setJSON("queue", q); } catch (e) {}
     } catch (e) { lead.status = "error"; lead.note = String(e.message || e).slice(0, 160); logDecision(lead, name, "error", lead.note); }
   }
   q.lastRun = Date.now();
   await store.setJSON("queue", q);
-  if (placed) { await store.setJSON(countsKey, counts); await store.setJSON(dialedKey, dialed); await store.setJSON(winKey, winCounts); }
+  if (placed) { await store.setJSON(countsKey, counts); await store.setJSON(dialedKey, [...new Set([...((await store.get(dialedKey, { type: "json" })) || []), ...dialed])]); await store.setJSON(winKey, winCounts); }
   return new Response("placed " + placed);
 };

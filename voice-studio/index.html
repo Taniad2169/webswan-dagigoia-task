@@ -545,9 +545,9 @@ function campaignForm(id) {
   if (!state.agents.length) { toast('Create an agent first.'); nav('Agents'); return; }
   openForm(id ? 'Edit campaign' : 'Create campaign', `${field('Campaign name', 'name', x.name || '', 'text', true)}
   ${select('Agent', 'agentId', [{ v: '', l: 'Not assigned' }, ...state.agents.map(a => ({ v: a.id, l: a.name }))], x.agentId || '')}
-  ${select('Call language', 'lang', [{ v: 'en', l: 'English' }, { v: 'es', l: 'Español (Latinoamérica)' }, { v: 'pt', l: 'Português (Brasil)' }], x.lang || 'en', 'Used for leads that don’t have their own preferred language. Portuguese: Alek only.')}
-  ${select('Alek’s job (only when Alek is the agent)', 'mode', [{ v: 'selling', l: 'Selling: phone application & e-card' }, { v: 'floating', l: 'Floating: follow my task' }], x.mode || 'selling')}
-  ${area('Alek’s task for this campaign (floating)', 'task', x.task || '', 'Example: “Call these Brazilian businesses, invite them to the free Mache Ayisien Global listing and get the best email.”')}
+  ${select('Call language', 'lang', [{ v: 'en', l: 'English' }, { v: 'es', l: 'Español (Latinoamérica)' }, { v: 'pt', l: 'Português (Brasil)' }], x.lang || 'en', 'Used for leads that don’t have their own preferred language. Portuguese: Alek and Rebecca.')}
+  ${select('Floating job (only when Alek or Rebecca is the agent)', 'mode', [{ v: 'selling', l: 'Selling: phone application & e-card' }, { v: 'floating', l: 'Floating: follow my task' }], x.mode || 'selling')}
+  ${area('Script / brief for this campaign (Alek or Rebecca, floating)', 'task', x.task || '', 'Example: “Call these Brazilian businesses, invite them to the free Mache Ayisien Global listing and get the best email.”')}
   ${select('Which leads', 'statusFilter', [{ v: '', l: 'All statuses' }, ...STATUSES.filter(s => s !== 'Do not call')], x.statusFilter || '')}
   ${field('Preferred calling schedule', 'schedule', x.schedule || '', 'text', false, 'Example: Tue–Thu, 10 AM–12 PM in the lead’s time zone')}
   ${field('Goal', 'goal', x.goal || '', 'text', false, 'Example: book a 10-minute call with Tania')}
@@ -572,8 +572,8 @@ function renderPractice(c) {
   bmLoad();
   const a = byId('agents', practice.agentId), bp = a ? bmFor(a) : null;
   const tog = (m, l) => `<button class="btn ${practice.mode === m ? '' : 'outline'} small" onclick="practice.mode='${m}';localStorage.setItem('vs_practice_mode','${m}');practice.turn=-1;practice.lines=[];stopSpeech();render()">${l}</button>`;
-  c.innerHTML = `<div class="row section"><p style="margin:0">${practice.mode === 'live' ? 'Live practice: the agent really calls the number you type, with her real script. It is <b>never saved as a lead</b>.' : 'Practice on your laptop: the voice plays here, nothing is dialed.'}</p><div class="toolbar">${tog('laptop', '💻 Practice on my laptop')}${tog('live', '📞 Live practice call')}</div></div><div id="pBody"></div><div id="pBrain"></div>`;
-  if (practice.mode === 'live') renderPracticeLive($('pBody')); else renderPracticeLaptop($('pBody'));
+  c.innerHTML = `<div class="row section"><p style="margin:0">${practice.mode === 'sim' ? 'Real-script practice: the agent\'s EXACT live prompt (script + phone rules + every synced block) runs on a text model. <b>No call is placed and no Cartesia minute is used.</b> You type what the other person says; the voice here is just your browser\'s.' : practice.mode === 'live' ? 'Live practice: the agent really calls the number you type, with her real script. It is <b>never saved as a lead</b>.' : 'Practice on your laptop: the voice plays here, nothing is dialed.'}</p><div class="toolbar">${tog('sim', '🧪 Real-script practice (free, no minutes)')}${tog('laptop', '💻 Practice on my laptop')}${tog('live', '📞 Live practice call')}</div></div><div id="pBody"></div><div id="pBrain"></div>`;
+  if (practice.mode === 'sim') renderPracticeSim($('pBody')); else if (practice.mode === 'live') renderPracticeLive($('pBody')); else renderPracticeLaptop($('pBody'));
   const pre = (t) => `<div style="white-space:pre-wrap;font-size:13px;line-height:1.5;background:#f7fbfe;border:1px solid #e1edf5;border-radius:10px;padding:12px;max-height:360px;overflow:auto">${esc(t)}</div>`;
   $('pBrain').innerHTML = !a ? '' : bp ? `<div class="card section"><div class="row"><h2 style="margin:0">🧠 ${esc(a.name)}'s master script and prompt</h2><button class="btn outline small" onclick="bmLoad(true)">↻ Refresh from Brain</button></div>
     <p class="muted" style="font-size:13px;margin:6px 0 10px">Straight from the Brain page, the same text her real calls use. Edit it on the Brain page and it updates here, on her profile and in lead briefs.</p>
@@ -634,7 +634,7 @@ function renderPracticeLive(c) {
     <div class="formgrid"><div>${field('Name of the person she calls', 'lpName', v.name || 'Tania')}</div><div>${field('Phone number to call', 'lpPhone', v.phone || '', 'tel')}</div></div>
     <div class="formgrid"><div>${field('Practice name (pretend)', 'lpPractice', v.practice || '')}</div><div>${field('State (2 letters)', 'lpState', v.state || 'CA')}</div></div>
     ${field('Website she mentions (optional)', 'lpSite', v.website || '')}
-    ${needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
+    ${needsTask && agentKeyOf(a) === 'jenna' ? '<p class="note">Jenna runs her <b>real script</b> for the Practice type you pick (the same one live calls use). Nothing to type here.</p><input type="hidden" id="f_lpTask" value="real script">' : needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn green" onclick="pLiveCall()">📞 Call this number now</button></div>
     ${L ? `<p class="note">📞 ${esc(L.agent)} called ${esc(L.to)} at ${esc(new Date(L.at).toLocaleTimeString())}. Ask her to transfer you to Rachel anytime to test the transfer.</p>` : ''}
     <p class="muted" style="font-size:13px">A real phone call from her real Cartesia voice (same script as live leads), counted in your call budget. Nothing is added to Leads.</p></div>`;
@@ -667,10 +667,49 @@ async function pLiveCall() {
     // real one would.
     const SAMPLE_JONATHAN_FINDINGS = 'Accessibility: the contact form has no accessible label text for screen readers (WCAG 2.1 AA). Privacy: no cookie-consent banner was found despite the site collecting visitor analytics.';
     const findings = v.website ? 'Website: ' + v.website : (key === 'jonathan' ? SAMPLE_JONATHAN_FINDINGS : 'none listed');
-    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', appointmentTime: 'in about ten minutes', leadEmail: key === 'jonathan' ? 'drthomas@dentist.com' : '', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, force: true, lang: 'en' });
+    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', appointmentTime: 'in about ten minutes', leadEmail: key === 'jonathan' ? 'drthomas@dentist.com' : '', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, realScript: key === 'jenna', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en' });
     practice.live = { agent: a.name, to: r.to || v.phone, at: Date.now(), callId: r.callId }; toast('📞 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now.'); render();
   } catch (e) { toast(e.message); }
 }
+
+/* ---------- real-script practice (Dec 7 2026): exact live prompt, text model, zero Cartesia minutes ---------- */
+const SIM = { agent: 'jenna', kind: 'doctor', leadName: 'Dr. Patel', business: 'Patel Family Medicine', state: 'CA', findings: '', task: '', history: [], busy: false, speak: true };
+const SIM_SCENARIOS = {
+  jenna: [['Receptionist answers', 'Hello, Patel Family Medicine, how can I help you?'], ['Doctor answers', 'This is Dr. Patel.'], ['Voicemail', '[voicemail greeting] You have reached Patel Family Medicine. Please leave a message after the tone. [beep]'], ['Phone menu', '[phone menu] For appointments press 1. For billing press 2. For the front desk press 0.'], ['How much?', 'Okay, how much does that cost?'], ['Not interested', 'We are not interested, please take us off your list.']],
+  jonathan: [['Receptionist answers', 'Good morning, law office, how can I help you?'], ['Owner answers', 'This is the practice owner, who is this?'], ['Voicemail', '[voicemail greeting] Please leave a message after the tone. [beep]'], ['Who are you?', 'Wait, who is this and what company are you with?'], ['Not interested', 'No thanks, not interested.']],
+  rachel: [['Caller wants Tania', 'Hi, I would like to speak with Tania please.'], ['Existing client', 'Hi, I am calling about my website, it is down.'], ['Wants a transfer', 'Can you transfer me to someone right now?'], ['Wrong number', 'Sorry, I think I dialed the wrong number.']],
+  rebecca: [['Receptionist answers', 'Hello, front desk, how can I help you?'], ['Owner answers', 'Yes, this is the owner speaking.'], ['Voicemail', '[voicemail greeting] Please leave a message after the tone. [beep]'], ['Asks to reschedule', 'Can we do next week instead?']]
+};
+function renderPracticeSim(c) {
+  const S = SIM;
+  c.innerHTML = `<div class="card section"><div class="formgrid"><div>${select('Agent', 'simAgent', [['jenna', 'Jenna (outbound)'], ['jonathan', 'Jonathan (CID, appointments)'], ['rachel', 'Rachel (inbound receptionist)'], ['rebecca', 'Rebecca (appointment setter / on-demand)']].map(x => ({ v: x[0], l: x[1] })), S.agent)}</div><div>${select('Lead type', 'simKind', [{ v: 'doctor', l: 'Doctor' }, { v: 'attorney', l: 'Attorney' }], S.kind)}</div></div>
+    <div class="formgrid"><div>${field('Lead name (pretend)', 'simLead', S.leadName)}</div><div>${field('Practice name (pretend)', 'simBiz', S.business)}</div></div>
+    <div class="formgrid"><div>${field('State (2 letters)', 'simState', S.state)}</div><div>${field('Findings (what she "saw" on the site)', 'simFind', S.findings)}</div></div>
+    ${S.agent === 'rebecca' ? area("Rebecca's brief for this call", 'simTask', S.task, 'Same free-form brief you give her for a real on-demand call.') : ''}
+    <div class="toolbar"><button class="btn small" onclick="simReset()">↺ Start a new call</button><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="simSpeak" ${S.speak ? 'checked' : ''} onchange="SIM.speak=this.checked;if(!this.checked)stopSpeech()"> Read replies aloud</label></div></div>
+    <div class="card section"><div id="simLog" style="min-height:140px;max-height:380px;overflow:auto;font-size:14px;line-height:1.5"></div>
+    <div class="toolbar" style="flex-wrap:wrap;margin-top:8px">${(SIM_SCENARIOS[S.agent] || []).map((x, i) => `<button class="btn outline small" onclick="simSend(SIM_SCENARIOS[SIM.agent][${i}][1])">${esc(x[0])}</button>`).join('')}</div>
+    <div class="row" style="gap:8px;margin-top:8px"><input id="simIn" style="flex:1" placeholder="Type what the other person says, then Enter (use [brackets] for what you hear, e.g. [voicemail greeting])" onkeydown="if(event.key==='Enter')simSend()"><button class="btn small" onclick="simSend()">Send</button></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Tip: the agent speaks after you do, like a real answered call. If she should stay quiet (voicemail, menu, hold) you'll see “(silent)”.</p></div>`;
+  $('f_simAgent').onchange = (e) => { SIM.agent = e.target.value; simReset(true); };
+  ['simKind:kind', 'simLead:leadName', 'simBiz:business', 'simState:state', 'simFind:findings', 'simTask:task'].forEach((p) => { const [id, k] = p.split(':'), el = $('f_' + id); if (el) el.onchange = () => { SIM[k] = el.value; }; });
+  simDraw();
+}
+function simDraw() { const l = $('simLog'); if (!l) return; l.innerHTML = SIM.history.map((m) => `<div style="margin:6px 0"><b>${m.role === 'agent' ? esc(SIM.agent[0].toUpperCase() + SIM.agent.slice(1)) : 'You'}:</b> ${m.silent ? '<i class="muted">(silent)</i>' : esc(m.text)}</div>`).join('') + (SIM.busy ? '<div class="muted">…</div>' : ''); l.scrollTop = l.scrollHeight; }
+function simReset(redraw) { SIM.history = []; stopSpeech(); if (redraw) renderPracticeSim($('pBody')); else simDraw(); }
+async function simSend(text) {
+  const inp = $('simIn'); const t = String(text != null ? text : (inp && inp.value) || '').trim();
+  if (!t || SIM.busy) return; if (inp) inp.value = '';
+  ['simKind:kind', 'simLead:leadName', 'simBiz:business', 'simState:state', 'simFind:findings', 'simTask:task'].forEach((p) => { const [id, k] = p.split(':'), el = $('f_' + id); if (el) SIM[k] = el.value; });
+  SIM.history.push({ role: 'user', text: t }); SIM.busy = true; simDraw();
+  try {
+    const d = await voiceApi({ action: 'practice_sim', agent: SIM.agent, kind: SIM.kind, leadName: SIM.leadName, business: SIM.business, state: SIM.state, findings: SIM.findings, task: SIM.task, history: SIM.history.map((m) => ({ role: m.role, text: m.text })) });
+    SIM.history.push({ role: 'agent', text: d.reply, silent: !!d.silent });
+    if (SIM.speak && !d.silent && d.reply) speak(d.reply, null);
+  } catch (e) { toast(e.message); SIM.history.pop(); }
+  SIM.busy = false; simDraw();
+}
+
 function renderPracticeLaptop(c) {
   if (!state.agents.length) { c.innerHTML = `<div class="card section empty">Add an agent first to practice a call.<br><br><button class="btn" onclick="nav('Agents')">Go to Agents</button></div>`; return; }
   if (!practice.agentId || !byId('agents', practice.agentId)) practice.agentId = state.agents[0].id;
@@ -1344,10 +1383,10 @@ async function renderAlekCal(c) {
   const local = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   const rows = cbList.filter(x => x.status !== 'cancelled').map(x => `<div class="listitem row"><div><strong>${esc(new Date(x.callAt).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} · ${esc(x.name || x.business || x.phone)}</strong><small>${esc(x.subject)} · ${esc(x.phone)} (${esc(x.lineType)}) · ${esc(x.state)} · <b>${esc(x.status)}</b>${x.note ? ' · ' + esc(x.note) : ''}</small></div>${x.status === 'scheduled' ? `<button class="btn secondary" onclick="cbCancel('${x.id}')">Cancel</button>` : ''}</div>`).join('');
   if (!rfData) { try { rfData = await voiceApi({ action: 'followup_list' }); } catch (e) { rfData = { followups: [], drafts: [], error: e.message }; } }
-  const rfRows = (rfData.followups || []).filter(x => x.status !== 'cancelled').slice(0, 30).map(x => `<div class="listitem row"><div><strong>${esc(x.name || x.business || x.phone)}</strong> <span class="pill">${x.kind === 'advertising' ? 'Advertising demo' : 'Compliance review'}</span><div class="muted">${esc(x.business || '')} · ${esc(x.phone)} · ${esc(x.state)} · ${x.status === 'scheduled' ? 'calls ' + esc(new Date(x.callAt).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' or next business hours' : esc(x.status)}${x.note ? ' · ' + esc(x.note) : ''}</div></div>${x.status === 'scheduled' ? `<button class="btn outline small" onclick="rfCancel('${x.id}')">Cancel</button>` : ''}</div>`).join('');
-  const rfDrafts = (rfData.drafts || []).map(d => `<div class="listitem row"><div><strong>${esc(d.practice || d.to)}</strong><div class="muted">Report drafted by Eva ${esc(new Date(d.at).toLocaleDateString())} · ${esc(d.to)}${d.phone ? ' · ' + esc(d.phone) : ' · no phone yet'}${d.state ? ' · ' + esc(d.state) : ''}</div></div><div class="toolbar" style="margin:0"><button class="btn small" onclick="rfFromDraft(${d.index})">📞 Sent: Rachel calls in 2 days</button><button class="btn outline small" onclick="rfSkip(${d.index})">Not sent</button></div></div>`).join('');
+  const rfRows = (rfData.followups || []).filter(x => x.status !== 'cancelled').slice(0, 30).map(x => `<div class="listitem row"><div><strong>${esc(x.name || x.business || x.phone)}</strong> <span class="pill">${x.kind === 'advertising' ? 'Advertising demo' : 'Compliance review'}</span><div class="muted">${esc(x.business || '')} · ${esc(x.phone)} · ${esc(x.state)} · ${x.status === 'scheduled' ? 'calls ' + esc(new Date(x.callAt).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' or next business hours' : esc(x.status)}${x.note ? ' · ' + esc(x.note) : ''}</div></div>${x.status === 'scheduled' ? `<div class="toolbar" style="margin:0"><button class="btn small" onclick="rfCallRebecca('${x.id}')">📞 Call now with Rebecca</button><button class="btn outline small" onclick="rfCancel('${x.id}')">Cancel</button></div>` : ''}</div>`).join('');
+  const rfDrafts = (rfData.drafts || []).map(d => `<div class="listitem row"><div><strong>${esc(d.practice || d.to)}</strong><div class="muted">Report drafted by Eva ${esc(new Date(d.at).toLocaleDateString())} · ${esc(d.to)}${d.phone ? ' · ' + esc(d.phone) : ' · no phone yet'}${d.state ? ' · ' + esc(d.state) : ''}</div></div><div class="toolbar" style="margin:0"><button class="btn small" onclick="rfFromDraft(${d.index})">📞 Sent: add to follow-ups</button><button class="btn outline small" onclick="rfSkip(${d.index})">Not sent</button></div></div>`).join('');
   const rfCard = `<div class="card"><h3 style="margin-top:0">📞 Rachel follow-ups (emailed, no appointment yet)</h3>
-  <p class="muted" style="margin-top:0">After you email a report or an offer, Rachel calls the business to set a 10 to 15 minute appointment with you: a <b>review</b> for compliance, a <b>demo</b> for advertising, social media, AI receptionist or appointment setter. She calls 9 AM to 5 PM their time, skips anyone who already booked or is on Do Not Call, and waits for a real person before speaking.</p>
+  <p class="muted" style="margin-top:0">After you email a report or an offer, add it here. Nothing dials by itself any more: tap <b>Call now with Rebecca</b> on a follow-up and Rebecca calls the business with that script and books the 10-minute appointment herself: a <b>review</b> with Jonathan for compliance, a <b>demo</b> with you for advertising, social media, AI receptionist or appointment setter. She only calls 8 AM to 5 PM their time on weekdays, skips anyone who already booked or is on Do Not Call, and waits for a real person before speaking.</p>
   ${rfData.error ? '<p class="muted">' + esc(rfData.error) + '</p>' : ''}
   ${rfDrafts ? '<h4>Reports Eva drafted: did you send them?</h4>' + rfDrafts : ''}
   <h4>Add a follow-up</h4>
@@ -1355,8 +1394,8 @@ async function renderAlekCal(c) {
   <label>Practice / business<input id="rfBiz"></label><label>Phone<input id="rfPhone" placeholder="(305) 555-0100"></label>
   <label>State<input id="rfState" maxlength="2" placeholder="FL"></label><label>Email (to skip if they book)<input id="rfEmail"></label>
   <label>Website<input id="rfSite"></label><label>Call on (your time)<input id="rfAt" type="datetime-local" value="${local(new Date(Date.now() + 2 * 864e5))}"></label></div>
-  <label>What you emailed them (Rachel uses this)<input id="rfNote" placeholder="Emailed the ADA + cookie audit report with 3 findings"></label>
-  <div class="toolbar"><button class="btn" onclick="rfAdd()">📞 Add Rachel follow-up</button></div>
+  <label>What you emailed them (Rebecca uses this)<input id="rfNote" placeholder="Emailed the ADA + cookie audit report with 3 findings"></label>
+  <div class="toolbar"><button class="btn" onclick="rfAdd()">📞 Add follow-up</button></div>
   <h4>Scheduled and recent</h4>${rfRows || '<p class="muted">No follow-ups yet.</p>'}</div>`;
   c.innerHTML = rfCard + `<div class="card"><h3 style="margin-top:0">📅 Schedule a callback for Alek</h3>
   <p class="muted" style="margin-top:0">When someone tells you "call me back in 2 weeks," tell them your virtual assistant Alek will call, then add it here. Alek calls at that time (8 AM to 8 PM their time), says the call is recorded, and follows your script.</p>
@@ -1382,6 +1421,10 @@ async function rfFromDraft(i) {
   try { rfData = await voiceApi({ action: 'followup_add', followup: { kind: 'compliance', name: '', business: d.practice || '', email: d.to, phone, state: String(state).toUpperCase(), note: 'Tania emailed the website compliance audit report', callAt: new Date(Date.now() + 2 * 864e5).toISOString(), draftIndex: i } }); toast('Rachel will call in 2 days if they have not booked.'); render(); } catch (e) { toast(e.message); }
 }
 async function rfSkip(i) { try { rfData = await voiceApi({ action: 'followup_cancel', draftIndex: i }); render(); } catch (e) { toast(e.message); } }
+async function rfCallRebecca(id) {
+  if (!confirm('Rebecca will really call this business now with this follow-up’s script and try to book the appointment. Continue?')) return;
+  try { const r = await voiceApi({ action: 'followup_call_rebecca', id }); toast('📞 Rebecca is calling ' + (r.to || 'them') + ' now.'); rfData = null; render(); } catch (e) { toast(e.message); }
+}
 async function rfCancel(id) { try { rfData = await voiceApi({ action: 'followup_cancel', id }); render(); } catch (e) { toast(e.message); } }
 async function cbAdd() {
   const g = (id) => ($(id).value || '').trim();
@@ -1490,24 +1533,32 @@ async function liveCall(leadId, prefer) {
   const ags = liveAgentsFor(); if (!ags.length) return toast('None of your Voice Studio agents match a linked Cartesia agent.');
   const sugg = (typeof agentFor === 'function' && typeof sdrOffers === 'function') ? agentFor(sdrOffers(l)[0], l) : null;
   const isAlek = a => /^alek\b/i.test(String((a && a.name) || '').trim());
+  const isRebecca = a => /^rebecca\s*$/i.test(String((a && a.name) || '').trim()); // outbound Rebecca only, not "Rebecca (Inbound)"
   const cur = (prefer && ags.find(a => String(a.name || '').trim().toLowerCase().startsWith(prefer))) || ags.find(a => sugg && a.id === sugg.id) || ags[0];
   openForm('📞 Live AI call', `<p style="margin:0"><b>${esc(l.name || '')}</b>${l.business ? ' · ' + esc(l.business) : ''}<br><span class="muted">${esc(l.phone)} · ${esc(e.why)} · ${esc(t.label)}</span></p>
     ${select('Agent', 'agentId', ags.map(a => ({ v: a.id, l: a.name })), cur.id)}
-    ${select('Call language', 'lang', [{ v: 'en', l: 'English' }, { v: 'es', l: 'Español (Latinoamérica)' }, { v: 'pt', l: 'Português (Brasil)' }], l.lang || 'en', 'Mariska, Monica and George: English or Spanish. Alek: English, Spanish or Brazilian Portuguese.')}
+    ${select('Call language', 'lang', [{ v: 'en', l: 'English' }, { v: 'es', l: 'Español (Latinoamérica)' }, { v: 'pt', l: 'Português (Brasil)' }], l.lang || 'en', 'Monica and George: English or Spanish. Rebecca and Alek: English, Spanish or Brazilian Portuguese.')}
     <div id="alekBox">${select('Alek’s job for this call', 'mode', [{ v: 'selling', l: 'Selling: phone application & e-card' }, { v: 'floating', l: 'Floating: follow my task' }], prefer === 'alek' || noSiteLead(l) || !isPracticeLead(l) ? 'floating' : ((state.alek || {}).mode || 'selling'))}
     ${area('Task or script for this call (floating)', 'task', noSiteLead(l) || !isPracticeLead(l) ? alekTaskFor(l) : ((state.alek || {}).task || ''), 'Tell Alek exactly who he is calling, why, and what to get (example: “Call Mr. Silva to confirm Friday’s 2 PM meeting and ask if he wants the e-card in Portuguese”). He still follows every safety rule.')}</div>
+    <div id="rebeccaBox">${select('Rebecca’s campaign (optional)', 'rcampaign', [{ v: '', l: 'No campaign: use my script/brief below' }, { v: 'advertising_ppc', l: 'WebSwan Media Network: runs PPC' }, { v: 'advertising_nonppc', l: 'WebSwan Media Network: no PPC on file' }, { v: 'swandesk', l: 'SwanDesk AI' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'website_no_site', l: 'Website development: no website' }, { v: 'website_outdated', l: 'Website development: outdated website' }], '')}
+    ${area('Script / brief for this call', 'rtask', '', 'Rebecca is your on-demand caller and appointment setter. Tell her who she is calling, why, and what to get (example: “Ask Dr. Silva about the HIPAA audit and book 10 minutes with Jonathan”). Pick a campaign OR write a brief (at least a sentence). She books the 10-minute call herself: compliance with Jonathan, products with Tania.')}</div>
     <p class="note">The agent says it is an AI assistant, never leaves a voicemail and hangs up right away on “do not call”. The caller ID rotates between your numbers.</p>`, v => {
     const a = byId('agents', v.agentId) || cur;
-    if (!isAlek(a) && v.lang === 'pt') { toast('Only Alek calls in Portuguese.'); return false; }
+    if (!isAlek(a) && !isRebecca(a) && v.lang === 'pt') { toast('Only Rebecca and Alek call in Portuguese.'); return false; }
     let opts = {};
+    if (isRebecca(a)) {
+      const rb = String(v.rtask || '').trim();
+      if (!v.rcampaign && rb.length < 10) { toast('Pick one of Rebecca’s campaigns or write her script/brief for this call first (at least a sentence).'); return false; }
+      opts = { campaign: v.rcampaign || '', mode: rb.length >= 10 ? 'floating' : 'selling', task: rb.length >= 10 ? rb : '' };
+    }
     if (isAlek(a)) {
       if (v.mode === 'floating' && String(v.task || '').trim().length < 10) { toast('Write Alek’s task for this call first.'); return false; }
       state.alek = { mode: v.mode, task: String(v.task || '').trim() }; opts = { mode: v.mode, task: v.mode === 'floating' ? String(v.task || '').trim() : '' };
     }
     liveStart(l, a, v.lang, opts); return undefined;
   }, () => {
-    const sel = $('f_agentId'), box = $('alekBox');
-    const sync = () => { const a = byId('agents', sel.value); box.style.display = isAlek(a) ? '' : 'none'; };
+    const sel = $('f_agentId'), box = $('alekBox'), rbox = $('rebeccaBox');
+    const sync = () => { const a = byId('agents', sel.value); box.style.display = isAlek(a) ? '' : 'none'; rbox.style.display = isRebecca(a) ? '' : 'none'; };
     sel.addEventListener('change', sync); sync();
   });
   const sub = document.querySelector('#form button[type=submit]'); if (sub) sub.textContent = '📞 Call now';
@@ -1541,7 +1592,7 @@ const findingsOf = l => {
 async function liveStart(l, a, lang, opts = {}) {
   toast('Dialing ' + (l.name || l.phone) + ' with ' + a.name + '…');
   try {
-    const d = await voiceApi({ action: 'start', agent: String(a.name).trim().toLowerCase().split(' ')[0], lang: lang || l.lang || 'en', mode: opts.mode || 'selling', task: opts.task || '', findings: findingsOf(l), phone: l.phone, leadId: l.id, leadName: l.name, business: l.business, state: l.state || '' });
+    const d = await voiceApi({ action: 'start', agent: String(a.name).trim().toLowerCase().split(' ')[0], lang: lang || l.lang || 'en', mode: opts.mode || 'selling', task: opts.task || '', campaign: opts.campaign || '', findings: findingsOf(l), phone: l.phone, leadId: l.id, leadName: l.name, business: l.business, state: l.state || '' });
     state.calls.unshift({ id: uid(), at: Date.now(), leadId: l.id, leadName: l.name || '', business: l.business || '', agentName: a.name, type: 'Live AI call', outcome: 'Calling…', notes: '', live: { callId: d.callId, status: 'created', to: d.to } });
     l.status = l.status === 'New' || !l.status ? 'Contacted' : l.status;
     save(); render(); toast('📞 ' + a.name + ' is calling ' + (l.name || l.phone) + '.'); livePoll();
@@ -1787,7 +1838,7 @@ function dialCard() {
     <div><label for="dialStart2">Window 2: start (optional)</label><input id="dialStart2" type="time" value="${esc(s.start2 || '')}"></div>
     <div><label for="dialEnd2">Window 2: end</label><input id="dialEnd2" type="time" value="${esc(s.end2 || '')}"></div>
     <div><label for="dialPerWin">Calls per campaign, per window</label><input id="dialPerWin" type="number" min="0" max="300" value="${esc(String(s.perWindow ?? 25))}"><small class="muted">0 = no limit. George and Jenna each get this many, per window.</small></div>
-    <div><label for="dialAgent">Default agent</label><select id="dialAgent">${ags.map(a => `<option value="${a}" ${s.agent === a ? 'selected' : ''}>${a === 'rebecca' ? 'Mariska' : a[0].toUpperCase() + a.slice(1)}</option>`).join('')}</select></div>
+    <div><label for="dialAgent">Default agent</label><select id="dialAgent">${ags.map(a => `<option value="${a}" ${s.agent === a ? 'selected' : ''}>${a === 'rebecca' ? 'Rebecca' : a[0].toUpperCase() + a.slice(1)}</option>`).join('')}</select></div>
     <div><label for="dialPace">Pace</label><select id="dialPace">${[[0.5, '1 call every 2 minutes (saves minutes)'], [1, '1 call per minute'], [2, '2 calls per minute'], [3, '3 calls per minute'], [4, '4 calls per minute'], [5, '5 calls per minute (about 300 an hour)']].map(([n, t]) => `<option value="${n}" ${Number(s.perMinute || 1) === n ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
     <div class="toolbar section"><button class="btn" onclick="dialSave()">Save schedule</button>${dialQ.paused ? `<button class="btn green" onclick="dialPause(false)" ${state.sdr && state.sdr.paused ? 'disabled title="Resume outreach in SDR AI first"' : ''}>▶ Start auto-dialing</button>` : `<button class="btn danger" onclick="dialPause(true)">⏸ Pause</button>`}<button class="btn outline" onclick="dialRefresh()">↻ Refresh</button><button class="btn outline" onclick="dialClear('done')" ${k.called || k.skipped || k.error ? '' : 'disabled'}>Clear finished</button><button class="btn danger" onclick="dialClear('all')" ${(dialQ.leads || []).length ? '' : 'disabled'}>Empty queue</button></div>
     <p><span class="chip">${k.queued || 0} waiting</span> <span class="chip ok">${k.called || 0} dialed</span> <span class="chip warn">${k.skipped || 0} skipped</span> ${k.error ? `<span class="chip bad">${k.error} errors</span>` : ''} ${dialQ.lastRun ? `<small class="muted">Last check ${esc(fmtDate(dialQ.lastRun))}</small>` : ''}</p>
@@ -1800,7 +1851,7 @@ function dialCard() {
 // a manual per-agent silence switch, separate from the weekly dialer plan. Covers campaign calls, Alek callbacks,
 // Rachel follow-ups and Jennifer's calls (checked by callerAllowed()/agentSilencedToday() on the backend).
 const SILENCE_AGENTS = ['jenna', 'george', 'rebecca', 'monica', 'alek', 'rachelout', 'jennifer'];
-const SILENCE_LABEL = { jenna: 'Jenna', george: 'George', rebecca: 'Mariska', monica: 'Monica', alek: 'Alek', rachelout: "Rachel (follow-ups)", jennifer: 'Jennifer' };
+const SILENCE_LABEL = { jenna: 'Jenna', george: 'George', rebecca: 'Rebecca', monica: 'Monica', alek: 'Alek', rachelout: "Rachel (follow-ups)", jennifer: 'Jennifer' };
 function silenceUntil(days) { const tz = 'America/Los_Angeles'; const d = new Date(new Date().toLocaleString('en-US', { timeZone: tz })); d.setDate(d.getDate() + days - 1); return d.toLocaleDateString('en-CA'); }
 function silenceCard() {
   const sil = (dialQ && dialQ.silencedAgents) || {};
@@ -1818,6 +1869,9 @@ function dialSilenceOpen(agent) {
     <option value="3">3 days</option>
     <option value="7" selected>1 week</option>
     <option value="14">2 weeks</option>
+    <option value="30">30 days</option>
+    <option value="60">60 days</option>
+    <option value="90">90 days</option>
   </select></div>`,
   v => { dialSilenceSet(agent, silenceUntil(Number(v.silDur))); });
 }
@@ -1848,7 +1902,8 @@ async function dialAddCampaign(id) {
   const cp = byId('campaigns', id); if (!cp) return;
   const a = byId('agents', cp.agentId), agent = a ? String(a.name || '').trim().toLowerCase() : '';
   if (/^alek/.test(agent) && cp.mode === 'floating' && String(cp.task || '').trim().length < 10) return toast('Write Alek’s task in this campaign first (Edit).');
-  if (!/^alek/.test(agent) && cp.lang === 'pt') return toast('Only Alek calls in Portuguese. Change the agent or the language.');
+  if (/^rebecca\s*$/.test(agent) && !(cp.mode === 'floating' && String(cp.task || '').trim().length >= 10)) return toast('Give Rebecca a script/brief first: edit this campaign, set the job to Floating and write her task (at least a sentence).');
+  if (!/^alek/.test(agent) && !/^rebecca\s*$/.test(agent) && cp.lang === 'pt') return toast('Only Alek and Rebecca call in Portuguese. Change the agent or the language.');
   const ok = campaignLeads(cp).ok.filter(l => l.status !== 'Do not call' && l.status !== 'Not interested');
   const noState = ok.filter(l => !stateCode(l.state)).length, send = ok.filter(l => stateCode(l.state));
   if (!send.length) return toast(noState ? 'Add the state to these leads first (needed for their local calling hours).' : 'No eligible leads in this campaign.');
@@ -2364,10 +2419,10 @@ async function teamAgentFormLoad(name) {
 async function teamAgentCreate() {
   const name = newAgentForm.name, ins = ($('afIns').value || '').trim(), voiceId = $('afVoice').value;
   if (ins.length < 200) return toast('Paste ' + name + '’s full script first.');
-  const displayName = /^rebeccain$/i.test(name) ? 'Mariska Verna - Inbound' : name;
+  const displayName = /^rebeccain$/i.test(name) ? 'Rebecca - Inbound' : name;
   try {
     const r = await voiceApi({ action: 'agent_create', agent: name.toLowerCase(), instructions: ins, voiceId, displayName });
-    toast((displayName === name ? name : 'Mariska’s inbound line') + ' is now a Cartesia agent.');
+    toast((displayName === name ? name : 'Rebecca’s inbound line') + ' is now a Cartesia agent.');
     await voiceApi({ action: 'agent_setup' }).catch(() => {});
     newAgentForm = { name: 'Alek', voices: [] }; liveStatus = null; await liveRefresh(true); render();
   } catch (e) { toast(e.message); }
@@ -2393,7 +2448,7 @@ function teamAgentsCard() {
   // Tania, Nov 27: Mariska's new inbound agent only makes sense to offer once her outbound "rebecca" agent
   // already exists (its instructions get copied over as the starting point) -- see teamAgentFormLoad above.
   const missing = ['alek', 'monica', 'george', 'rebecca'].concat(linked.includes('rebecca') ? ['rebeccain'] : []).filter(n => !linked.includes(n));
-  const AGENT_LABEL = { rebeccain: 'Mariska (inbound)' };
+  const AGENT_LABEL = { rebeccain: 'Rebecca (inbound)' };
   const LN = { es: 'Español', pt: 'Português' }, langs = (liveStatus && liveStatus.languages) || {}, allowed = (liveStatus && liveStatus.allowedLanguages) || {};
   const toMake = linked.filter(n => n !== 'tatiana').flatMap(n => (allowed[n] || []).filter(l => l !== 'en' && !(langs[n] || []).includes(l)).map(l => [n, l]));
   const f = newAgentForm;
@@ -2442,7 +2497,7 @@ async function vcApply() {
 // here at all, even though voice-calls.mjs's agent_get/agent_prompt actions already recognize both agent keys.
 // Without this, there was no way to open Rachel's outbound identity or Jonathan's brain in this room, which
 // means no way to actually perform (or even see) the one-time full-prompt rebuild withPhoneRules() does.
-const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Mariska'], ['rebeccain', 'Mariska (inbound)'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel (inbound)'], ['rachelout', 'Rachel (outbound)'], ['jonathan', 'Jonathan']];
+const BR_AGENTS = [['monica', 'Monica'], ['george', 'George'], ['rebecca', 'Rebecca'], ['rebeccain', 'Rebecca (inbound)'], ['alek', 'Alek'], ['jenna', 'Jenna'], ['rachel', 'Rachel (inbound)'], ['rachelout', 'Rachel (outbound)'], ['jonathan', 'Jonathan']];
 // The six agents voice-calls.mjs's agent_rebuild_from_source action actually recognizes (matches
 // BRAIN_PANEL_AGENTS server-side) -- kept as its own list so the rebuild button only ever appears where the
 // backend can actually do something with it, rather than offering it everywhere and failing silently.

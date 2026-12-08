@@ -18,6 +18,7 @@
 import { getStore } from "@netlify/blobs";
 import { addMessages, getSettings, askAI, brainFor, teamStore, queueSebastienAction } from "../lib/team.mjs";
 import { setWorkflowStatus } from "../lib/workpilot-workflow-status.mjs";
+import { mergePatchesById } from "../lib/callback-dedupe.mjs";
 
 export const config = { schedule: "*/15 13-23,0 * * 1-5" };
 const API = "https://api.cartesia.ai";
@@ -107,8 +108,9 @@ export default async () => {
           // this same call was just read back from Cartesia by, above, so it's guaranteed to resolve.
           const r1 = await queueSebastienAction("comment", { leadId: lead.id, text: "Jonathan's call note: " + noteText + (c.callId ? " (Call ID " + c.callId + ")" : ""), tag: "note", __by: "linda" });
           wpNote = r1 && r1.ok ? "note added to lead #" + lead.id : "note failed: " + ((r1 && r1.error) || "unknown error");
+          if (!hot) { try { await queueSebastienAction("comment", { leadId: lead.id, text: "Jonathan finished: no appointment with Tania was set. Next action: standard follow-up cadence.", tag: "nobook", __by: "linda" }); } catch (e) {} }
           if (hot) {
-            const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + (confirmed ? " -- confirmed on her calendar." : " -- not yet confirmed on her calendar."), tag: "hot", __by: "linda" });
+            const r2 = await queueSebastienAction("comment", { leadId: lead.id, text: "Asked for an appointment with Tania directly" + (hotWhy ? ": " + hotWhy : "") + (confirmed ? " -- confirmed on her calendar." : " -- not yet confirmed on her calendar."), tag: confirmed ? "hot" : "nobook", __by: "linda" });
             wpNote += r2 && r2.ok ? (confirmed ? " · flagged hot/orange" : " · flagged hot, not yet confirmed") : " · hot flag failed: " + ((r2 && r2.error) || "unknown error");
           }
           // CEO's operating vision, Dec 4, CORRECTED the same day per her own review: "Orange must mean a
@@ -163,7 +165,15 @@ export default async () => {
   // per-week report is still more granular than she wants; Part 2 above (whole-queue-done, already existed
   // before today) is the one notification pattern she's asking for, for every agent.
 
-  if (changed) await store.setJSON("callbacks", list);
+  // Dec 7 2026: never overwrite the whole callbacks array with the copy read at the top (alek-callbacks.mjs and workpilot_call write it
+  // too, and a stale whole-array write could resurrect a "scheduled" entry that was just dialed). Re-read and merge ONLY the fields
+  // this run set, by id.
+  if (changed) {
+    const patches = new Map();
+    for (const c of todo) if (c.jreportedAt) patches.set(c.id, { jreportedAt: c.jreportedAt, jnote: c.jnote, jhot: c.jhot });
+    const fresh = (await store.get("callbacks", { type: "json" })) || [];
+    await store.setJSON("callbacks", mergePatchesById(fresh, patches));
+  }
   return new Response("ok");
 };
 // mondayKeyPT() (the weekly-report date bucketing) removed along with Part 3 above, Dec 6 2026 -- it had no

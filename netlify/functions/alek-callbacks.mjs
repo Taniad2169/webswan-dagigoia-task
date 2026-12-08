@@ -16,6 +16,7 @@ import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 import { STATE_TZ } from "../lib/cal.mjs";
 import { appointmentSetAtPhrase, appointmentTimePhrase } from "../lib/rachel-pipeline.mjs";
+import { dedupeDueByPhone, dialedKey, dialedMarker, dialedTodayDecision, claimEntry, mergePatchesById } from "../lib/callback-dedupe.mjs";
 
 // Tania, Nov 14: trimmed off Saturday (the internal rule below already rejected every Saturday wake-up anyway,
 // so that was pure wasted credit) and the cron now stops waking at 8 PM Eastern instead of running past it.
@@ -53,21 +54,37 @@ export default async () => {
   // "rebecca"-tagged commercial appointments, any legacy "alek"-tagged entry, anything else -- is left
   // exactly as scheduled, untouched, with a clear note, for a human (Tania) to call personally.
   const DIALABLE = new Set(["jenna", "jonathan"]);
+  // Dec 7 2026 (duplicate-call fix): every change this run makes is recorded as a per-id patch and merged into a FRESHLY
+  // re-read callbacks list at the end, instead of overwriting the whole array with the copy read at the top (jonathan-after-call.mjs
+  // and workpilot_call also write that list; a stale whole-array write used to resurrect "scheduled" entries and re-dial them).
+  const patches = new Map();
+  const patch = (c, fields) => { Object.assign(c, fields); patches.set(c.id, Object.assign(patches.get(c.id) || {}, fields)); };
+  const persist = async () => { const fresh = (await store.get("callbacks", { type: "json" })) || []; await store.setJSON("callbacks", mergePatchesById(fresh, patches)); };
   for (const c of due) {
     if (DIALABLE.has(c.agent)) continue;
-    if (c.agent === "rebecca") c.note = c.note || "commercial appointment -- Tania calls these personally, never auto-dialed";
-    else c.note = c.note || "not an auto-dialed agent (Jenna/Jonathan only) -- left for a human to call";
+    if (c.agent === "rebecca") { if (!c.note) patch(c, { note: "commercial appointment -- Tania calls these personally, never auto-dialed" }); }
+    else if (!c.note) patch(c, { note: "not an auto-dialed agent (Jenna/Jonathan only) -- left for a human to call" });
   }
-  for (const c of due.filter((c) => DIALABLE.has(c.agent) && callerAllowed(c.agent, silencedAgents)).slice(0, 2)) { // Nov 16 plan: only Jenna/George call this week
+  // Same agent + same number due twice (e.g. two WorkPilot pushes): only the oldest is dialed, the rest are marked skipped.
+  const dialableDue = due.filter((c) => DIALABLE.has(c.agent) && callerAllowed(c.agent, silencedAgents));
+  const { keep, dups } = dedupeDueByPhone(dialableDue);
+  for (const d of dups) patch(d.entry, { status: "skipped", note: "duplicate of " + d.dupOf.id + " (same number, same agent) -- dialed once only" });
+  // The day's "dialed-<day>" list is the same one voice-calls.mjs `start` and the auto-dialer use (plain E.164 numbers); this
+  // function also writes an agent-scoped marker so a second call by the SAME agent to that number today is refused.
+  const dKey = dialedKey(), dialed = (await store.get(dKey, { type: "json" })) || [];
+  for (const c of keep.slice(0, 2)) { // Nov 16 plan: only Jenna/George call this week
     const to = e164(c.phone);
-    if (!to) { c.status = "skipped"; c.note = "invalid number"; continue; }
-    if (dnc.includes(to)) { c.status = "skipped"; c.note = "Do Not Call"; continue; }
+    if (!to) { patch(c, { status: "skipped", note: "invalid number" }); continue; }
+    if (dnc.includes(to)) { patch(c, { status: "skipped", note: "Do Not Call" }); continue; }
+    { const dd = dialedTodayDecision({ entry: c, list, dialed });
+      if (dd === "dup") { patch(c, { status: "skipped", note: "already called today -- not dialed twice (set force:true on the entry to override)" }); continue; }
+      if (dd === "wait") { if (c.note !== "waiting: already called today") patch(c, { note: "waiting: already called today" }); continue; } }
     const tz = STATE_TZ[c.state] || "America/Los_Angeles", h = localHour(tz);
     if (h < 8 || h >= 20) continue; // waits for 8 AM their time
     const g = await budgetGate(store, 1, 10);
-    if (!g.ok) { c.note = "waiting: monthly call budget reached"; continue; }
+    if (!g.ok) { patch(c, { note: "waiting: monthly call budget reached" }); continue; }
     const who = c.agent, aid = who === "jenna" ? jenna : jonathan;
-    if (!aid) { c.status = "error"; c.note = (who === "jenna" ? "Jenna" : "Jonathan") + " is not connected to Cartesia yet"; continue; }
+    if (!aid) { patch(c, { status: "error", note: (who === "jenna" ? "Jenna" : "Jonathan") + " is not connected to Cartesia yet" }); continue; }
     const task = who === "jenna" ? `LEAD FROM TANIA. ${c.subject ? "Subject: " + c.subject + ". " : ""}${c.name ? "Ask for: " + c.name + ". " : ""}Her brief for this call: ${c.script}`.slice(0, 9000) /* Nov 16: room for an attached document */
       : ""; // Jonathan isn't floating/tasked -- he runs his own fixed script and reads {{findings}} directly, set below.
     // Jonathan's whole call is going over the real findings Rachel/Jenna entered when they booked this -- never "none listed" for him.
@@ -86,18 +103,27 @@ export default async () => {
     // nothing carried it through to him -- he has no "read the client profile" tool of his own. c.email is the
     // real address from voice-tools.mjs's "book" action (now also carried by the manual callback_add path).
     const leadEmail = who === "jonathan" ? (c.email || "") : "";
+    // Claim the entry BEFORE the Cartesia POST: re-read the list, and only if this entry is still "scheduled" mark it "dialing" and
+    // save. A second run (or a stale writer) that already took it makes this skip instead of dialing the same number again.
+    { const fresh = (await store.get("callbacks", { type: "json" })) || []; const cl = claimEntry(fresh, c.id, new Date().toISOString());
+      if (!cl.claimed) continue;
+      await store.setJSON("callbacks", cl.list); c.status = "dialing"; patches.set(c.id, Object.assign(patches.get(c.id) || {}, { status: "dialing", dialingAt: new Date().toISOString() })); }
     try {
       const r = await fetch(API + "/agents/calls", { method: "POST", headers: { Authorization: "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_CREATE, "Content-Type": "application/json" },
         body: JSON.stringify({ agent_id: aid, from_number_id: who === "jenna" ? fromJenna : from,
-          outbound_calls: [{ to_number: to, metadata: { leadId: c.id, lead: c.name || "", business: c.business || "", campaign: who === "jenna" ? "Jenna: lead from Tania" : "Jonathan: compliance review callback", by: "callback-calendar" },
-            dynamic_variables: { lead_id: c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, appointment_set_at: appointmentSetAt, appointment_time: appointmentTime, lead_email: leadEmail, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
+          outbound_calls: [{ to_number: to, metadata: { leadId: c.wpLeadId || c.id, lead: c.name || "", business: c.business || "", campaign: who === "jenna" ? "Jenna: lead from Tania" : "Jonathan: compliance review callback", by: "callback-calendar" },
+            dynamic_variables: { lead_id: c.wpLeadId || c.id, lead_name: c.name || "", business: c.business || "", lead_state: c.state || "", website: c.website || "", findings, appointment_set_at: appointmentSetAt, appointment_time: appointmentTime, lead_email: leadEmail, lead_memory: await leadMemoryText(to), lead_language: c.lang === "es" ? "Latin American Spanish" : c.lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: who === "jonathan" ? "standard" : "Floating: follow Tania's task below", task } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10 }) });
       const d = await r.json().catch(() => ({})); const c0 = (d.calls || [])[0] || {};
-      if (!r.ok || !c0.agent_call_id) { c.status = "error"; c.note = String(d.message || d.error || ("HTTP " + r.status)).slice(0, 160); continue; }
+      if (!r.ok || !c0.agent_call_id) { patch(c, { status: "error", note: String(d.message || d.error || ("HTTP " + r.status)).slice(0, 160) }); await persist().catch(() => {}); continue; }
+      // Record the result IMMEDIATELY (status "called" + the "dialed today" marker), before the budget / watch bookkeeping below, so a failure there can never leave this entry re-dialable.
+      patch(c, { status: "called", callId: c0.agent_call_id, calledAt: new Date().toISOString(), note: "" });
+      dialed.push(dialedMarker(who, to)); if (!dialed.includes(to)) dialed.push(to);
+      await store.setJSON(dKey, [...new Set([...((await store.get(dKey, { type: "json" })) || []), ...dialed])]);
+      await persist();
       await budgetRecord(store, { id: c0.agent_call_id, agent: who, by: "callback-calendar", maxMin: 10 }); await startWatch(c0.agent_call_id, who, to);
-      c.status = "called"; c.callId = c0.agent_call_id; c.calledAt = new Date().toISOString(); c.note = "";
-    } catch (e) { c.status = "error"; c.note = String(e.message || e).slice(0, 160); }
+    } catch (e) { patch(c, { status: c.status === "called" ? "called" : "error", note: String(e.message || e).slice(0, 160) }); await persist().catch(() => {}); }
   }
-  await store.setJSON("callbacks", list);
+  if (patches.size) await persist();
   return new Response("ok");
 };

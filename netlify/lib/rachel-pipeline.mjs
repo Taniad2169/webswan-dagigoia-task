@@ -10,6 +10,7 @@ import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, getSettings, addMessages, readSite } from "./team.mjs";
 import { leadMemoryText } from "./lead-memory.mjs";
 import { getDoc } from "./workpilot-firestore.mjs";
+import { buildComplianceBody } from "./compliance-templates.mjs";
 
 const vs = () => getStore({ name: "voice-studio", consistency: "strong" });
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
@@ -371,6 +372,31 @@ export async function skipBoardItem(id) {
 // or any generic compliance phrasing), the findings paragraph (exactly 2 real issues,
 // written as warm email prose, not a list), and Rachel's call script -- goal: book
 // Jonathan's 10-minute compliance appointment, never a generic callback.
+// Dec 7 2026: Tania's "links to include" field on the lavender hand-off (Sentinel DIY / SwanDesk / portfolio / repo / any
+// link, for leads that get no audit PDF). Cleaned here once, used by team.mjs (storage), Sebastien's prompt and the final email.
+export function cleanLinks(raw) {
+  const out = [];
+  const list = Array.isArray(raw) ? raw : [];
+  for (const x of list) {
+    const url = String((x && x.url) || (typeof x === "string" ? x : "")).trim();
+    if (!/^https:\/\/[^\s<>"']+$/i.test(url) || url.length > 500) continue;
+    if (out.some((o) => o.url === url)) continue;
+    out.push({ label: String((x && x.label) || "").replace(/[\r\n<>]/g, " ").trim().slice(0, 60), url });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+export function linksPromptNote(links) {
+  const l = cleanLinks(links);
+  if (!l.length) return "";
+  return "LINKS TANIA WILL ADD TO THE EMAIL HERSELF (do not write them out or invent others; you may refer to them naturally, e.g. 'the links below'): " + l.map((x) => (x.label ? x.label + " " : "") + x.url).join(" | ") + "\n";
+}
+export function linksEmailBlock(links) {
+  const l = cleanLinks(links);
+  if (!l.length) return "";
+  return "Links for you:\n" + l.map((x) => "- " + (x.label ? x.label + ": " : "") + x.url).join("\n");
+}
+
 export async function sebastienEmailAndScript(c) {
   const isAd = c.kind === "advertising";
   let scan = "", site = "", screen = "";
@@ -382,7 +408,7 @@ export async function sebastienEmailAndScript(c) {
     const ask = isAd ?
       `MANDATORY TASK (Tania's standing workflow, runs automatically the moment she marks a lead lavender for the ads / SwanDesk AI / website / PWA campaign -- no audit PDF here, the SwanDesk AI demo gets attached instead). Profile this prospect, inspect their website, and prepare the pieces Eva needs for the outreach email, plus Rachel's script, for ${c.name || c.business || "this prospect"}.
 Business: ${c.business || "(unknown)"} | Contact: ${c.name || "(unknown)"} | State: ${c.state || "?"} | Website: ${c.website || "(none)"} | Will email: ${c.email || "?"} | Phone: ${c.phone}
-Tania's typed notes (may include her own note that there's no social media, already checked): ${c.note || "(none)"}
+${linksPromptNote(c.links)}Tania's typed notes (may include her own note that there's no social media, already checked): ${c.note || "(none)"}
 YOUR OWN SCREENING OF OUR EARLIER CALLS TO THIS NUMBER:
 ${screen || "(no earlier conversations with a live person)"}
 WEBSITE INSPECTION (facts measured just now from the home page code):
@@ -397,7 +423,7 @@ Rachel's call script, 6 to 9 numbered lines, for ${c.name || "the contact"} at $
 Keep the whole answer under 2,000 characters.` :
       `MANDATORY TASK (Tania's standing workflow, runs automatically the moment she marks a lead lavender with the audit attached). Profile this prospect, inspect their website, and prepare the pieces Eva needs for the outreach email, plus Rachel's script, for ${c.name || c.business || "this prospect"}.
 Business: ${c.business || "(unknown)"} | Contact: ${c.name || "(unknown)"} | State: ${c.state || "?"} | Website: ${c.website || "(none)"} | Will email: ${c.email || "?"} | Phone: ${c.phone}
-Tania's typed findings/notes (may include her own note that there's no social media, already checked): ${c.note || "(none)"}
+${linksPromptNote(c.links)}Tania's typed findings/notes (may include her own note that there's no social media, already checked): ${c.note || "(none)"}
 YOUR OWN SCREENING OF OUR EARLIER CALLS TO THIS NUMBER:
 ${screen || "(no earlier conversations with a live person)"}
 WEBSITE INSPECTION (facts measured just now from the home page code):
@@ -439,7 +465,22 @@ Research this for real (Perplexity / your own live web search; never invent a li
 - A real lawsuit or enforcement action under that law, with its own clickable source link, showing this actually happens in ${c.state || "their state"} -- not a hypothetical.
 Write 2 to 4 plain sentences, warm but direct, no legal-advice disclaimers, no headers -- just the paragraph itself, with the two clickable links inline. Never invent a statute, dollar figure, case name or link: if you can't confirm a real one, state the general risk plainly in your own words and leave out the unconfirmed specific instead of making one up.`;
     const a = await askAI(brainFor(s, "linda"), AGENTS.linda.system, [{ role: "user", content: ask }], 500);
-    return stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).slice(0, 1400);
+    const out = stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).slice(0, 1400);
+    // Dec 8 2026: Jonathan's paragraph carried leaked tool-call markup on Dec 6 (the Iconic lead, "DSML" lines); drop it rather than email it. Same shape as agent-actions.containsToolArtifact.
+    return /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i.test(out) ? "" : out;
+  } catch (e) { return ""; }
+}
+
+// Dec 8 2026 (Tania): Jonathan now writes ONLY paragraph 2 of the fixed compliance template -- the one real, specific thing about THIS prospect's site.
+export async function jonathanParagraphTwo(c) {
+  try {
+    const s = await getSettings();
+    const ask = `MANDATORY: write paragraph 2 ONLY of Tania's compliance email to ${c.business || "this practice"}${c.state ? " (" + c.state + ")" : ""}${c.website ? ", site " + c.website : ""}. Paragraphs 1 and 3 are fixed and added for you -- do not write or repeat them.
+Paragraph 2 is 1 to 3 plain sentences naming the one real, specific thing found about THIS prospect's own site or business, using only these findings: ${String(c.note || "none listed").slice(0, 1500)}.
+Never generic, never invented, never a statute number, dollar figure, case name or link you cannot confirm, no headers, no greeting, no sign-off. Output just the paragraph.`;
+    const a = await askAI(brainFor(s, "linda"), AGENTS.linda.system, [{ role: "user", content: ask }], 400);
+    const out = stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).trim().slice(0, 900);
+    return /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i.test(out) ? "" : out;
   } catch (e) { return ""; }
 }
 
@@ -451,13 +492,15 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
     // Sebastien's ad/SwanDesk appointment. No audit PDF, no Jonathan paragraph -- the SwanDesk AI demo
     // is the attachment, and Sebastien writes the whole email himself.
     const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " for " + c.business : ""} with Mariska, our Marketing Operations Director, to show you how our ad / SwanDesk AI offering fits what we noticed. Take a look at the demo attached in the meantime.`;
-    const body = [(sebOut && sebOut.findings) || "", cta].filter(Boolean).join("\n\n");
+    const body = [(sebOut && sebOut.findings) || "", cta, linksEmailBlock(c.links)].filter(Boolean).join("\n\n");
     return { subject: (sebOut && sebOut.subject) || ("A quick look for " + (c.business || "your business")), body };
   }
   // Puts Jonathan's paragraph, Sebastien's findings paragraph, and the Rachel call-to-action
   // together in the exact order Tania asked for. No markdown headers; three plain paragraphs.
-  const cta = `Rachel will be calling${c.name ? " " + c.name : ""} to set up a quick 10-minute appointment${c.business ? " for " + c.business : ""} with Jonathan, our Compliance Intelligence Director, to go over the full report and find a solution that prevents the state penalty and lawsuit risk.`;
-  const body = [lawPara || "", (sebOut && sebOut.findings) || "", cta].filter(Boolean).join("\n\n");
+  // Dec 8 2026: fixed template A/B/C (paragraphs 1 and 3 word for word) + paragraph 2 from Jonathan (falls back to Sebastien's own findings paragraph).
+  const p2 = lawPara || (sebOut && sebOut.findings) || "";
+  const built = buildComplianceBody(c, p2, linksEmailBlock(c.links));
+  const body = built.body;
   return { subject: (sebOut && sebOut.subject) || ("A quick note about " + (c.business || "your website")), body };
 }
 
@@ -465,7 +508,7 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
 // stage, so this does NOT call Sebastien again -- it just schedules Rachel's already-written,
 // already-approved-by-nobody-yet script and posts it for Tania's OK, same as prepAndNotify's
 // notify step. Kept separate from prepAndNotify so the lavender stage never double-charges an AI call.
-export async function scheduleApprovedScript({ name, business, phone, email, state, website, note, kind, emailText, script, brief }) {
+export async function scheduleApprovedScript({ name, business, phone, email, state, website, note, kind, emailText, script, brief, wpLeadId }) {
   try {
     if (digits(phone).length !== 10) return { ok: false, why: "no valid phone number" };
     const st = vs();
@@ -483,6 +526,7 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
       // chat" gate (Nov 24) is gone. New records go straight to approved so rachel-followups.mjs dials them at
       // the scheduled time with no extra step; anything already waiting under the old gate still needs it
       // cleared by hand (or just re-mark that lead Done once to recreate it approved).
+      wpLeadId: clean(wpLeadId, 80) || c.wpLeadId || "", // Dec 7 2026: the real WorkPilot lead id, so Rebecca's later booking can colour the right lead
       scriptBy: "sebastien", preparedAt: new Date().toISOString(), approved: true, approvedAt: new Date().toISOString(), notifiedAt: new Date().toISOString()
     });
     await st.setJSON("rachel-followups", list.slice(-500));

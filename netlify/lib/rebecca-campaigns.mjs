@@ -45,7 +45,12 @@
 // one shared line in REBECCA_SCRIPT, not repeated per campaign. Sentinel DIY and SwanDesk were also given
 // new, punchier opening hooks this same day (compliance/ADA-outdated-site for Sentinel; efficiency/
 // competitor-loss for SwanDesk), replacing their Dec 5 discovery-question openers.
-export const CAMPAIGN_KEYS = ["advertising_ppc", "advertising_nonppc", "swandesk", "sentinel_diy", "website_no_site", "website_outdated"];
+// Tania, Dec 7 2026 -- SUPERSEDES the "Rachel follows up / Rebecca never books or asks for a time" rule described
+// above: Rebecca is now Tania's on-demand floating caller AND appointment setter. When a prospect shows interest
+// she checks Tania's calendar and books the 10-minute call herself (Jonathan for compliance interest, Tania for
+// advertising / SwanDesk / Sentinel / website development) -- see BOOKING THE APPOINTMENT in REBECCA_HOW
+// (call-scripts.mjs). Campaign content below still ends at the email ask; the shared closing handles the booking.
+export const CAMPAIGN_KEYS =["advertising_ppc", "advertising_nonppc", "swandesk", "sentinel_diy", "website_no_site", "website_outdated"];
 
 export const CAMPAIGN_LABELS = {
   advertising_ppc: "WebSwan Media Network (advertising) -- business already runs verified PPC",
@@ -167,4 +172,19 @@ export function rebeccaCanDial(assignedCampaign) {
 // rather than the test re-deriving it by hand and silently drifting from the real gate.
 export function rebeccaCampaignGateApplies(agentName, body) {
   return agentName === "rebecca" && !(body && body.practice === true);
+}
+
+// Tania, Dec 7 2026: Rebecca is Tania's on-demand floating caller. Besides her six ready-made campaigns she can
+// be handed a free-form per-call brief ("Script / brief for this call", sent to her as {{task}}). A real brief
+// (>= 10 characters, same bar as Alek's/Jenna's floating task) is accepted INSTEAD of a campaign; a call with
+// neither is still refused exactly as before -- the gate is not weakened, only given a second valid way in.
+export const REBECCA_BRIEF_MIN = 10;
+export function rebeccaBriefOk(brief) {
+  return String(brief == null ? "" : brief).replace(/\s+/g, " ").trim().length >= REBECCA_BRIEF_MIN;
+}
+export function rebeccaCanDialWithBrief(assignedCampaign, brief) {
+  const r = rebeccaCanDial(assignedCampaign);
+  if (r.ok) return r;
+  if (rebeccaBriefOk(brief)) return { ok: true, brief: true };
+  return { ok: false, reason: r.reason + " (or give her a script/brief for this call, at least a sentence)" };
 }

@@ -9,7 +9,7 @@ import { dialerOff, dialerBlackoutActive, agentSilencedToday, TRAINING_FOCUS, pl
 
 // Same event-triggered exemptions dialer-plan.mjs's own callerAllowed() uses -- not a campaign window, not a
 // CEO on-demand trigger, but fired by a specific prior event (a booked compliance review, a next-day follow-up).
-const PLAN_EXEMPT = ["jonathan", "rachelout"];
+const PLAN_EXEMPT = ["jonathan"]; // "rachelout" left this list Dec 7 2026 (now DIALER_OFF)
 
 function trainingFocusActiveNow() {
   const d = new Date().toLocaleDateString("en-CA", { timeZone: TRAINING_FOCUS.tz });

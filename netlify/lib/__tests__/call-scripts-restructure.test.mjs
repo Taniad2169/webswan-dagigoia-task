@@ -156,13 +156,15 @@ test("Rebecca's script discloses recording up front and asks for the decision-ma
 // available" to the pitch. Dec 7 2026 refresh: the email ask itself now lives inside the per-campaign
 // {{campaign_script}} content (rebecca-campaigns.mjs), not in this shared script, so the ordering check is
 // against the {{campaign_script}} placeholder (everything after it is the campaign's own pitch + email ask).
-test("Rebecca asks whether they're still accepting new patients before the campaign pitch, and Rachel (never Rebecca) sets the appointment", () => {
+test("Rebecca asks whether they're still accepting new patients before the campaign pitch, and (Dec 7 2026) books the appointment herself", () => {
   const [, scriptSrc] = CALL_BLOCKS.rebecca;
   assert.ok(/still accepting new patients/i.test(scriptSrc), "must ask the new-patients qualifying question");
   const qIdx = scriptSrc.search(/still accepting new patients/i);
   const campaignIdx = scriptSrc.indexOf("{{campaign_script}}");
   assert.ok(qIdx >= 0 && campaignIdx > qIdx, "the new-patients question must come before the campaign pitch, not after");
-  assert.ok(/Rebecca never sets the appointment herself/i.test(scriptSrc), "must make clear Rebecca never books the appointment -- that's Rachel's job");
+  assert.ok(!/Rebecca never sets the appointment herself|Rachel will call to set an appointment/i.test(scriptSrc), "the old 'Rachel will call' close must be gone");
+  assert.ok(/check_availability/.test(scriptSrc) && /book_appointment/.test(scriptSrc), "the close must book through her calendar tools");
+  assert.ok(/Tania's team will follow up/i.test(scriptSrc), "must keep a no-booking fallback");
 });
 
 // Tania/CEO, Dec 7 2026: unifying restructure -- the greeting/disclosure/availability/qualifier is shared

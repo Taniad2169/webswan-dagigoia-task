@@ -10,6 +10,7 @@
 // one on a repeat call, which is why some recordings never made it into WorkPilot.
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
+import { TEST_PHONES, testKind, resolveCallTarget, realLeadFields, mergeCallComment, twoSidedTranscript, isEmailOutcome, lavenderDecision, mergeLog, callIsFinished } from "../lib/wp-sync-helpers.mjs";
 
 // Tania, Nov 16: no more all-night runs (Netlify credits). Weekdays 6am-4pm Pacific (14-23 UTC); each run looks back 72 hours,
 // so calls after the last run (evenings, Friday) still reach WorkPilot the next weekday morning.
@@ -18,10 +19,12 @@ const API = "https://api.cartesia.ai";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
 const PROJECT = process.env.WORKPILOT_FIREBASE_PROJECT || "webswan-marketing";
 // Nov 16: Jenna was missing here, so her calls never reached WorkPilot even though WorkPilot can send her leads.
-const AGENTS = [["rebecca", "Rebecca"], ["rebeccain", "Rebecca (inbound)"], ["monica", "Monica"], ["george", "George"], ["alek", "Alek"], ["jenna", "Jenna"], ["rachel", "Rachel"], ["rachelout", "Rachel (follow-up)"]];
+// Dec 7 2026: Jonathan (compliance callbacks, dialed from the callback calendar) was missing, so his calls never synced. His Cartesia agent id
+// resolves like everyone else's below: CARTESIA_AGENT_JONATHAN || agent-ids.jonathan.
+const AGENTS = [["rebecca", "Rebecca"], ["rebeccain", "Rebecca (inbound)"], ["monica", "Monica"], ["george", "George"], ["alek", "Alek"], ["jenna", "Jenna"], ["jonathan", "Jonathan"], ["rachel", "Rachel"], ["rachelout", "Rachel (follow-up)"]];
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
-// Tania's own phones: test calls to these never go to WorkPilot.
-const TEST_PHONES = new Set(["4156189200", "4158770687", "5166100203"]);
+// Tania's own phones (TEST_PHONES, wp-sync-helpers.mjs): calls to/from these are now synced, tagged test:"true" (they used to be dropped silently).
+const DNC_RE = /don'?t call|do not call|remove (me|us|our)|take (me|us) off|stop calling/;
 const pretty = (p) => { const d = digits(p); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(p || ""); };
 // Tania, Nov 19: never let a phone number, or a bare category word like “dentist”, stand in as a lead’s name --
 // that’s exactly what was showing up as the “name” in WorkPilot and tripping the push-to-agent validation later.
@@ -108,7 +111,7 @@ function outcome(c, said, booked, agentSaid = "", email = "") {
   const end = String(c.end_reason || c.status || "");
   const t = said.toLowerCase(), all = (said + " " + (c.summary || "")).toLowerCase();
   if (booked) return "Appointment booked";
-  if (/don'?t call|do not call|remove (me|us|our)|take (me|us) off|stop calling/.test(t)) return "Do not call";
+  if (DNC_RE.test(t)) return "Do not call";
   if (/voicemail/.test(end)) return "Voicemail";
   if (automatedOnly(said)) return /leave (a|your) message|mailbox|after the (tone|beep)|not available to take your call/i.test(said) ? "Voicemail" : "Automated (no human)";
   if (/no_answer|busy|failed/.test(end) && !said) return "No answer";
@@ -127,9 +130,31 @@ function outcome(c, said, booked, agentSaid = "", email = "") {
 }
 
 export default async () => new Response(JSON.stringify(await runWorkpilotSync()));
+const subs = (o, cap = 3000) => { const f = {}; for (const [k, v] of Object.entries(o)) if (v !== "" && v != null) f[k] = { stringValue: String(v).slice(0, k === "transcript" ? 2600 : cap) }; return f; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A Firestore PATCH that retries a contention abort (HTTP 409 ABORTED), 429 and 503 -- a 409 used to be counted as "written" (see below).
+async function patchDoc(url, token, fields) {
+  let w;
+  for (let i = 0; i < 3; i++) {
+    w = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ fields }) });
+    if (w.ok || ![409, 429, 503].includes(w.status)) return w;
+    await sleep(300 * (i + 1));
+  }
+  return w;
+}
+
+// Never throws: any failure becomes a status blob with the real error (Voice Studio shows it).
+export async function runWorkpilotSync(hours) {
+  try { return await runWorkpilotSyncInner(hours); }
+  catch (e) {
+    const st = { at: new Date().toISOString(), ok: false, error: "sync crashed: " + String((e && e.message) || e).slice(0, 300) };
+    try { await getStore({ name: "voice-studio", consistency: "strong" }).setJSON("wp-sync-status", st); } catch (e2) {}
+    return st;
+  }
+}
 
 // Also run on demand from Voice Studio ("Sync AI calls to WorkPilot now"), with the real error if it fails.
-export async function runWorkpilotSync(hours) {
+async function runWorkpilotSyncInner(hours) {
   const svcEmail = process.env.WORKPILOT_SYNC_CLIENT_EMAIL, svcKey = process.env.WORKPILOT_SYNC_PRIVATE_KEY, ck = process.env.CARTESIA_API_KEY;
   const s0 = getStore({ name: "voice-studio", consistency: "strong" });
   if (!svcEmail || !svcKey || !ck) { const st = { at: new Date().toISOString(), ok: false, error: (!svcEmail || !svcKey) ? "WORKPILOT_SYNC_CLIENT_EMAIL / WORKPILOT_SYNC_PRIVATE_KEY is not set on webswan-billing in Netlify" : "CARTESIA_API_KEY is missing" }; await s0.setJSON("wp-sync-status", st); return st; }
@@ -141,6 +166,12 @@ export async function runWorkpilotSync(hours) {
   const bookings = (await s.get("bookings", { type: "json" }).catch(() => null)) || [];
   const since = new Date(Date.now() - (hours || 72) * 3600e3).toISOString();
   let token = null, sent = 0, errors = 0, subErrors = 0, lastErr = "";
+  // Dec 7 2026: WHY a call was skipped or a write failed goes into wp-sync-status (rolling, capped), so a call that never reached WorkPilot can be explained.
+  const prevSt = (await s.get("wp-sync-status", { type: "json" }).catch(() => null)) || {};
+  const skipped = [], writeErrs = [], lavLog = [], perAgent = []; let lavenderQueued = 0, notReached = [];
+  const nowIso = () => new Date().toISOString();
+  const skip = (id, reason, label, extra) => skipped.push(Object.assign({ at: nowIso(), id: String(id), reason, agent: label }, extra || {}));
+  const wErr = (id, status, body, what) => writeErrs.push({ at: nowIso(), id: String(id), status, body: String(body || "").slice(0, 200), what });
   // Tania, Nov 16: "my recorded calls are not being sent to WorkPilot consistently." Two causes:
   // (1) only each caller's ENGLISH agent was read: George's / Monica's Spanish agents (george_es, monica_es) and Alek's
   //     Spanish and Portuguese agents (alek_es, alek_pt) are separate Cartesia agents, so none of those calls ever came over;
@@ -166,46 +197,53 @@ export async function runWorkpilotSync(hours) {
   if (runs.length) { rot = rot % runs.length; if (rot) runs.push(...runs.splice(0, rot)); }
   await s.setJSON(rotKey, runs.length ? (rot + 1) % runs.length : 0).catch(() => {});
   for (const { a, label, aid } of runs) {
-    if (outOfTime()) { lastErr = lastErr || "stopped early to save progress; the next run continues"; break; }
-    let calls = [], ok = false;
+    if (outOfTime()) { lastErr = lastErr || "stopped early to save progress; the next run continues"; notReached = runs.slice(runs.findIndex((x) => x.aid === aid)).map((x) => x.label); break; }
+    let calls = [], ok = false, truncated = false;
     for (const from of [new Date(Date.now() - 3 * 3600e3).toISOString(), since]) { // newest calls first, so a busy day never cuts them off
       let after = "", pages = 0;
       do {
         const qs = new URLSearchParams({ agent_id: aid, limit: "100", expand: "transcript", start_time_gte: from });
         if (after) qs.set("starting_after", after);
-        const r = await fetch(API + "/agents/calls?" + qs, { headers: { "Authorization": "Bearer " + ck, "X-API-Key": ck, "Cartesia-Version": V_READ } });
+        let r; try { r = await fetch(API + "/agents/calls?" + qs, { headers: { "Authorization": "Bearer " + ck, "X-API-Key": ck, "Cartesia-Version": V_READ } }); } catch (e) { lastErr = "Cartesia unreachable for " + label + ": " + String(e.message || e).slice(0, 100); break; }
         if (!r.ok) { lastErr = "Cartesia " + r.status + " for " + label; break; }
         ok = true; const seen = new Set(calls.map((x) => x.id || x.agent_call_id));
         const d = await r.json(), page = d.data || [];
         for (const x of page) if (!seen.has(x.id || x.agent_call_id)) calls.push(x);
         after = d.has_more && page.length ? (page[page.length - 1].id || page[page.length - 1].agent_call_id || "") : "";
+        if (after && pages >= 4) truncated = true;
       } while (after && ++pages < 5);
     }
+    perAgent.push({ agent: label, fetched: calls.length, ok, truncated });
     if (!ok) continue;
     calls.sort((x, y) => Date.parse(x.start_time || 0) - Date.parse(y.start_time || 0)); // oldest first, so the newest outcome ends up on the row
     for (const c of calls) {
-      if (outOfTime()) break;
+      if (outOfTime()) { if (!notReached.length) notReached = ["(" + label + ": some calls not reached)"]; break; }
       const id = c.id || c.agent_call_id;
       if (!id || done.has(id)) continue;
-      if (!c.end_time && !/ended|completed|failed/i.test(String(c.status || ""))) continue; // still in progress
+      // Dec 7 2026: "still in progress" now also ends once a call is older than 30 minutes (max call length is 10): a finished call whose
+      // status string was not in the old list (no_answer, busy, voicemail...) and had no end_time used to be skipped forever, silently.
+      if (!callIsFinished(c)) { skip(id, "still in progress (status: " + String(c.status || "?") + ")", label); continue; }
+      try { // nothing below may ever throw out of the sync
       const tp = c.telephony_params || {}, md = c.metadata || {};
       const inbound = a === "rachel" || a === "rebeccain";
       const other = inbound ? (tp.from || c.from) : (tp.to || c.to);
-      if (TEST_PHONES.has(digits(other))) { done.add(id); continue; } // Tania's test call
+      // Dec 7 2026: test calls (Tania's own phones) and inbound calls from the forwarded business line are SYNCED now, tagged test:"true"
+      // (WorkPilot shows them in its own "Test calls" section, outside the colour queues) instead of being dropped here.
+      const tk = testKind({ inbound, other });
       const lead = byPhone.get(digits(other)) || {};
       const said = (c.transcript || []).filter((x) => x.role === "user" && x.text).map((x) => x.text).join(" ").trim();
-      if (inbound && !said) { done.add(id); continue; } // empty inbound ring
+      if (inbound && !said && !tk) { done.add(id); skip(id, "empty inbound ring: the caller never spoke", label); continue; }
       const agentSaid = (c.transcript || []).filter((x) => x.role !== "user" && x.text).map((x) => x.text).join(" ");
       const booked = bookings.find((b) => b.callId === id);
       const email = (booked && booked.email) || emailFrom(c.transcript);
       const out = outcome(c, said, booked, agentSaid, email);
-      if (out === "Do not call") { done.add(id); continue; } // Tania doesn't want do-not-call leads in WorkPilot
+      if (out === "Do not call") { done.add(id); const m = said.toLowerCase().match(DNC_RE); skip(id, "do-not-call phrase in what they said" + (email ? " (an email WAS captured: " + email + ")" : ""), label, { heard: m ? said.slice(Math.max(0, m.index - 40), m.index + 60) : "" }); continue; } // Tania doesn't want do-not-call leads in WorkPilot
       const start = c.start_time ? new Date(c.start_time) : new Date();
       const secs = c.start_time && c.end_time ? Math.round((new Date(c.end_time) - start) / 1000) : 0;
       const when = start.toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
       const site = ((String(lead.findings || "").match(/Website:\s*([^\s;]+)/) || [])[1] || "").replace(/\.$/, "");
       const comment = [
-        `${out} · ${label} · ${when} · ${secs}s`,
+        `${tk ? "[TEST CALL] " : ""}${out} · ${label} · ${when} · ${secs}s`,
         booked ? `Booked: ${new Date(booked.start).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT${booked.email ? " · " + booked.email : ""}` : "",
         c.summary ? "Summary: " + String(c.summary).trim() : "",
         said ? "What they said: " + said.slice(0, 1800) : "",
@@ -229,45 +267,66 @@ export async function runWorkpilotSync(hours) {
         telemarketerId: label,
         source: "voice-studio",
         timestamp: start.toISOString(),
+        test: tk ? "true" : "",
+        testKind: tk,
+        lastCallOutcome: out, lastCallAt: start.toISOString(), lastCallAgent: label, lastCallId: String(id),
       };
-      const fields = {};
-      for (const [k, v] of Object.entries(data)) if (v !== "" && v != null) fields[k] = { stringValue: String(v).slice(0, 3000) };
-      try {
-        if (!token) token = await serviceAccountToken();
-        // Tania, Nov 16: one WorkPilot row per phone number. Each call used to create its own row ("ai-<call id>"), so a
-        // practice called twice showed up 2-3 times in different colors. Now every call to the same number updates ONE row
-        // ("ai-p<10 digits>"): the newest outcome and color win, and earlier calls stay underneath in the notes.
-        const d10 = digits(other);
-        const docId = d10.length === 10 ? "ai-p" + d10 : "ai-" + String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 100);
-        const base = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/leads/${docId}`;
-        let oldComment = "";
-        try { const g = await fetch(base, { headers: { authorization: "Bearer " + token } }); if (g.ok) { const doc = await g.json(); oldComment = ((doc.fields || {}).comment || {}).stringValue || ""; } } catch (e) {}
-        if (oldComment && !oldComment.includes("Call ID " + id)) fields.comment = { stringValue: (comment + "\n\n—— Earlier call(s) to this number ——\n" + oldComment).slice(0, 3000) };
-        else if (oldComment) { done.add(id); continue; } // this call is already on the row
+      if (!token) token = await serviceAccountToken();
+      const fsRoot = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/leads/`;
+      const getDoc = async (docId) => { const g = await fetch(fsRoot + docId, { headers: { authorization: "Bearer " + token } }); if (g.status === 404) return null; if (!g.ok) throw new Error("WorkPilot lookup " + g.status + " for leads/" + docId); return await g.json(); };
+      // Dec 7 2026: write the call onto the WorkPilot lead it was placed for (metadata.leadId, which alek-callbacks / the auto-dialer send), when that
+      // lead exists; only otherwise fall back to the one-row-per-phone "ai-p<10 digits>" row. Tania, Nov 16: one WorkPilot row per phone number --
+      // every call to the same number updates ONE row, newest outcome and color win, earlier calls stay underneath in the notes.
+      const tgt = await resolveCallTarget({ metadataLeadId: md.leadId || md.lead_id, phone: other, callId: id, fetchLead: getDoc });
+      const docId = tgt.docId, base = fsRoot + docId;
+      let oldDoc = tgt.existing;
+      if (!oldDoc) { try { const g = await fetch(base, { headers: { authorization: "Bearer " + token } }); if (g.ok) oldDoc = await g.json(); } catch (e) {} }
+      const oldComment = ((((oldDoc || {}).fields) || {}).comment || {}).stringValue || "";
+      const mc = mergeCallComment(comment, oldComment, id);
+      let wrote = true;
+      if (mc.skip) { wrote = false; } // this call is already on the row (the per-call doc below is still (re)written)
+      else {
+        data.comment = mc.comment;
+        // A REAL lead (not an ai-* row) only ever gets the call comment, a lastCall* summary and an email it did not have: never the name / company / notes Tania typed.
+        const fields = tgt.kind === "lead" ? subs(realLeadFields({ comment: mc.comment, outcome: out, whenIso: start.toISOString(), agent: label, callId: id, email, existing: oldDoc })) : subs(data);
         const mask = Object.keys(fields).map((k) => "updateMask.fieldPaths=" + encodeURIComponent(k)).join("&");
-        const w = await fetch(base + "?" + mask, { method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ fields }) });
-        if (w.ok || w.status === 409) {
-          done.add(id); sent++; if (++unsaved >= 5) await saveDone();
-          // Track 2 (Dec 3 2026), additive: a genuine per-call record, independent of the 3,000-character
-          // comment-field history above, so N Voice Studio calls can always be reconciled against N WorkPilot
-          // call records even after the comment field truncates (CEO's correction, Dec 3). Never blocks or
-          // counts against the main sync if this one write fails -- the existing "Their notes" box above is
-          // untouched either way, this is purely additive.
-          try {
-            const callDocId = String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 200) || ("noid" + Date.now());
-            const callData = { callId: String(id), phone: pretty(other), agent: label, outcome: out, startedAt: start.toISOString(), durationSeconds: String(secs), summary: c.summary ? String(c.summary).slice(0, 2000) : "", whatTheySaid: said ? said.slice(0, 2000) : "", email, leadDocId: docId };
-            const callFields = {};
-            for (const [k, v] of Object.entries(callData)) if (v !== "" && v != null) callFields[k] = { stringValue: String(v).slice(0, 2000) };
-            const callUrl = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/leads/${docId}/calls/${callDocId}`;
-            const cw = await fetch(callUrl, { method: "PATCH", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ fields: callFields }) });
-            if (!cw.ok && cw.status !== 409) { subErrors++; }
-          } catch (e) { subErrors++; }
-        } else { errors++; lastErr = "WorkPilot database " + w.status + ": " + (await w.text().catch(() => "")).slice(0, 200); }
-      } catch (e) { errors++; lastErr = String(e.message || e).slice(0, 200); }
+        const w = await patchDoc(base + "?" + mask, token, fields);
+        // Dec 7 2026: a 409 (Firestore ABORTED: another writer, e.g. WorkPilot itself, touched the row at the same moment) used to count as "written"
+        // and the call was marked done without ever reaching WorkPilot. It is retried above and, if it still fails, NOT marked done so the next run retries.
+        if (!w.ok) { errors++; const body = (await w.text().catch(() => "")).slice(0, 200); lastErr = "WorkPilot database " + w.status + ": " + body; wErr(id, w.status, body, "lead write leads/" + docId); continue; }
+      }
+      done.add(id); if (wrote) sent++; if (++unsaved >= 5) await saveDone();
+      // Track 2 (Dec 3 2026), additive: a genuine per-call record, independent of the 3,000-character comment-field history, so N Voice Studio calls can always
+      // be reconciled against N WorkPilot call records. Dec 7: now also carries the full two-sided transcript (the call id is the recording reference WorkPilot's
+      // headset button reads). Never blocks or counts against the main sync if this write fails.
+      try {
+        const callDocId = String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 200) || ("noid" + Date.now());
+        const callData = { callId: String(id), phone: pretty(other), agent: label, agentKey: a, outcome: out, startedAt: start.toISOString(), durationSeconds: String(secs), summary: c.summary ? String(c.summary).slice(0, 2000) : "", whatTheySaid: said ? said.slice(0, 2000) : "", transcript: twoSidedTranscript(c.transcript), email, leadDocId: docId, matchedFromMetadata: tgt.fromMetadata ? "true" : "", test: tk ? "true" : "", testKind: tk };
+        const cw = await patchDoc(`${fsRoot}${docId}/calls/${callDocId}`, token, subs(callData, 2000));
+        if (!cw.ok) { subErrors++; wErr(id, cw.status, await cw.text().catch(() => ""), "call doc leads/" + docId + "/calls"); }
+      } catch (e) { subErrors++; wErr(id, 0, String(e.message || e), "call doc"); }
+      // Dec 7 2026, lavender automation: an email captured on a call that resolved to an existing WorkPilot lead queues the `lavender` tag (the same
+      // queue the light-grey flow uses); WorkPilot turns the lead lavender and hands it to Sebastien/Eva for a DRAFT, exactly like the manual button.
+      // Nothing is emailed. Switch off with LAVENDER_AUTOMATION_ENABLED in netlify/lib/wp-sync-helpers.mjs.
+      if (wrote && isEmailOutcome(out)) {
+        try {
+          const dec = lavenderDecision({ outcome: out, resolvedKind: tgt.kind, fromMetadata: tgt.fromMetadata, email, isTest: !!tk, existing: oldDoc });
+          if (!dec.queue) lavLog.push({ at: nowIso(), id: String(id), docId, reason: dec.why });
+          else {
+            const { queueSebastienAction } = await import("../lib/team.mjs");
+            const qr = await queueSebastienAction("comment", { leadId: docId, tag: "lavender", email, text: `Email captured on ${label}'s call (${when}): ${email}. Lavender: hand to Sebastien/Eva for a draft (nothing is sent). (Call ID ${id})` });
+            if (qr && qr.ok) { lavenderQueued++; lavLog.push({ at: nowIso(), id: String(id), docId, reason: "queued", status: "ok" }); await patchDoc(base + "?updateMask.fieldPaths=lavenderQueuedAt", token, { lavenderQueuedAt: { stringValue: nowIso() } }).catch(() => {}); }
+            else lavLog.push({ at: nowIso(), id: String(id), docId, reason: "not queued: " + String((qr && qr.error) || "unknown").slice(0, 160) });
+          }
+        } catch (e) { lavLog.push({ at: nowIso(), id: String(id), docId, reason: "lavender error: " + String(e.message || e).slice(0, 160) }); }
+      }
+      } catch (e) { errors++; lastErr = String(e.message || e).slice(0, 200); wErr(id, 0, lastErr, "sync of one call"); }
     }
   }
   await s.setJSON("wp-sync-done", [...done].slice(-5000));
-  const st = { at: new Date().toISOString(), ok: !errors, sent, errors, callHistoryErrors: subErrors, error: lastErr, keyHint: "service-account: " + svcEmail };
+  const st = { at: new Date().toISOString(), ok: !errors, sent, errors, callHistoryErrors: subErrors, error: lastErr, keyHint: "service-account: " + svcEmail,
+    // Dec 7 2026: why calls were skipped / writes failed (rolling, newest last, capped), what each agent's fetch returned, which agents this run did not reach.
+    skipped: mergeLog(prevSt.skipped, skipped, 40), writeErrors: mergeLog(prevSt.writeErrors, writeErrs, 20), lavenderQueued, lavender: mergeLog(prevSt.lavender, lavLog, 20), perAgent, notReached };
   await s.setJSON("wp-sync-status", st);
   return st;
 }

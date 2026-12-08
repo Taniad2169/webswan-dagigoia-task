@@ -74,3 +74,29 @@ test("rebeccaCampaignGateApplies: a falsy/missing body never throws and never ac
   assert.equal(rebeccaCampaignGateApplies("rebecca", undefined), true);
   assert.equal(rebeccaCampaignGateApplies("rebecca", null), true);
 });
+
+// Tania, Dec 7 2026: a free-form per-call brief (>= 10 chars) is accepted INSTEAD of a campaign -- without
+// weakening the gate when neither is supplied.
+import { rebeccaBriefOk, rebeccaCanDialWithBrief } from "../rebecca-campaigns.mjs";
+
+test("rebeccaBriefOk: a real sentence passes, blanks and junk under 10 characters do not", () => {
+  assert.equal(rebeccaBriefOk("Call Dr. Silva about the HIPAA audit"), true);
+  assert.equal(rebeccaBriefOk("          "), false);
+  assert.equal(rebeccaBriefOk("hi"), false);
+  assert.equal(rebeccaBriefOk(undefined), false);
+  assert.equal(rebeccaBriefOk(null), false);
+});
+
+test("rebeccaCanDialWithBrief: still refuses a call with neither a campaign nor a brief (gate not weakened)", () => {
+  assert.equal(rebeccaCanDialWithBrief("", "").ok, false);
+  assert.equal(rebeccaCanDialWithBrief(undefined, "short").ok, false);
+  assert.equal(rebeccaCanDialWithBrief("Practice call (not a lead)", "").ok, false);
+  assert.equal(rebeccaCanDialWithBrief("WorkPilot push (rebecca)", "").ok, false);
+});
+
+test("rebeccaCanDialWithBrief: a real brief alone, or a recognized campaign alone, or both, is allowed", () => {
+  assert.equal(rebeccaCanDialWithBrief("", "Ask for Dr. Silva and book 10 minutes with Jonathan").ok, true);
+  assert.equal(rebeccaCanDialWithBrief("WorkPilot push (rebecca)", "Ask for Dr. Silva and book 10 minutes with Jonathan").ok, true);
+  for (const k of CAMPAIGN_KEYS) assert.equal(rebeccaCanDialWithBrief(k, "").ok, true);
+  assert.equal(rebeccaCanDialWithBrief("swandesk", "extra notes from Tania here").ok, true);
+});
