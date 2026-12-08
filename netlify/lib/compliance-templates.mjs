@@ -32,3 +32,17 @@ export function linkifyCitations(raw) {
   if (!/https?:\/\//.test(out) && srcs.length) out += " You can verify this yourself: " + srcs.slice(0, 3).map((x) => `[${x.title}](${x.url})`).join(", ") + ".";
   return out;
 }
+
+// Dec 8 2026: Eva's Gmail draft showed [text](url) as raw text. Turn markdown links into real anchors (html) / "text (url)" (plain text).
+export function mdLinksToHtml(escaped) {
+  return String(escaped || "").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => '<a href="' + u.replace(/"/g, "%22") + '">' + t + "</a>");
+}
+export function mdLinksToText(t) {
+  return String(t || "").replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1 ($2)");
+}
+// Drops every sentence that cites a link that did not answer; returns the cleaned paragraph.
+export function dropSentencesWithUrls(text, badUrls) {
+  const bad = (badUrls || []).map((x) => String(x).replace(/ \(.*\)$/, ""));
+  if (!bad.length) return String(text || "");
+  return String(text || "").split(/(?<=[.!?])\s+(?=[A-Z\[])/).filter((sent) => !bad.some((u) => sent.includes(u))).join(" ").trim();
+}

@@ -46,3 +46,14 @@ test("Perplexity with no inline markers: top sources are attached as real links"
   const out = linkifyCitations("Georgia requires accessible sites and fines apply.\n\nSources:\n- ADA.gov (https://www.ada.gov/web)\n- Justia (https://law.justia.com/x)");
   assert.ok(out.includes("[ADA.gov](https://www.ada.gov/web)") && !/Sources:/.test(out), out);
 });
+
+import { mdLinksToHtml, mdLinksToText, dropSentencesWithUrls } from "../compliance-templates.mjs";
+test("markdown links become real anchors / plain 'text (url)'", () => {
+  assert.equal(mdLinksToHtml("see [ADA](https://www.ada.gov/web) now"), 'see <a href="https://www.ada.gov/web">ADA</a> now');
+  assert.equal(mdLinksToText("see [ADA](https://www.ada.gov/web) now"), "see ADA (https://www.ada.gov/web) now");
+});
+test("sentences citing a dead link are dropped, live ones kept", () => {
+  const t = "Fines reach $250,000 [a](https://dead.example/x). The ADA applies [b](https://www.ada.gov/web).";
+  const r = dropSentencesWithUrls(t, ["https://dead.example/x (404)"]);
+  assert.ok(!r.includes("dead.example") && r.includes("ada.gov"));
+});
