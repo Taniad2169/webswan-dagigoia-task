@@ -7,7 +7,7 @@ import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
-import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, jonathanLawParagraph, jonathanParagraphTwo, assembleLavenderEmail, kindOf, cleanLinks } from "./rachel-pipeline.mjs";
+import { queueRachelFollowup, prepAndNotify, sebastienEmailAndScript, lawParagraphWithLinks, assembleLavenderEmail, kindOf, cleanLinks } from "./rachel-pipeline.mjs";
 import { setWorkflowStatus } from "./workpilot-workflow-status.mjs";
 
 // Tania's Google Apps Script bridge (same one Voice Studio uses for the calendar and Jennifer's emails).
@@ -767,11 +767,13 @@ async function lavenderQueue() {
       // (CEO's operating vision, Dec 4, item #6).
       const c = { name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: (pkg.findings || "") + (pkg.social ? " \u00b7 " + pkg.social : ""), kind, leadId: pkg.id || "", links: pkg.links || [] };
       // Dec 8 2026 (Tania): the email templates are Sebastien's -- he writes paragraph 2 from his own live site inspection; Jonathan is not part of this email.
-      const sebOut = await sebastienEmailAndScript(c), lawPara = "";
+      const [sebOut, law] = await Promise.all([sebastienEmailAndScript(c), kind === "advertising" ? Promise.resolve({ text: "" }) : lawParagraphWithLinks(c)]);
+      const lawPara = law.text || "";
       const assembled = assembleLavenderEmail(c, sebOut, lawPara);
       if (!assembled.body || assembled.body.trim().length < 40) throw new Error("Sebastien couldn't produce enough content for this one yet");
       // Dec 8 2026: the fixed template paragraphs make the body long on their own, so require a real paragraph 2 (Jonathan's or Sebastien's findings) -- never email a template with a hole in the middle.
-      if (kind !== "advertising" && !String(lawPara || (sebOut && sebOut.findings) || "").trim()) throw new Error("Sebastien could not write paragraph 2 (his AI model may be out or the site could not be inspected) -- still pending");
+      if (kind !== "advertising" && !lawPara) throw new Error("Sebastien could not prepare paragraph 1 with verified source links (" + (law.why || "unknown") + ") -- still pending, nothing was drafted");
+      if (kind !== "advertising" && !String((sebOut && sebOut.findings) || "").trim()) throw new Error("Sebastien could not write paragraph 2 (his AI model may be out or the site could not be inspected) -- still pending");
       await st.setJSON("evaq-" + it.id, {
         to: pkg.to, practice: pkg.practice, contact: pkg.contact, phone: pkg.phone, state: pkg.state, website: pkg.website,
         findings: pkg.findings, notes: pkg.social || "", subject: assembled.subject, body: assembled.body,
@@ -783,7 +785,7 @@ async function lavenderQueue() {
       eidx.push({ id: it.id, practice: pkg.practice, to: pkg.to, status: "pending", at: new Date().toISOString() });
       await st.setJSON("evaq-index", eidx.slice(-400));
       try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
-      if (kind !== "advertising") { try { await addMessages("linda", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 compliance paragraph sent to Eva\n**${pkg.practice || pkg.to}**\n\n${lawPara || "(couldn't confirm a real statute, penalty or lawsuit for this one yet -- the email goes out without paragraph 1 until I can.)"}` }]); } catch (e) {} }
+      // Dec 8 2026 (Tania): Jonathan is not part of this email -- no hand-off message to his chat.
       // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all prospect"
       // -- superseding the Dec 3 per-lead Mariska message that used to be right here. His own chat log two
       // lines up still gets one entry per lead (that's his real work record, still readable there); Mariska

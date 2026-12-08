@@ -10,7 +10,7 @@ import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, getSettings, addMessages, readSite } from "./team.mjs";
 import { leadMemoryText } from "./lead-memory.mjs";
 import { getDoc } from "./workpilot-firestore.mjs";
-import { buildComplianceBody } from "./compliance-templates.mjs";
+import { buildComplianceBody, verifyLinks } from "./compliance-templates.mjs";
 
 const vs = () => getStore({ name: "voice-studio", consistency: "strong" });
 const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
@@ -471,6 +471,25 @@ Write 2 to 4 plain sentences, warm but direct, no legal-advice disclaimers, no h
   } catch (e) { return ""; }
 }
 
+// Dec 8 2026 (Tania): paragraph 1 of the compliance email -- the state regulation, the penalty and real lawsuits, with
+// clickable source links she can verify. Prepared under SEBASTIEN (Jonathan is not part of this email). Uses Perplexity when
+// its key is set (live, cited web search); every link is then checked and the paragraph is dropped if any is dead.
+export async function lawParagraphWithLinks(c, checkFetch) {
+  try {
+    const s = await getSettings();
+    const ready = { perplexity: !!process.env.PERPLEXITY_API_KEY };
+    const provider = ready.perplexity ? "perplexity" : brainFor(s, "sebastien");
+    const ask = `MANDATORY: write paragraph 1 -- the opening -- of Tania's compliance outreach email to ${c.business || "this practice"} in ${c.state || "their state"}.
+Cover, in 3 to 5 plain, warm-but-direct sentences: the specific ${c.state || ""} state and federal rules a ${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "law firm" : "medical practice"} website must follow (ADA/WCAG accessibility, state privacy and cookie rules${/\b(law|attorney|legal|llp|pllc)\b/i.test(c.business || "") ? "" : ", and HIPAA"}), the real penalty for not complying, and a real lawsuit or enforcement action in ${c.state || "that state"} that shows it actually happens.
+Every claim needs a clickable markdown source link [text](https://...) to a real government, court or legal-reference page so the reader can verify it themselves. Use ONLY links you actually found; never invent a statute, dollar figure, case or URL. Output just the paragraph.`;
+    const a = await askAI(provider, AGENTS.sebastien.system, [{ role: "user", content: ask }], 700);
+    const out = stripTeamRelay(String((a && a.text) || "").replace(/```[a-z]*|```/g, "")).trim().slice(0, 1800);
+    if (!out || /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b/i.test(out) || isMetaRefusal(out)) return { text: "", why: "no usable paragraph" };
+    const v = await verifyLinks(out, checkFetch);
+    return v.ok ? { text: out, why: "" } : { text: "", why: v.why };
+  } catch (e) { return { text: "", why: String(e.message || e).slice(0, 120) }; }
+}
+
 // Dec 8 2026 (Tania): Jonathan now writes ONLY paragraph 2 of the fixed compliance template -- the one real, specific thing about THIS prospect's site.
 export async function jonathanParagraphTwo(c) {
   try {
@@ -506,8 +525,8 @@ export function assembleLavenderEmail(c, sebOut, lawPara) {
   // together in the exact order Tania asked for. No markdown headers; three plain paragraphs.
   // Dec 8 2026: fixed template A/B/C (paragraphs 1 and 3 word for word) + paragraph 2 from Jonathan (falls back to Sebastien's own findings paragraph).
   const sf = String((sebOut && sebOut.findings) || "").trim();
-  const p2 = lawPara || (isMetaRefusal(sf) ? "" : sf);
-  const built = buildComplianceBody(c, p2, linksEmailBlock(c.links));
+  const p2 = isMetaRefusal(sf) ? "" : sf;
+  const built = buildComplianceBody(c, lawPara, p2, linksEmailBlock(c.links));
   const body = built.body;
   return { subject: (sebOut && sebOut.subject) || ("A quick note about " + (c.business || "your website")), body };
 }
