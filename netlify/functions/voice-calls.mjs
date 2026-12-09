@@ -1337,7 +1337,7 @@ export default async (req) => {
     const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (name === "jenna" && jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900))) ? jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900)).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim() : (b.practice === true && b.realScript === true && name === "jenna")
       // Tania, Dec 7 2026: a Jenna practice call must run the EXACT per-call script a live call gets (same planTaskFor the dialer uses), never a generic placeholder brief.
       ? planTaskFor("jenna", { name: clean(b.leadName, 120), business: clean(b.business, 160), state: clean(b.state, 2).toUpperCase(), vertical: b.kind === "attorney" ? "attorney" : "doctor", tags: [b.kind === "attorney" ? "attorney" : "doctor"], campaign: "" }, clean(b.findings, 900) || "none listed").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim()
-      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 3800 : 1500);
+      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 5400 : 1500);
     if (TASKED(name) && mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (name === "jenna" ? "Jenna" : "Alek") + " the task or brief for this call first." }, origin);
     // Tania, Dec 7 2026: Rebecca's free-form per-call brief (>= 10 chars) -- accepted instead of a campaign below.
     const rbBrief = name === "rebecca" && rebeccaBriefOk(task) ? task : "";

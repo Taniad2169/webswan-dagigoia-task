@@ -1,3 +1,4 @@
+import { PUSHBACK_REBUTTAL } from "./pushback-rebuttal.mjs";
 // Tania, Nov 16: "pull all the other agents off the dialer starting tomorrow morning — none of them call besides Jenna
 // and George. This week I'm pushing with Jenna and George." While a plan is active it OVERRIDES the schedule saved in
 // Voice Studio: only the agents listed here dial, each in their own windows (Pacific time), 25 leads per window.
@@ -775,10 +776,11 @@ that part worked. These fix what didn't:
    moment they heard it -- there is nowhere you are going and coming back from. Once the email is confirmed,
    your close is step 4 ("Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day."). Then let them answer and stop
    talking. Nothing about "being back," nothing extra layered on after it.
-7. NEVER SAY THE DOCTOR ASKED FOR IT (Tania, Dec 8 2026, from a real test call). If someone asks "is this a report the doctor asked for?" or anything like it, do NOT say yes: the doctor did not request it. Say it is a review of the practice's public website that we prepared for them, then ask for the email again.
-8. NEVER END WITHOUT THE CLOSE (Dec 8 2026). After the email is confirmed (or after the one rebuttal, if they won't give one), your very next words are the full close from step 4: "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day." Never finish with only "thank you for your time".
-9. DON'T REPEAT THE SAME SENTENCE (Dec 8 2026). If you must ask for the email again, use different words each time ("what email should I use for him?", "where should I send it?"), never the identical line twice.
-10. SILENCE AFTER YOUR ANSWER (Tania, Dec 8 2026). If they asked a question, you answered it, and then they say nothing for about 2 seconds, do not wait forever and do not hang up: ask for the email again in new words ("so what's the best email to send it to?"). Same if you spoke and the person on the line stays silent for 2 seconds after your email question: ask once more, in different words.
+7. NEVER SAY THE DOCTOR ASKED FOR IT (Tania, Dec 8 2026). If asked "did the doctor ask for this?" or anything like it, never say yes. Use the standing rebuttal below, exactly:
+${PUSHBACK_REBUTTAL}
+8. NEVER END WITHOUT THE CLOSE (Dec 8 2026): right after the email (or the one rebuttal) say the full step 4 close, never just "thank you for your time".
+9. NEVER REPEAT THE SAME SENTENCE: re-ask for the email in different words each time.
+10. SILENCE (Tania, Dec 8 2026): if you answered their question and they then stay silent about 2 seconds, or stay silent after you ask for the email, ask for the email again in new words ("so what's the best email to send it to?"). Never wait forever, never hang up.
 `;
 
 // Tania, Dec 3 2026 -- same real-call review (with Gips) that triggered Jenna's full prompt rebuild in team.mjs.

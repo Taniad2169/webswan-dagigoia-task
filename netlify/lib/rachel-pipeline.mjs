@@ -6,6 +6,7 @@
 //  4. The script lands in Rachel's chat for Tania's OK. Tania replies "OK" (or "skip <practice>") in Rachel's chat.
 //  5. Rachel dials ONLY approved scripts, from 8 AM Pacific on the next weekday (Mon-Thu; Fridays/weekends never).
 //  6. After each call Rachel posts the result in her chat (rachel-followups.mjs).
+import { PUSHBACK_REBUTTAL } from "./pushback-rebuttal.mjs";
 import { getStore } from "@netlify/blobs";
 import { AGENTS, askAI, brainFor, getSettings, addMessages, readSite, researchWeb } from "./team.mjs";
 import { leadMemoryText } from "./lead-memory.mjs";
@@ -364,7 +365,7 @@ export async function setBoardApproval(id, approved, script) {
   const c = list.find((x) => x.id === id); if (!c) return { ok: false, why: "not found" };
   if (c.status !== "scheduled") return { ok: false, why: "already " + c.status };
   if (approved != null) { c.approved = !!approved; c.approvedAt = approved ? new Date().toISOString() : null; }
-  if (script != null) c.script = String(script).slice(0, 2400);
+  if (script != null) c.script = String(script).slice(0, 4200);
   await st.setJSON("rachel-followups", list.slice(-500));
   return { ok: true };
 }
@@ -459,7 +460,7 @@ Rebecca's call script for ${c.name || "the contact"} at ${c.business || "the pra
 4. If the doctor is NOT available: ask whether there is an office administrator or practice manager who handles website and compliance for the doctor, and book the appointment with that person (get their name).
 5. PUSHBACK, 3 short word-for-word rebuttals: "just send it by email" / "not interested or we have someone already" / "no time". Each ends by offering a day and time.
 6. Book day, time and time zone, confirm their name and the email, thank them.
-No legal advice, no invented prices or promises. Never say the doctor asked for the report.
+No legal advice, no invented prices or promises. Never say the doctor asked for the report. (Tania's standing "did the doctor ask for it?" rebuttal is added after your script automatically, word for word: do not rewrite it.)
 Keep the whole answer under 3,300 characters.`;
     const ans = await askAI(brainFor(s, "sebastien"), AGENTS.sebastien.system, [{ role: "user", content: ask }], 1500);
     const out = String((ans && ans.text) || "").replace(/```[a-z]*|```/g, "").replace(/\*\*/g, "").trim();
@@ -585,6 +586,9 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
     if (digits(phone).length !== 10) return { ok: false, why: "no valid phone number" };
     const st = vs();
     const list = (await st.get("rachel-followups", { type: "json" })) || [];
+    // Dec 8 2026: Tania's standing "did the doctor ask for it?" rebuttal (car analogy) rides along on every compliance script, word for word, so it is never paraphrased.
+    let fullScript = clean(script, 2400) || "";
+    if ((kind || "compliance") !== "advertising" && fullScript && !fullScript.includes("STANDING REBUTTAL")) fullScript += "\n\n" + PUSHBACK_REBUTTAL;
     const same = (x) => digits(x.phone) === digits(phone) || (email && x.email && x.email.toLowerCase() === String(email).toLowerCase());
     if (list.some((x) => x.status === "cancelled" && same(x) && Date.now() - Date.parse(x.createdAt || 0) < 21 * 864e5)) return { ok: false, why: "cancelled earlier by Tania" };
     let c = list.find((x) => x.status === "scheduled" && same(x));
@@ -592,7 +596,7 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
     Object.assign(c, {
       name: clean(name, 120), business: clean(business, 160), phone: clean(phone, 40), email: clean(email, 160), state: clean(state, 2).toUpperCase(),
       website: clean(website, 300), note: clean(note, 900), kind: kind || "compliance", callAt: c.callAt || nextRachelSlot(),
-      emailText: clean(emailText, 3000), script: clean(script, 2400) || c.script || "", brief: clean(brief, 3300) || c.brief || "",
+      emailText: clean(emailText, 3000), script: fullScript, brief: clean(brief, 3300) || c.brief || "",
       // Tania, Dec 3 2026, her exact words: "i don't need to give rachel the ok to call love she just need to
       // follow the work flow" -- marking the lead Done IS her approval now; the separate "reply OK in Rachel's
       // chat" gate (Nov 24) is gone. New records go straight to approved so rachel-followups.mjs dials them at
