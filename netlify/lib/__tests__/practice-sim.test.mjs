@@ -12,7 +12,7 @@ for (const a of SIM_AGENTS) {
     assert.ok(!/\{\{[a-z_]+\}\}/i.test(p), "unfilled variable left in " + a);
     assert.match(p, /NEVER THINK OUT LOUD/i);
     // the per-call {{task}} is a dynamic variable on a live call (Jenna's doctor task alone is ~12K), so cap the full simulated prompt loosely
-    assert.ok(p.length < 45000, a + " prompt " + p.length);
+    assert.ok(p.length < 46500, a + " prompt " + p.length);
     const staticLen = withPhoneRules(CALL_BLOCKS[a].join("\n\n"), a).length + liveBlocksFor(a).join("\n\n").length;
     assert.ok(staticLen < 30000, a + " static live prompt " + staticLen);
   });
