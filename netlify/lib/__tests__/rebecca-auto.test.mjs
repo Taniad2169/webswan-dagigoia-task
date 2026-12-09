@@ -13,13 +13,13 @@ test("server-side key: derived from a server secret, constant for the same secre
   assert.equal(autoDialKey({}), ""); assert.ok(!autoKeyMatches("", {}));
 });
 
-test("auto-dial is due only for approved, prepared compliance follow-ups, Mon-Thu, 8 AM-3 PM Pacific, West Coast not before 10", () => {
+test("auto-dial is due only for approved, prepared follow-ups, Mon-Thu, 8 AM-3 PM Pacific, West Coast not before 10", () => {
   const wed8 = new Date("2026-12-09T16:00:00Z"), wed7 = new Date("2026-12-09T15:00:00Z"), wed10 = new Date("2026-12-09T18:00:00Z");
   assert.ok(autoDialDue(lead(), wed8));
   assert.ok(!autoDialDue(lead(), new Date("2026-12-09T15:59:00Z")), "before callAt");
   assert.ok(!autoDialDue(lead({ approved: false }), wed8) && !autoDialDue(lead({ approved: undefined }), wed8));
   assert.ok(!autoDialDue(lead({ preparedAt: "" }), wed8) && !autoDialDue(lead({ script: "" }), wed8), "no Sebastien script yet");
-  assert.ok(!autoDialDue(lead({ kind: "advertising" }), wed8), "commercial appointments stay manual");
+  assert.ok(autoDialDue(lead({ kind: "advertising" }), wed8), "advertising follow-ups auto-dial too (Tania, Dec 8 2026)");
   assert.ok(!autoDialDue(lead({ status: "called" }), wed8) && !autoDialDue(lead({ status: "cancelled" }), wed8));
   assert.ok(!autoDialDue(lead({ autoTries: 3 }), wed8));
   assert.ok(!autoDialDue(lead({ state: "CA", callAt: "2026-12-09T15:00:00Z" }), wed7), "West Coast never before 10 AM PT");
@@ -44,4 +44,14 @@ test("wiring: the hourly job starts calls through followup_call_rebecca with the
   assert.ok(/schedule: "0 13-22 \* \* 1-5"/.test(f), "cron unchanged: no new invocations");
   const v = read("../../functions/voice-calls.mjs");
   assert.ok(v.includes('autoKeyMatches(req.headers.get("x-rebecca-auto"))') && v.includes('viaAuto && b.action !== "followup_call_rebecca"'));
+});
+
+test("Jonathan researches the lead's state and writes JONATHAN'S SCRIPT when an appointment is booked; Rebecca marks Tania's bookings orange", async () => {
+  const { JONATHAN_SOURCES } = await import("../jonathan-sources.mjs");
+  for (const t of ["ATTORNEY GENERAL", "ada.gov", "hhs.gov/hipaa", "Seyfarth", "UsableNet", "ONLY if a source you actually read says so"]) assert.ok(JONATHAN_SOURCES.includes(t), t);
+  const vt = read("../../functions/voice-tools.mjs");
+  assert.ok(vt.includes('startJobs(["jonathan_prep:" + cbId])') && vt.includes('setWorkflowStatus(leadId2, "orange"') && vt.includes('tag: "hot"'));
+  assert.ok(read("../rachel-pipeline.mjs").includes("export async function prepJonathanBrief") && read("../team-jobs.mjs").includes("jonathan_prep: (a) => prepJonathanBrief(a)"));
+  assert.ok(read("../../functions/team-jobs-background.mjs").includes('name === "jonathan_prep"'));
+  assert.ok(read("../../functions/alek-callbacks.mjs").includes("/^JONATHAN'S SCRIPT/.test(findings)"));
 });

@@ -3,7 +3,7 @@
 // The hourly rachel-followups run asks voice-calls.mjs to start each call through the SAME followup_call_rebecca action the manual
 // "Call now with Rebecca" button uses, so every gate there still applies: do-not-call, one call per number per day, duplicate contact,
 // already booked, lead's own business hours, monthly budget, caller-ID caps, the Voice Studio silence switch and the dialer blackout.
-// Only compliance follow-ups (appointment with Jonathan) auto-dial. Advertising / commercial appointments stay manual: Tania calls those herself (CSO, Dec 5 2026).
+// Compliance follow-ups (appointment with Jonathan) AND advertising / Sentinel DIY / SwanDesk AI follow-ups (appointment with Tania) both auto-dial: Tania said yes Dec 8 2026. Rebecca makes the call either way.
 import { createHash } from "node:crypto";
 
 export const AUTO_MAX_PER_RUN = 3, AUTO_MAX_TRIES = 3;
@@ -23,7 +23,6 @@ export function autoKeyMatches(given, env = process.env) {
 const pt = (now, o) => new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/Los_Angeles" }, o)).format(now);
 export function autoDialDue(c, now = new Date()) {
   if (!c || c.status !== "scheduled" || c.approved !== true || !c.preparedAt || !c.script) return false;
-  if ((c.kind || "compliance") === "advertising") return false;
   if (Number(c.autoTries || 0) >= AUTO_MAX_TRIES) return false;
   if (!(Date.parse(c.callAt) <= now.getTime())) return false;
   if (!["Mon", "Tue", "Wed", "Thu"].includes(pt(now, { weekday: "short" }))) return false;

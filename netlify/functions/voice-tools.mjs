@@ -86,9 +86,11 @@ export default async (req) => {
             // profile" since nothing stored the profile for him to read. Carrying the real email through as its
             // own field (not just buried in the free-text `script` summary) is what lets alek-callbacks.mjs
             // surface it as {{lead_email}} so he can read it back and confirm instead of asking fresh.
-            cbs.push({ id: "cb_" + crypto.randomBytes(5).toString("hex"), agent: "jonathan", name, business: practice, phone: ph, email, state: /^[A-Z]{2}$/.test(st2) ? st2 : "NY", lineType: "landline", consent: false, callAt: start.toISOString(),
+            const cbId = "cb_" + crypto.randomBytes(5).toString("hex"); cbs.push({ id: cbId, agent: "jonathan", name, business: practice, phone: ph, email, state: /^[A-Z]{2}$/.test(st2) ? st2 : "NY", lineType: "landline", consent: false, callAt: start.toISOString(),
               subject: "Booked 10-minute compliance review", script: ["Booked 10-minute compliance review (they chose this time on a call).", practice && "Practice: " + practice, name && "Contact: " + name, email && "Email: " + email, note && "Notes: " + note].filter(Boolean).join(" ").slice(0, 900), lang: "en", status: "scheduled", createdAt: new Date().toISOString(), source: "booking" });
             await store.setJSON("callbacks", cbs.slice(-500));
+            // Tania, Dec 8 2026: the moment Jonathan gets an appointment, he researches that prospect's state (attorney general rules, penalties, lawsuits) and writes JONATHAN'S SCRIPT.
+            try { const { startJobs } = await import("./team-daily.mjs"); await startJobs(["jonathan_prep:" + cbId]); } catch (e) {}
           }
           // Tania, Dec 3 2026, her exact words: "anyone that say yes to schedule with jonathan are light green
           // for him to pick up and verify date and time from his calendar" -- the WorkPilot-side half of the
@@ -114,6 +116,16 @@ export default async (req) => {
               try { await addMessages("linda", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udce8 Live call (automatic -- appointment received): ${practice || name || "A prospect"} said yes -- ${say(start, leadTz)}${practice ? " \u00b7 " + practice : ""}. Ready for your calendar pickup.` }]); } catch (e4) {}
             }
           } catch (e) {}
+        }
+        // Tania, Dec 8 2026: any other appointment Rebecca books (ads, WSMN, SwanDesk AI, Sentinel DIY, website development) comes to Tania,
+        // and Rebecca marks that lead ORANGE (hot). Compliance appointments for Jonathan stay light green (above).
+        if (ph && /advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice)) {
+          const leadId2 = clean(b.lead_id, 60);
+          if (leadId2) {
+            try { await queueSebastienAction("comment", { leadId: leadId2, tag: "hot", text: `Rebecca booked an appointment with Tania: ${say(start, leadTz)}${practice ? " · " + practice : ""}. Hot lead -- orange.`, __by: "rebecca" }); } catch (e2) {}
+            try { await setWorkflowStatus(leadId2, "orange", { reason: "auto: Rebecca booked an appointment with Tania" }); } catch (e2) {}
+            try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udd25 Rebecca booked ${practice || name || "a prospect"} with Tania -- ${say(start, leadTz)}. The lead is marked orange.` }]); } catch (e2) {}
+          }
         }
       } catch (e) {}
     } catch (e) { return text("Booking didn't go through. Don't confirm a time. Tell them Tania will email them a link to pick a time, and confirm their best email."); }

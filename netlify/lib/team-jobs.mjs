@@ -8,7 +8,7 @@ import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs"
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
 import { mdLinksToHtml, mdLinksToText } from "./compliance-templates.mjs";
-import { queueRachelFollowup, prepAndNotify, prepRebeccaScript, sebastienEmailAndScript, lawParagraphWithLinks, assembleLavenderEmail, kindOf, cleanLinks } from "./rachel-pipeline.mjs";
+import { queueRachelFollowup, prepAndNotify, prepRebeccaScript, prepJonathanBrief, sebastienEmailAndScript, lawParagraphWithLinks, assembleLavenderEmail, kindOf, cleanLinks } from "./rachel-pipeline.mjs";
 import { setWorkflowStatus } from "./workpilot-workflow-status.mjs";
 
 // Tania's Google Apps Script bridge (same one Voice Studio uses for the calendar and Jennifer's emails).
@@ -1007,5 +1007,5 @@ async function evaClean(kind) {
   }
   await addMessages("eva", [{ role: "agent", text: moved ? `🧹 Cleaned **${kind}**: moved **${moved}** emails to Trash (Gmail keeps them 30 days if you need one back). I skipped anything starred, important, from banks or payments, invoices, receipts, contracts, audits and appointments.${samples.length ? " Senders included: " + [...new Set(samples)].join(", ") + "." : ""}` : `✨ Nothing to clean in **${kind}**.` }]);
 }
-export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), rebecca_script: (a) => prepRebeccaScript(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7), lavender_queue: () => lavenderQueue() };
+export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), rebecca_script: (a) => prepRebeccaScript(a), jonathan_prep: (a) => prepJonathanBrief(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7), lavender_queue: () => lavenderQueue() };
 export { ptHour };

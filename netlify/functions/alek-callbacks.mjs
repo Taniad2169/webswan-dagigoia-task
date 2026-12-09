@@ -92,7 +92,7 @@ export default async () => {
     // Tania, Dec 8 2026: JONATHAN'S SCRIPT title + a short factual heads-up on how Jenna's and Rebecca's calls went.
     if (who === "jonathan") {
       let heads = ""; try { heads = await jonathanHeadsUp(c.phone); } catch (e) {}
-      findings = ("JONATHAN'S SCRIPT (for Jonathan only: never read Rebecca's or Jenna's script to the prospect)\n" + findings + (heads ? "\n\nHEADS-UP, HOW THE EARLIER CALLS WENT:\n" + heads : "")).slice(0, 6000);
+      findings = ((/^JONATHAN'S SCRIPT/.test(findings) ? findings : "JONATHAN'S SCRIPT (for Jonathan only: never read Rebecca's or Jenna's script to the prospect)\n" + findings) + (heads ? "\n\nHEADS-UP, HOW THE EARLIER CALLS WENT:\n" + heads : "")).slice(0, 6000);
     }
     // CEO, Dec 6 2026, her exact want: Jonathan confirms the person Rachel set the appointment with first, and
     // if they question it or don't recall, he tells them WHEN Rachel actually set it up (yesterday, last week,
