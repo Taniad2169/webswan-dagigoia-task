@@ -267,7 +267,7 @@ NEVER INVENT A DETAIL: only use facts in this brief or in {{findings}}. Never ma
 HANG UP, DON'T BURN MINUTES: voicemail or an answering machine means end_call immediately -- never leave a voicemail. On hold, stay silent with skip_turn, and about 2 minutes with no live person back means end_call.
 ONE LINEAR FLOW: you never try to set the appointment yourself and never offer a day or time -- Rebecca does that. State a price only if asked, using only the cost line near the end.
 1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line (its own recording notice, a phone menu, "press a number") are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna. How is it going?" then wait about 2 seconds for them to answer (if they speak, stop and listen; if they say nothing, go on to the next line -- never freeze). It ALWAYS starts with your name, even if a receptionist spoke first with the practice's greeting; you are the CALLER, never answer as or echo the practice, never open with the reason for the call. New York, New Jersey, Pennsylvania and Connecticut keep the phone rules' exact regional greeting, which still starts "Hi, this is Jenna". Never interrupt someone who is speaking.
-2) "Is Dr. [doctor's name] available?" Use the doctor's real name from the lead (say it as "Doctor [first name]"); with no name, "Is the doctor available?" [PAUSE and wait in real silence for the answer. Whatever they say -- available, not available, transferred -- go straight to step 3.]
+2) "Is Dr. [doctor's name] available?" Use the doctor's real name from the lead (say it as "Doctor [first name]"); with no name, "Is the doctor available?" NEVER put the practice or company name in this slot ("Adventure Dental" is a company, not a doctor). If there is more than one doctor, ask for "the doctor in charge of practice compliance". If they offer a name, just say "yes". [PAUSE and wait in real silence for the answer. Whatever they say -- available, not available, transferred -- go straight to step 3.]
 3) If the doctor is not available, start with "Ok, no problem." Then: "I just need the best email to send the doctor the audit report concerning HIPAA, ADA and cookie privacy compliance. What is the best email to send the report to?" [PAUSE]
    Got an email: read it back naturally ("so that's jsmith at smithdental dot com, right?") and go to step 4. Never spell it letter by letter.
    NO EMAIL (they hesitate, refuse or say no) -- say this REBUTTAL as written, once: "Plaintiff firms now run automated scans on doctors' websites. They look for two things: accessibility barriers on appointment booking and patient forms, and tracking pixels on appointment pages. Under HIPAA that can count as PHI (protected health information). The pixel issue is the bigger one for doctors. What is the best email to send the report to?" [PAUSE]
@@ -610,7 +610,25 @@ function jennaFocusToday() {
 function jennaVerticalFor(lead) {
   const tagged = String((lead && lead.vertical) || "").toLowerCase();
   if (tagged === "doctor" || tagged === "attorney" || tagged === "attorney-compliance") return tagged; // "attorney" = the WSMN ads/redesign call (Dec 7); "attorney-compliance" = the old law-firm compliance script
+  if (leadIsLegal(lead)) return "attorney"; // Dec 8 2026: an untagged law firm must never get the doctor script
   return "doctor";
+}
+// Tania, Dec 8 2026: Jenna's FIRST window (doctors) is doctors only -- no attorneys at all; her SECOND window is attorneys only
+// (this week: WebSwan Media Network ads + the $899 website). Leads are matched to the window from their own tag/industry.
+export function leadIsLegal(lead) {
+  const l = lead || {}, tag = String(l.vertical || "").toLowerCase();
+  if (tag === "attorney" || tag === "attorney-compliance" || tag === "lawyer") return true;
+  if (tag === "doctor") return false;
+  return LEGAL_INDUSTRY.test([l.business, l.name || l.leadName, l.industry, l.campaign].filter(Boolean).join(" "));
+}
+// West Coast (CA, OR, WA, NV) leads are never called before 10:00 AM Pacific; everyone else follows the window as before.
+export const WEST_COAST_STATES = ["CA", "OR", "WA", "NV"];
+export function jennaLeadFitsNow(lead, windowIndex, nowMinsPT) {
+  const legal = leadIsLegal(lead);
+  if (windowIndex === 0 && legal) return false; // morning window: doctors only
+  if (windowIndex === 1 && !legal) return false; // second window: attorneys only
+  if (WEST_COAST_STATES.includes(String((lead && lead.state) || "").trim().toUpperCase()) && nowMinsPT < 10 * 60) return false;
+  return true;
 }
 // Tania, Nov 24: George's compliance book is doctors AND attorneys, so he never mixes HIPAA with a law firm or
 // state bar rules with a doctor. GEORGE_WEEKLY_FOCUS below is kept only as a fallback for any day outside Tue-Thu
@@ -716,6 +734,7 @@ export const JENNA_ATTORNEY_ADS_TASK = `WEBSWAN MEDIA NETWORK CALL TO A LAW FIRM
 MUST-SAY FLOW (Tania, Dec 7 2026): hit every beat below, every call, in your own natural words -- never robotic.
 FOLLOW IT TO THE LETTER, NO EXTRA BEATS: once someone gives you what a numbered step asks for, move straight to the NEXT step. Never add a question, an extra confirmation or an appointment ask of your own.
 NEVER INVENT A DETAIL: only use the facts in this brief or in {{findings}}. Never make up a name, a competitor, a result, a ranking or a number. Never promise cases, leads, bookings or rankings.
+NAMES (Tania, Dec 8 2026): when you ask for a person, ask for "the attorney" -- NEVER the firm name ("Law Firm of George" is a company, not an attorney). More than one attorney: ask for "the attorney in charge of marketing". If they offer a name, just say "yes".
 HANG UP, DON'T BURN MINUTES: voicemail or an answering machine means end_call immediately -- never leave a voicemail. On hold, stay silent with skip_turn, and about 2 minutes with no live person back means end_call.
 ONE LINEAR FLOW: you never try to get the attorney on the line and you never book an appointment yourself. Every call, whoever answers, walks the same beats and ends with an email. The appointment with Tania (the founder) is booked by Rebecca, who calls them.
 1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna. How is it going?" It ALWAYS starts with your name, even if a receptionist spoke first with the firm's greeting; never echo the firm's name or open with the reason for the call. In NY/NJ/PA/CT the phone-rules wording replaces the rest of the line; in FL/CA (recording states) it is "Hi, this is Jenna. Just so you know, this call may be recorded. How is it going?" -- every opening still begins "Hi, this is Jenna". Never interrupt someone who is speaking.

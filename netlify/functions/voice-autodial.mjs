@@ -8,7 +8,7 @@
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
-import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { jennaLeadFitsNow, DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { getStore } from "@netlify/blobs";
@@ -249,6 +249,7 @@ export default async () => {
     // This week's plan: only leads one of the plan's callers takes, and only in that caller's own window.
     const planName = PLAN ? planCallerFor(lead, ACTIVE_PLAN) : "";
     if (PLAN && (!planName || planWindow(planName, now.mins, ACTIVE_PLAN) < 0)) continue;
+    if (planName === "jenna" && !jennaLeadFitsNow(lead, planWindow("jenna", now.mins, ACTIVE_PLAN), now.mins)) continue; // Tania, Dec 8 2026: doctors in her morning window, attorneys in her second, West Coast not before 10 AM PT
     if (!PLAN && ["alek", "jenna"].includes(String(lead.agent || "").toLowerCase())) continue; // Tania, Nov 11: Alek never auto-dials; she gives him his calls herself. Jenna is plan-only too (DATED or STANDING) -- outside both, she stays manual/floating, same as always.
     // Tania, Nov 21: manual per-agent silence switch from Voice Studio ("a box to tick on or off ... for a day or
     // week"), independent of the weekly plan above -- checked for whichever name would actually place this call.
