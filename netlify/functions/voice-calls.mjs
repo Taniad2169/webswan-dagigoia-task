@@ -92,7 +92,7 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
-import { planTaskFor, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
+import { planTaskFor, jennaOfferTask, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
@@ -1334,7 +1334,7 @@ export default async (req) => {
     const lang = LANGS[b.lang] ? b.lang : "en";
     if (AGENTS.includes(name) && !(ALLOWED_LANGS[name] || ["en"]).includes(lang)) return reply(400, { error: `${name} doesn't call in ${LANGS[lang]}.` }, origin);
     const aid = AGENTS.includes(name) ? callAgentId(name, lang) : "";
-    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (b.practice === true && b.realScript === true && name === "jenna")
+    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (name === "jenna" && jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900))) ? jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900)).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim() : (b.practice === true && b.realScript === true && name === "jenna")
       // Tania, Dec 7 2026: a Jenna practice call must run the EXACT per-call script a live call gets (same planTaskFor the dialer uses), never a generic placeholder brief.
       ? planTaskFor("jenna", { name: clean(b.leadName, 120), business: clean(b.business, 160), state: clean(b.state, 2).toUpperCase(), vertical: b.kind === "attorney" ? "attorney" : "doctor", tags: [b.kind === "attorney" ? "attorney" : "doctor"], campaign: "" }, clean(b.findings, 900) || "none listed").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim()
       : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 2500 : 1500);

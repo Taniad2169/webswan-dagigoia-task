@@ -901,3 +901,22 @@ export function planTaskFor(name, lead, findings) {
   return "";
 }
 
+// Tania, Dec 8 2026: "a drop down menu so Jenna knows which script I am calling her for" -- her explicit OK for Jenna to run
+// more than compliance, but ONLY when a person picks the offer by hand on a Voice Studio call. The scheduled dialer is
+// untouched: it still uses planTaskFor() (compliance only). Every offer reuses a script that already exists.
+export const JENNA_OFFERS = {
+  compliance: "Compliance audit (HIPAA, ADA, cookie privacy)",
+  sentinel_diy: "Sentinel DIY",
+  advertising_website: "Advertising (WSMN) + $899 website",
+  swandesk_ai: "SwanDesk AI",
+};
+export function jennaOfferTask(offer, lead = {}, findings = "") {
+  const key = String(offer || "");
+  if (!Object.prototype.hasOwnProperty.call(JENNA_OFFERS, key)) return "";
+  const fx = (t) => t.replace(/\{\{findings\}\}/g, String(findings || "none listed").slice(0, 600)).replace(/\{\{agentName\}\}/g, "Jenna") + CALLBACK_POLICY;
+  const lawyer = /attorney|law/i.test(String((lead && (lead.vertical || lead.kind)) || ""));
+  if (key === "compliance") return fx((lawyer ? JENNA_ATTORNEY_TASK : JENNA_COMPLIANCE_TASK) + JENNA_CORRECTIONS);
+  if (key === "sentinel_diy") return fx(SENTINEL_DIY_TASK_EN);
+  if (key === "advertising_website") return fx(JENNA_ATTORNEY_ADS_TASK);
+  return fx(WSMN_SWANDESK_TASK_EN);
+}
