@@ -93,6 +93,7 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
 import { planTaskFor, jennaOfferTask, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
+import { autoKeyMatches } from "../lib/rebecca-auto.mjs";
 import { REBECCA_COMPLIANCE_SCRIPT } from "../lib/rebecca-compliance-script.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
@@ -278,8 +279,11 @@ export default async (req) => {
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" }, origin);
   if (!ALLOWED_ORIGINS.includes(origin)) return reply(403, { error: "Not allowed from this page." }, origin);
 
-  let email, viaOffice = false;
-  try { email = await verifyFirebaseToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); }
+  let email, viaOffice = false, viaAuto = false;
+  // Tania, Dec 8 2026: the hourly follow-up job starts Rebecca's approved compliance follow-ups with a server-side key (see lib/rebecca-auto.mjs).
+  // It is accepted for ONE action only (followup_call_rebecca), which runs every normal start gate.
+  if (autoKeyMatches(req.headers.get("x-rebecca-auto"))) { viaAuto = true; email = OWNERS[0]; }
+  else try { email = await verifyFirebaseToken((req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")); }
   catch (e) {
     // WorkPilot (signed in on the WebSwan task project) may only play call recordings here.
     try { email = await verifyOwner(req); viaOffice = true; } catch (e2) { return reply(401, { error: "Please sign in with Google again." }, origin); }
@@ -290,6 +294,7 @@ export default async (req) => {
   try { b = await req.json(); } catch (e) { return reply(400, { error: "Bad request." }, origin); }
   // WorkPilot may play recordings, hand Eva's emailed leads to the callers (eva_handoff), and push a lead
   // straight to an agent's call list (workpilot_call) — nothing else.
+  if (viaAuto && b.action !== "followup_call_rebecca") return reply(403, { error: "The automatic key only starts Rebecca's follow-up calls." }, origin);
   if (viaOffice && b.action !== "audio" && b.action !== "eva_handoff" && b.action !== "eva_handoff_list" && b.action !== "workpilot_call") return reply(403, { error: "This account can only play recordings here." }, origin);
   const store = getStore({ name: "voice-studio", consistency: "strong" });
   EXTRA_IDS = (await store.get("agent-ids", { type: "json" }).catch(() => null)) || {};

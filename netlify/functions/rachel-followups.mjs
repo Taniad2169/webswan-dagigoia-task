@@ -1,6 +1,7 @@
 // Rachel follow-up LIST (Tania, Dec 7 2026): when Tania emailed a report (compliance) or an offer (advertising, social
 // media, AI receptionist, appointment setter) and the business hasn't booked yet, the follow-up sits in this list.
-// This scheduled run NO LONGER DIALS anything -- Rachel's automatic outbound calling is retired ("rachelout" is on
+// Dec 8 2026: this run now also starts Rebecca's APPROVED compliance follow-ups automatically (autoDialRebecca below). Rachel's own outbound calling stays retired:
+// (older note) this scheduled run no longer dials as Rachel -- Rachel's automatic outbound calling is retired ("rachelout" is on
 // DIALER_OFF). Tania taps "Call now with Rebecca" on an item in Voice Studio (voice-calls.mjs action
 // followup_call_rebecca), Rebecca makes the call with that follow-up's script as her brief and books the appointment
 // herself. What this run still does: report how each already-called follow-up went (reportFinished) and post the
@@ -8,6 +9,7 @@
 // Runs every 15 minutes on weekdays (unchanged cron -- not widened).
 import { getStore } from "@netlify/blobs";
 import { titleOf, ptTime } from "../lib/rachel-pipeline.mjs";
+import { autoDialKey, pickAutoDial, isWaitError } from "../lib/rebecca-auto.mjs";
 import { addMessages } from "../lib/team.mjs";
 
 // Tania, Nov 14: the internal rule below already cuts calls off at 6 PM New York, so waking past that was
@@ -32,8 +34,31 @@ export default async () => {
   }
   // Nothing is dialed from here any more (see the header). Persist only what the report/reminder steps changed.
   if (dirty) await store.setJSON("rachel-followups", list);
+  // Tania, Dec 8 2026: Rebecca's approved compliance follow-ups now dial automatically (details and every safety gate: lib/rebecca-auto.mjs).
+  // Runs AFTER the write above, and re-reads the list for every change, so it never overwrites what the call-start action saved.
+  try { await autoDialRebecca(store); } catch (e) {}
   return new Response("ok");
 };
+
+async function autoDialRebecca(store) {
+  const q = (await store.get("queue", { type: "json" })) || {};
+  if (q.paused) return; // the Voice Studio dialer pause switch stops her too
+  const due = pickAutoDial((await store.get("rachel-followups", { type: "json" })) || [], new Date());
+  if (!due.length) return;
+  const key = autoDialKey(); if (!key) return;
+  const base = String(process.env.URL || "https://webswan-billing.netlify.app").replace(/\/$/, "");
+  const patchRec = async (id, fields) => { const fresh = (await store.get("rachel-followups", { type: "json" })) || []; const r = fresh.find((x) => x.id === id); if (!r) return; Object.assign(r, fields); await store.setJSON("rachel-followups", fresh); };
+  for (const c of due) {
+    let msg = "", ok = false;
+    try {
+      const r = await fetch(base + "/.netlify/functions/voice-calls", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://webswan-billing.netlify.app", "x-rebecca-auto": key }, body: JSON.stringify({ action: "followup_call_rebecca", id: c.id }) });
+      const d = await r.json().catch(() => ({})); ok = r.ok && !!d.callId; msg = String(d.error || (ok ? "" : "HTTP " + r.status)).slice(0, 200);
+    } catch (e) { msg = String(e.message || e).slice(0, 200); }
+    if (ok) await patchRec(c.id, { autoDialedAt: new Date().toISOString(), autoNote: "" }).catch(() => {}); // the call-start action already marked it called
+    else if (isWaitError(msg)) await patchRec(c.id, { autoNote: "waiting: " + msg }).catch(() => {});
+    else await patchRec(c.id, { autoTries: Number(c.autoTries || 0) + 1, autoTriedAt: new Date().toISOString(), autoNote: "auto-dial: " + msg }).catch(() => {});
+  }
+}
 
 // After each of Rachel's follow-up calls ends, she posts the result in her AI Office chat for Tania.
 async function reportFinished(store, list) {
