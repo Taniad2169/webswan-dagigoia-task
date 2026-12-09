@@ -19,7 +19,7 @@ test("Sebastien's script instructions and Rebecca's brief: who spoke and when, w
   assert.ok(rp.includes("PUNCHY, WORD FOR WORD") && rp.includes("office administrator or practice manager") && rp.includes("WHEN (use the week wording"));
   assert.ok(rp.includes("weekPhrase(x.at)") && /nameOfAgent\[aid\]/.test(rp));
   const vc = read("../../functions/voice-calls.mjs");
-  assert.ok(vc.includes("FOLLOW IT WORD FOR WORD") && vc.includes("name === \"rebecca\" ? 5400"));
+  assert.ok(vc.includes("FOLLOW IT WORD FOR WORD") && vc.includes("name === \"rebecca\" ? 9000"));
   const tm = read("../../functions/team.mjs");
   assert.ok(tm.includes("fallbackRachelScript({ kind: \"compliance\"") && tm.includes("const snap = b.lead"));
 });
@@ -34,4 +34,14 @@ test("Tania's standing 'did the doctor ask for it?' rebuttal reaches Jenna, Jona
   assert.ok(read("../dialer-plan.mjs").includes("${PUSHBACK_REBUTTAL}"));
   assert.ok(read("../rachel-pipeline.mjs").includes('fullScript += "\\n\\n" + PUSHBACK_REBUTTAL'));
   assert.ok(JENNA_COMPLIANCE_TASK.length > 1000);
+});
+
+test("Rebecca's compliance follow-up script (Tania, Dec 8 2026) is in her prompt and mandatory in every follow-up call brief", async () => {
+  const { REBECCA_COMPLIANCE_SCRIPT: S } = await import("../rebecca-compliance-script.mjs");
+  const { CALL_BLOCKS } = await import("../call-scripts.mjs");
+  for (const t of ["Jenna called last week from WDS Digital Compliance", "office manager or administrator", "admin day", "patient retention", "Are you in front of a computer?", "designs@thewebswan.com", "Who is the best person to go over the findings with?", "HIPAA concern"]) assert.ok(S.toLowerCase().includes(t.toLowerCase()), t);
+  const live = CALL_BLOCKS.rebecca.join("\n");
+  assert.ok(live.includes("MANDATORY, word for word") && live.includes("Jenna called last week from WDS Digital Compliance"));
+  const vc = read("../../functions/voice-calls.mjs");
+  assert.ok(vc.includes("REBECCA_COMPLIANCE_SCRIPT") && vc.includes("MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT"));
 });
