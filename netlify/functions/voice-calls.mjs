@@ -1310,7 +1310,7 @@ export default async (req) => {
       "Tania emailed this " + (f.business ? f.business + " " : "") + (fkind === "advertising" ? "an advertising (WebSwan Media Network) offer" : "a website compliance report") + (f.email ? " at " + f.email : "") + ". Confirm they got it, then book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ").",
       f.note && "Notes: " + f.note, f.website && "Website: " + f.website,
       fkind === "compliance" && "MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT word for word, and every rebuttal in the script below (including the standing \"did the doctor ask for it?\" rebuttal) whenever they push back.\n" + REBECCA_COMPLIANCE_SCRIPT,
-      "SEBASTIEN'S CALL FACTS AND SCRIPT (names, week, findings -- fill the [blanks] only from these): " + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
+      "REBECCA'S SCRIPT -- SEBASTIEN'S CALL FACTS (names, week, findings -- fill the [blanks] only from these; never read Jonathan's or Jenna's script to the prospect): " + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
     followupCall = f;
     b = { action: "start", agent: "rebecca", phone: fphone, lang: "en", mode: "floating", task: fbrief, leadId: f.wpLeadId || f.id, leadName: f.name || "", business: f.business || "", state: f.state || "", website: f.website || "", findings: f.note || "", leadEmail: f.email || "", campaign: "Rachel follow-up (" + fkind + ")", force: !!b.force && b.force === true };
   }

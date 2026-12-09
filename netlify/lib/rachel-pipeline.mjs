@@ -60,14 +60,18 @@ export function appointmentTimePhrase(callAtIso, now = new Date()) {
 }
 
 // Next Monday-Thursday at 8:00 AM Pacific (Rachel's follow-ups never run on Friday or the weekend -- Tania's rule).
-export function nextRachelSlot(from = new Date()) {
+// Tania, Dec 8 2026: East Coast (and everywhere else) leads at 8 AM Pacific, California / West Coast leads at 10 AM Pacific.
+export const WEST_COAST_STATES = ["CA", "OR", "WA", "NV"];
+export const slotHourPT = (state) => (WEST_COAST_STATES.includes(String(state || "").trim().toUpperCase()) ? 10 : 8);
+export function nextRachelSlot(from = new Date(), state = "") {
   const la = (d, o) => new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/Los_Angeles" }, o)).format(d);
   for (let i = 1; i <= 7; i++) {
     const day = new Date(from.getTime() + i * 864e5);
     if (["Fri", "Sat", "Sun"].includes(la(day, { weekday: "short" }))) continue;
     const [m, d, y] = la(day, { year: "numeric", month: "2-digit", day: "2-digit" }).split("/").map(Number);
-    let t = Date.UTC(y, m - 1, d, 16, 0, 0); // 8 AM PST
-    t += (8 - Number(la(new Date(t), { hour: "numeric", hourCycle: "h23" }))) * 3600e3; // 8 AM PDT when daylight time applies
+    const hr = slotHourPT(state);
+    let t = Date.UTC(y, m - 1, d, 8 + hr, 0, 0); // hr AM PST
+    t += (hr - Number(la(new Date(t), { hour: "numeric", hourCycle: "h23" }))) * 3600e3; // same wall-clock hour when daylight time applies
     return new Date(t).toISOString();
   }
   return new Date(from.getTime() + 864e5).toISOString();
@@ -206,6 +210,15 @@ async function callHistory(phone) {
   return { memory, calls: calls.slice(-6) };
 }
 
+// Tania, Dec 8 2026: a short factual heads-up for Jonathan -- how the earlier calls (Jenna, then Rebecca) went with this prospect.
+// Facts only, from the real call records; nothing is invented. Returns "" when there were no earlier calls.
+export async function jonathanHeadsUp(phone) {
+  try {
+    const h = await callHistory(phone);
+    return h.calls.filter((x) => x.by !== "Jonathan").slice(-4).map((x) => `- ${x.by || "An agent"} called ${weekPhrase(x.at)} (${x.why || "ended"})${x.summary ? ": " + x.summary.slice(0, 220) : ""}`).join("\n");
+  } catch (e) { return ""; }
+}
+
 // Sebastien screens the earlier calls (words only: Cartesia transcripts don't carry the audio's tone, so tone is read
 // from what was said and how -- short answers, interruptions, hang-ups). Returns "" when there were no earlier calls.
 async function sebastienScreen(c, hist) {
@@ -304,7 +317,7 @@ export async function queueRachelFollowup({ name, business, phone, email, state,
     if (!c) { c = { id: "rf_" + Math.random().toString(36).slice(2, 10), status: "scheduled", createdAt: new Date().toISOString(), source: "eva-auto" }; list.push(c); }
     Object.assign(c, {
       name: clean(name, 120), business: clean(business, 160), phone: clean(phone, 40), email: clean(email, 160), state: clean(state, 2).toUpperCase(),
-      website: clean(website, 300), note: clean(findings, 900), kind: kindOf((subject || "") + " " + (emailText || "")), callAt: nextRachelSlot(),
+      website: clean(website, 300), note: clean(findings, 900), kind: kindOf((subject || "") + " " + (emailText || "")), callAt: nextRachelSlot(new Date(), state),
       emailText: clean(emailText, 3000), approved: false, approvedAt: null, notifiedAt: null,
       // Not supplied by any caller today (confirmed Dec 4: eva_draft, rachel_backfill and the Business Audit
       // tool handoff all key this purely by phone/email, with no Firestore lead id in scope) -- kept so the
@@ -588,6 +601,7 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
     const list = (await st.get("rachel-followups", { type: "json" })) || [];
     // Dec 8 2026: Tania's standing "did the doctor ask for it?" rebuttal (car analogy) rides along on every compliance script, word for word, so it is never paraphrased.
     let fullScript = clean(script, 2400) || "";
+    if (fullScript && !/^REBECCA'S SCRIPT/.test(fullScript)) fullScript = "REBECCA'S SCRIPT (for Rebecca only: never read Jonathan's or Jenna's script to the prospect)\n" + fullScript;
     if ((kind || "compliance") !== "advertising" && fullScript && !fullScript.includes("STANDING REBUTTAL")) fullScript += "\n\n" + PUSHBACK_REBUTTAL;
     const same = (x) => digits(x.phone) === digits(phone) || (email && x.email && x.email.toLowerCase() === String(email).toLowerCase());
     if (list.some((x) => x.status === "cancelled" && same(x) && Date.now() - Date.parse(x.createdAt || 0) < 21 * 864e5)) return { ok: false, why: "cancelled earlier by Tania" };
@@ -595,7 +609,7 @@ export async function scheduleApprovedScript({ name, business, phone, email, sta
     if (!c) { c = { id: "rf_" + Math.random().toString(36).slice(2, 10), status: "scheduled", createdAt: new Date().toISOString(), source: "lavender-done" }; list.push(c); }
     Object.assign(c, {
       name: clean(name, 120), business: clean(business, 160), phone: clean(phone, 40), email: clean(email, 160), state: clean(state, 2).toUpperCase(),
-      website: clean(website, 300), note: clean(note, 900), kind: kind || "compliance", callAt: c.callAt || nextRachelSlot(),
+      website: clean(website, 300), note: clean(note, 900), kind: kind || "compliance", callAt: c.callAt || nextRachelSlot(new Date(), state),
       emailText: clean(emailText, 3000), script: fullScript, brief: clean(brief, 3300) || c.brief || "",
       // Tania, Dec 3 2026, her exact words: "i don't need to give rachel the ok to call love she just need to
       // follow the work flow" -- marking the lead Done IS her approval now; the separate "reply OK in Rachel's

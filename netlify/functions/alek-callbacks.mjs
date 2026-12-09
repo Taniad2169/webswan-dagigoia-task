@@ -15,7 +15,7 @@ import { leadMemoryText } from "../lib/lead-memory.mjs";
 import { getStore } from "@netlify/blobs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 import { STATE_TZ } from "../lib/cal.mjs";
-import { appointmentSetAtPhrase, appointmentTimePhrase } from "../lib/rachel-pipeline.mjs";
+import { appointmentSetAtPhrase, appointmentTimePhrase, jonathanHeadsUp } from "../lib/rachel-pipeline.mjs";
 import { dedupeDueByPhone, dialedKey, dialedMarker, dialedTodayDecision, claimEntry, mergePatchesById } from "../lib/callback-dedupe.mjs";
 
 // Tania, Nov 14: trimmed off Saturday (the internal rule below already rejected every Saturday wake-up anyway,
@@ -88,7 +88,12 @@ export default async () => {
     const task = who === "jenna" ? `LEAD FROM TANIA. ${c.subject ? "Subject: " + c.subject + ". " : ""}${c.name ? "Ask for: " + c.name + ". " : ""}Her brief for this call: ${c.script}`.slice(0, 9000) /* Nov 16: room for an attached document */
       : ""; // Jonathan isn't floating/tasked -- he runs his own fixed script and reads {{findings}} directly, set below.
     // Jonathan's whole call is going over the real findings Rachel/Jenna entered when they booked this -- never "none listed" for him.
-    const findings = who === "jonathan" ? (String(c.script || "").trim() || "none listed") : "none listed";
+    let findings = who === "jonathan" ? (String(c.script || "").trim() || "none listed") : "none listed";
+    // Tania, Dec 8 2026: JONATHAN'S SCRIPT title + a short factual heads-up on how Jenna's and Rebecca's calls went.
+    if (who === "jonathan") {
+      let heads = ""; try { heads = await jonathanHeadsUp(c.phone); } catch (e) {}
+      findings = ("JONATHAN'S SCRIPT (for Jonathan only: never read Rebecca's or Jenna's script to the prospect)\n" + findings + (heads ? "\n\nHEADS-UP, HOW THE EARLIER CALLS WENT:\n" + heads : "")).slice(0, 6000);
+    }
     // CEO, Dec 6 2026, her exact want: Jonathan confirms the person Rachel set the appointment with first, and
     // if they question it or don't recall, he tells them WHEN Rachel actually set it up (yesterday, last week,
     // whenever it really was) -- never a made-up timeframe. c.createdAt is the real moment Rachel's "book" tool

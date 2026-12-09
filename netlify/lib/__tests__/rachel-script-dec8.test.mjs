@@ -45,3 +45,16 @@ test("Rebecca's compliance follow-up script (Tania, Dec 8 2026) is in her prompt
   const vc = read("../../functions/voice-calls.mjs");
   assert.ok(vc.includes("REBECCA_COMPLIANCE_SCRIPT") && vc.includes("MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT"));
 });
+
+test("follow-up slots: East Coast 8 AM Pacific, California / West Coast 10 AM Pacific, never Fri-Sun; scripts are titled per caller", async () => {
+  const { nextRachelSlot } = await import("../rachel-pipeline.mjs");
+  const hr = (iso) => Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" }).format(new Date(iso)));
+  const wd = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(new Date(iso));
+  const from = new Date("2026-12-08T20:00:00Z");
+  assert.equal(hr(nextRachelSlot(from, "NY")), 8); assert.equal(hr(nextRachelSlot(from, "FL")), 8); assert.equal(hr(nextRachelSlot(from, "")), 8);
+  assert.equal(hr(nextRachelSlot(from, "CA")), 10); assert.equal(hr(nextRachelSlot(from, "wa")), 10);
+  const sat = nextRachelSlot(new Date("2026-12-10T20:00:00Z"), "CA"); assert.ok(!["Fri", "Sat", "Sun"].includes(wd(sat)));
+  assert.equal(wd(nextRachelSlot(from, "NY")), "Wed");
+  assert.ok(read("../rachel-pipeline.mjs").includes("REBECCA'S SCRIPT (for Rebecca only"));
+  assert.ok(read("../../functions/alek-callbacks.mjs").includes("JONATHAN'S SCRIPT (for Jonathan only") && read("../../functions/alek-callbacks.mjs").includes("jonathanHeadsUp"));
+});
