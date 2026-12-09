@@ -1,4 +1,4 @@
-import { PUSHBACK_REBUTTAL_JONATHAN, PUSHBACK_REBUTTAL_RACHEL } from "./pushback-rebuttal.mjs";
+import { PUSHBACK_REBUTTAL_JONATHAN } from "./pushback-rebuttal.mjs";
 // Tania, Nov 8: each calling agent's live Cartesia prompt has three clearly separate parts:
 //   1. PROMPT & PERSONALITY: how she behaves (phone rules, personality, the HOW TO RUN YOUR CALL block, rebuttals, booking, email rules).
 //   2. YOUR SCRIPT: only the words she says, in order. No instructions inside.
@@ -434,6 +434,8 @@ ${REB_END}`;
 // stays in Rebecca's static prompt (small, genuinely reusable every call) rather than being campaign-injected
 // like the scripts in rebecca-campaigns.mjs.
 const REBECCA_REBUTTALS = `${REB_START}
+YOU MAKE THE LIGHT GREY CALLS (Tania, Dec 8 2026): when Tania presses Done on a light grey lead you call it, from Sebastien's script, word for word; Rachel is inbound only. Pushback "did the doctor ask for it?": say no; WDS specializes in website compliance and protects digital assets from state penalties and lawsuits, which are real and public; ask "when was your website last audited?"; compare it to a car that needs regular checks. Full text is in your call brief.
+
 WHEN TO USE: only when the prospect asks, pushes back or hesitates -- pick the one that matches, say it in your own words, then return to the next step. Never volunteer one, never more than one analogy.
 
 "WE ALREADY HAVE A WEBSITE"
@@ -688,7 +690,7 @@ Use check_availability to read Tania's open times, then book_appointment. Carry 
 ${SCRIPT_END}`;
 
 const RACHEL_REBUTTALS = `${REB_START}
-${PUSHBACK_REBUTTAL_RACHEL}
+INBOUND ONLY (Tania, Dec 8 2026): you only RECEIVE calls. Never call light grey or any WorkPilot lead; Rebecca makes those calls and owns the "did the doctor ask for it?" rebuttal. If a caller asks about an audit email, take their details: Rebecca will call to set the appointment with Jonathan.
 
 WHEN THESE COME UP, SAY/DO THIS (Tania's exact wording and rules -- never improvise over these):
 

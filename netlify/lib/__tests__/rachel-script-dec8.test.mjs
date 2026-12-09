@@ -28,7 +28,7 @@ test("Tania's standing 'did the doctor ask for it?' rebuttal reaches Jenna, Jona
   const { PUSHBACK_REBUTTAL } = await import("../pushback-rebuttal.mjs");
   const { CALL_BLOCKS } = await import("../call-scripts.mjs");
   const { JENNA_COMPLIANCE_TASK } = await import("../dialer-plan.mjs");
-  for (const key of ["jonathan"]) assert.ok(CALL_BLOCKS[key].join("\n").includes("When was your website last audited?"), key); assert.ok(CALL_BLOCKS.jenna.join("\n").includes("When was your website last audited?")); assert.ok(CALL_BLOCKS.rachel.join("\n").includes("last audited"));
+  for (const key of ["jonathan"]) assert.ok(CALL_BLOCKS[key].join("\n").includes("When was your website last audited?"), key); assert.ok(CALL_BLOCKS.jenna.join("\n").includes("When was your website last audited?")); assert.ok(!CALL_BLOCKS.rachel.join("\n").includes("last audited") && CALL_BLOCKS.rachel.join("\n").includes("INBOUND ONLY (Tania, Dec 8 2026)")); assert.ok(CALL_BLOCKS.rebecca.join("\n").includes("last audited") && CALL_BLOCKS.rebecca.join("\n").includes("YOU MAKE THE LIGHT GREY CALLS"));
   assert.ok(CALL_BLOCKS.jenna.join("\n").includes("It's like your car"));
   assert.ok(PUSHBACK_REBUTTAL.includes("state penalties and lawsuits are real"));
   assert.ok(read("../dialer-plan.mjs").includes("${PUSHBACK_REBUTTAL}"));
