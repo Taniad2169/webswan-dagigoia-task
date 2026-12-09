@@ -55,3 +55,11 @@ test("Jonathan researches the lead's state and writes JONATHAN'S SCRIPT when an 
   assert.ok(read("../../functions/team-jobs-background.mjs").includes('name === "jonathan_prep"'));
   assert.ok(read("../../functions/alek-callbacks.mjs").includes("/^JONATHAN'S SCRIPT/.test(findings)"));
 });
+
+test("Jonathan's brief mixes Sebastien's profiling method, the prospect's website findings, and the state penalty + lawsuit research", async () => {
+  const { JONATHAN_PROFILING } = await import("../jonathan-sources.mjs");
+  for (const t of ["communication style", "what motivates them", "what to avoid", "2 sharpest findings", "never invent"]) assert.ok(JONATHAN_PROFILING.includes(t), t);
+  const rp = read("../rachel-pipeline.mjs");
+  const i = rp.indexOf("export async function prepJonathanBrief"), body = rp.slice(i, i + 6500);
+  for (const t of ["sebastienScreen(c0", "quickScan(c0.website)", "readSite(c0.website)", "FINDINGS: name EXACTLY 2", "STATE BRIEF:", "PROFILE:", "JONATHAN_PROFILING", "REBUTTALS:"]) assert.ok(body.includes(t), t);
+});
