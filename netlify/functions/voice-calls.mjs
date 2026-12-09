@@ -1305,7 +1305,7 @@ export default async (req) => {
     const fh = Number(new Intl.DateTimeFormat("en-US", { timeZone: ftz, hour: "numeric", hourCycle: "h23" }).format(new Date())), fwd = new Intl.DateTimeFormat("en-US", { timeZone: ftz, weekday: "short" }).format(new Date());
     if (!b.force && (fh < 8 || fh >= 17 || fwd === "Sat" || fwd === "Sun")) return reply(409, { error: "It's outside their business hours (8 AM-5 PM weekdays, their time) -- try again then." }, origin);
     const fkind = f.kind === "advertising" ? "advertising" : "compliance";
-    const fbrief = ["RACHEL FOLLOW-UP CALL -- Tania asked you (Rebecca) to make it. The script below was written for Rachel: use its content in your own words, but say YOUR name (Rebecca, Director of Marketing), never Rachel or Mariska.",
+    const fbrief = ["RACHEL FOLLOW-UP CALL -- Tania asked you (Rebecca) to make it. The script below was prepared by Sebastien (his profiling, website inspection and intelligence) for the call to set the appointment with Jonathan. FOLLOW IT WORD FOR WORD, line by line, in order -- including the rebuttals when they push back and the office administrator / practice manager question when the doctor is not available. Say YOUR name (Rebecca), never Rachel. Never invent a name or a date: only the ones written in the script.",
       "Tania emailed this " + (f.business ? f.business + " " : "") + (fkind === "advertising" ? "an advertising (WebSwan Media Network) offer" : "a website compliance report") + (f.email ? " at " + f.email : "") + ". Confirm they got it, then book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ").",
       f.note && "Notes: " + f.note, f.website && "Website: " + f.website,
       "SCRIPT: " + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
@@ -1337,7 +1337,7 @@ export default async (req) => {
     const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (name === "jenna" && jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900))) ? jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900)).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim() : (b.practice === true && b.realScript === true && name === "jenna")
       // Tania, Dec 7 2026: a Jenna practice call must run the EXACT per-call script a live call gets (same planTaskFor the dialer uses), never a generic placeholder brief.
       ? planTaskFor("jenna", { name: clean(b.leadName, 120), business: clean(b.business, 160), state: clean(b.state, 2).toUpperCase(), vertical: b.kind === "attorney" ? "attorney" : "doctor", tags: [b.kind === "attorney" ? "attorney" : "doctor"], campaign: "" }, clean(b.findings, 900) || "none listed").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim()
-      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 2500 : 1500);
+      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 3800 : 1500);
     if (TASKED(name) && mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (name === "jenna" ? "Jenna" : "Alek") + " the task or brief for this call first." }, origin);
     // Tania, Dec 7 2026: Rebecca's free-form per-call brief (>= 10 chars) -- accepted instead of a campaign below.
     const rbBrief = name === "rebecca" && rebeccaBriefOk(task) ? task : "";

@@ -11,7 +11,7 @@ import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
 import { leadsBrief } from "../lib/call-data.mjs";
 import { planDialerAdds, planDialerSettings, dialerSummary } from "../lib/dispatch-dialer.mjs";
-import { cleanLinks, queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript } from "../lib/rachel-pipeline.mjs";
+import { cleanLinks, queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
 
 // Eva's inbox (Tania, Nov 8): Gmail can be slow to read 40 threads, which made Eva say "Gmail didn't answer".
@@ -1449,9 +1449,17 @@ Pick the ONE finding here that would actually make this specific practice sit up
       const id = clean(b.id, 80).replace(/[^\w-]/g, "");
       if (!id) return reply(400, { error: "Missing lead id." }, origin);
       const st = teamStore();
-      const pkg = (await st.get("evaq-" + id, { type: "json" })) || null;
-      if (!pkg) return reply(200, { ok: false, why: "no prepared record on file for this lead" }, origin);
-      if (!pkg.rachelScript) return reply(200, { ok: false, why: "this lead didn't go through the lavender stage, so there's no script to schedule" }, origin);
+      let pkg = (await st.get("evaq-" + id, { type: "json" })) || null;
+      // Dec 8 2026 (Tania: she checked Done on a grey lead and Rachel never got it): when there is no lavender-stage record or script
+      // on file, WorkPilot now sends the lead's own details and Rachel's queue is built from them with the standing compliance script
+      // (Jonathan appointment, rebuttals, office administrator question) instead of silently doing nothing.
+      const snap = b.lead && typeof b.lead === "object" ? b.lead : null;
+      if ((!pkg || !pkg.rachelScript) && !snap) return reply(200, { ok: false, why: pkg ? "this lead didn't go through the lavender stage, so there's no script to schedule" : "no prepared record on file for this lead" }, origin);
+      if (!pkg || !pkg.rachelScript) {
+        const em = clean(snap.email, 160);
+        pkg = Object.assign({}, pkg || {}, { contact: (pkg && pkg.contact) || clean(snap.contact, 120), practice: (pkg && pkg.practice) || clean(snap.practice, 200), phone: (pkg && pkg.phone) || clean(snap.phone, 40), to: (pkg && pkg.to) || em, state: (pkg && pkg.state) || clean(snap.state, 40), website: (pkg && pkg.website) || clean(snap.website, 300), findings: (pkg && pkg.findings) || clean(snap.notes, 900), kind: "compliance", body: (pkg && pkg.body) || "", rachelBrief: "",
+          rachelScript: fallbackRachelScript({ kind: "compliance", name: clean(snap.contact, 120), email: em }) });
+      }
       const r = await scheduleApprovedScript({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: pkg.findings, kind: pkg.kind, emailText: pkg.body, script: pkg.rachelScript, brief: pkg.rachelBrief, wpLeadId: id });
       // CEO's operating vision, Dec 4, item #4: "Mariska as central notification hub." Tania's own Done click
       // is the moment a grey lead actually moves (email sent, Rachel's call now scheduled) -- previously this
