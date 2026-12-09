@@ -58,3 +58,11 @@ test("follow-up slots: East Coast 8 AM Pacific, California / West Coast 10 AM Pa
   assert.ok(read("../rachel-pipeline.mjs").includes("REBECCA'S SCRIPT (for Rebecca only"));
   assert.ok(read("../../functions/alek-callbacks.mjs").includes("JONATHAN'S SCRIPT (for Jonathan only") && read("../../functions/alek-callbacks.mjs").includes("jonathanHeadsUp"));
 });
+
+test("Done on a grey lead with no Sebastien script makes Sebastien write REBECCA'S SCRIPT in the background (Tania, Dec 8 2026)", async () => {
+  const tm = read("../../functions/team.mjs");
+  assert.ok(tm.includes("const needsSebastien") && tm.includes('startJobs(["rebecca_script:" + r.id])'));
+  assert.ok(read("../team-jobs.mjs").includes("rebecca_script: (a) => prepRebeccaScript(a)"));
+  assert.ok(read("../../functions/team-jobs-background.mjs").includes('name === "rebecca_script"'));
+  assert.ok(read("../rachel-pipeline.mjs").includes("export async function prepRebeccaScript"));
+});

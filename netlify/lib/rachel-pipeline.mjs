@@ -304,6 +304,20 @@ export async function prepAndNotify(id) {
 }
 
 // Called from every Eva draft. Never throws. defer: prepare in the background (startJobs) instead of right now.
+// Tania, Dec 8 2026: "it is critical that Sebastien writes the script the moment I put the check mark on the light grey lead."
+// Runs in the background right after Done when no Sebastien script was on file (the lavender-stage one is kept when it exists).
+// Writes Sebastien's profile + inspection + script onto the record, titled REBECCA'S SCRIPT, with the standing rebuttal, and tells Mariska.
+export async function prepRebeccaScript(id) {
+  const list = (await vs().get("rachel-followups", { type: "json" })) || [];
+  const c0 = list.find((x) => x.id === id); if (!c0 || c0.status !== "scheduled") return;
+  const p = await sebastienPrep(c0, c0.emailText || "");
+  if (!p.script) { try { await addMessages("mariska", [{ role: "agent", kind: "handoff", text: `⚠️ Sebastien could not finish Rebecca's script for ${titleOf(c0)}. Rebecca will use the standing compliance script from her prompt.` }]); } catch (e) {} return; }
+  let full = "REBECCA'S SCRIPT (for Rebecca only: never read Jonathan's or Jenna's script to the prospect)\n" + clean(p.script, 2400);
+  if ((c0.kind || "compliance") !== "advertising" && !full.includes("STANDING REBUTTAL")) full += "\n\n" + PUSHBACK_REBUTTAL;
+  await saveRecord(id, { script: full, brief: p.brief || c0.brief || "", scriptBy: "sebastien", preparedAt: new Date().toISOString() });
+  try { await addMessages("mariska", [{ role: "agent", kind: "handoff", text: `✅ Sebastien finished REBECCA'S SCRIPT for ${titleOf(c0)} (${c0.phone}). Rebecca's call: ${ptTime(c0.callAt)}.` }]); } catch (e) {}
+}
+
 export async function queueRachelFollowup({ name, business, phone, email, state, website, findings, emailText, subject, skipExisting, defer, leadId }) {
   try {
     if (digits(phone).length !== 10) return { ok: false, why: "no valid phone number" };

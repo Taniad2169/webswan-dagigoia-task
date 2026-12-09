@@ -1467,6 +1467,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       // (Jonathan appointment, rebuttals, office administrator question) instead of silently doing nothing.
       const snap = b.lead && typeof b.lead === "object" ? b.lead : null;
       if ((!pkg || !pkg.rachelScript) && !snap) return reply(200, { ok: false, why: pkg ? "this lead didn't go through the lavender stage, so there's no script to schedule" : "no prepared record on file for this lead" }, origin);
+      const needsSebastien = !pkg || !pkg.rachelScript;
       if (!pkg || !pkg.rachelScript) {
         const em = clean(snap.email, 160);
         pkg = Object.assign({}, pkg || {}, { contact: (pkg && pkg.contact) || clean(snap.contact, 120), practice: (pkg && pkg.practice) || clean(snap.practice, 200), phone: (pkg && pkg.phone) || clean(snap.phone, 40), to: (pkg && pkg.to) || em, state: (pkg && pkg.state) || clean(snap.state, 40), website: (pkg && pkg.website) || clean(snap.website, 300), findings: (pkg && pkg.findings) || clean(snap.notes, 900), kind: "compliance", body: (pkg && pkg.body) || "", rachelBrief: "",
@@ -1480,6 +1481,8 @@ Pick the ONE finding here that would actually make this specific practice sit up
       try {
         if (r && r.ok) await addMessages("mariska", [{ role: "user", kind: "handoff", from: "ceo", text: `📨 You marked **${pkg.practice || pkg.to}** Done: Rebecca's call is scheduled for ${r.callAt ? new Date(r.callAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT" : "soon"}.` }]);
       } catch (e2) {}
+      // Dec 8 2026: no Sebastien-written script on file (the standing fallback was used) -> Sebastien writes Rebecca's script NOW, in the background.
+      try { if (r && r.ok && r.id && needsSebastien) await startJobs(["rebecca_script:" + r.id]); } catch (e3) {}
       return reply(200, { ok: true, rachel: r }, origin);
     }
     if (b.action === "eva_queue_add") {
