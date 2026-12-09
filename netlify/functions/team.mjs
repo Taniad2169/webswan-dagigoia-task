@@ -1466,7 +1466,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       // reached only Rachel's own chat/WorkPilot's mirror card, never Mariska's chat. Own try/catch so it can
       // never affect the scheduling result returned below.
       try {
-        if (r && r.ok) await addMessages("mariska", [{ role: "user", kind: "handoff", from: "ceo", text: `📨 You marked **${pkg.practice || pkg.to}** Done: Rachel's call is scheduled for ${r.callAt ? new Date(r.callAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT" : "soon"}.` }]);
+        if (r && r.ok) await addMessages("mariska", [{ role: "user", kind: "handoff", from: "ceo", text: `📨 You marked **${pkg.practice || pkg.to}** Done: Rebecca's call is scheduled for ${r.callAt ? new Date(r.callAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT" : "soon"}.` }]);
       } catch (e2) {}
       return reply(200, { ok: true, rachel: r }, origin);
     }
