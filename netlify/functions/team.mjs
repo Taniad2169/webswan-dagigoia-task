@@ -179,6 +179,18 @@ function leadIsDoNotCall(lead) {
 }
 
 
+
+// Tania, Dec 8 2026: Rebecca kept answering "I'm Tania's on-demand caller" and never said she calls the Done (light grey) leads.
+// Her chat stays paused (no model call, no cost); this fixed reply states her real job and shows what is waiting in her queue.
+async function rebeccaDeskReply() {
+  let line = "";
+  try {
+    const q = (await listForBoard()).filter((c) => c.status === "scheduled");
+    const ok = q.filter((c) => c.approved), wait = q.length - ok.length;
+    line = q.length ? `\n\nRight now in my queue: ${q.length} lead${q.length === 1 ? "" : "s"} (${ok.length} approved, ${wait} waiting for your check). ` + q.slice(0, 5).map((c) => (c.business || c.name || "a lead") + (c.callAt ? " (" + String(c.callAt).slice(0, 10) + ")" : "")).join("; ") + "." : "\n\nMy queue is empty right now -- no light grey lead has been checked Done yet.";
+  } catch { /* the queue is a nice-to-have, never block the reply */ }
+  return "Hi Tania, it's Rebecca. I'm the one who calls your light grey leads: when you press the Done check mark on a light grey lead in WorkPilot, it lands in Rebecca's Calls with the script Sebastien prepared, and I call it, word for word, to set the 10-minute appointment with Jonathan. I keep the standing rebuttals for \"did the doctor ask for it?\", the car comparison, and the office administrator or manager question if the doctor is not available. Rachel only takes inbound calls and never calls these leads. I can also call anyone you send me from Voice Studio with a campaign or your own brief. This chat itself is paused to save cost, so I can't discuss a lead here, but my queue and call reports show up in WorkPilot and Voice Studio." + line;
+}
 export default async (req) => {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
@@ -470,7 +482,7 @@ export default async (req) => {
     // nothing deleted from the dialer/voice code (so nothing else that still references her by name breaks).
     // Her phone number/line is being freed up for Mariska's new on-demand dial feature (separate build, not live yet).
     if (agentPaused("rebecca") && b.action === "chat" && agent === "rebecca") {
-      const saved = await addMessages("rebecca", [{ role: "user", text: clean(b.text, 4000).trim() }, { role: "agent", text: "💤 I'm Rebecca, Tania's on-demand caller -- you start my calls from Voice Studio and my call reports show up here. This chat itself is paused." }]);
+      const saved = await addMessages("rebecca", [{ role: "user", text: clean(b.text, 4000).trim() }, { role: "agent", text: await rebeccaDeskReply() }]);
       return reply(200, { messages: saved.slice(-2) }, origin);
     }
     // Tania, Nov 25 ("put Jimmy on pause as well" -- Netlify cost cut): his chat stays open, but the two
