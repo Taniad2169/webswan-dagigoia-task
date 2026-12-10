@@ -16,14 +16,14 @@ const jenna = CALL_BLOCKS.jenna.join("\n");
 const tasks = { doctor: JENNA_COMPLIANCE_TASK, attorney: JENNA_ATTORNEY_TASK };
 
 test("Jenna: every opening starts with her name ('Hi, this is Jenna'), never the business echo", () => {
-  assert.ok(CALL_BLOCKS.jenna[1].includes('"Hi, this is Jenna. How is it going?'));
+  assert.ok(CALL_BLOCKS.jenna[1].includes('"Hi, this is Jenna. Is Dr. {{lead_name}} available?"') && !/"Hi, this is Jenna\. How is it going\?/.test(CALL_BLOCKS.jenna[1]), "Dec 9: no 'How is it going?' in the doctor opening");
   for (const [k, t] of Object.entries(tasks)) assert.ok(t.includes('your very first sentence is: "Hi, this is Jenna.'), k + " task opening");
   assert.ok(/CALLER: never answer as or echo the business|you are the CALLER/i.test(CALL_BLOCKS.jenna[0] + tasks.doctor));
   const rules = withPhoneRules(jenna, "jenna");
   assert.ok(/begins "Hi, this is Jenna"/.test(rules) && /wins over your call brief/.test(rules), "phone-rules persona carries the hard rule");
   assert.ok(!/begins "Hi, this is Jenna"/.test(withPhoneRules("x".repeat(300), "george")), "other agents unaffected");
   const src = read("../../functions/rachel-after-call.mjs");
-  assert.ok(src.includes('"Hi, this is Jenna. How is it going?"') && /Your first sentence ALWAYS begins/.test(src), "synced MUST-SAY opening");
+  assert.ok(src.includes('"Hi, this is Jenna. Is Doctor [first name] available?"') && /Your first sentence ALWAYS begins/.test(src), "synced MUST-SAY opening");
 });
 
 test("Jenna: NY/NJ/PA/CT greeting wording is untouched", () => {

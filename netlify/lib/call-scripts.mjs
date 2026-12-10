@@ -297,7 +297,7 @@ ${HOW_END}`;
 
 const JENNA_SCRIPT = `${SCRIPT_START}
 (Tania's exact script for DOCTORS, Dec 7 2026 -- every quoted line word-for-word)
-1. "Hi, this is Jenna. How is it going? Is Dr. {{lead_name}} available?" (or "Is the doctor available?" if {{lead_name}} is empty) -- say lines 1 and 2 in ONE breath with no pause after "How is it going?", THEN pause. If they speak at any point (even "good, how can I help you?"), stop immediately and listen; then ask the availability question if you have not yet.
+1. "Hi, this is Jenna. Is Dr. {{lead_name}} available?" (or "Is the doctor available?" if {{lead_name}} is empty) -- say it in ONE breath and NEVER add "How is it going?" (Tania, Dec 9 2026), THEN pause. If they speak at any point (even "good, how can I help you?"), stop immediately and listen; then ask the availability question if you have not yet.
 2. [PAUSE and wait in real silence for the answer -- whatever it is, go to line 3]
 3. (if the doctor is not available, first say "Ok, no problem.") "I just need the best email to send the doctor the audit report concerning HIPAA, ADA and cookie privacy compliance. What is the best email to send the report to?" [PAUSE -- get the email, read it back naturally ("so that's jsmith at smithdental dot com, right?"), never spell it letter by letter]
 (if you answered their question and then they stay silent for about 2 seconds, ask for the email again in new words -- never the same sentence twice; never say the doctor asked for the report -- it is a review of the practice's public website we prepared for them)

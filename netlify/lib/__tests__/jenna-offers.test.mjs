@@ -24,13 +24,14 @@ test("Jenna offer menu: wired into the start action and the live call form; dial
   assert.ok(/if \(focus !== "compliance"\) return "";/.test(dp), "scheduled dialer is still compliance-only");
 });
 
-test("Jenna's windows (Tania, Dec 8 2026): doctors only in the morning, attorneys only in the second window, West Coast never before 10 AM Pacific", async () => {
+test("Jenna's windows (Tania, Dec 9 2026): doctors only in BOTH windows while attorneys are paused, West Coast never before 10 AM Pacific", async () => {
   const { jennaLeadFitsNow, leadIsLegal } = await import("../dialer-plan.mjs");
   const doc = { business: "Adventure Dental", state: "NY" }, law = { business: "Law Firm of George", state: "NY" }, caDoc = { business: "Bay Family Medicine", state: "CA" }, caLaw = { business: "Smith Law Group", state: "CA" };
   assert.ok(!leadIsLegal(doc) && leadIsLegal(law));
   assert.ok(jennaLeadFitsNow(doc, 0, 8 * 60) && !jennaLeadFitsNow(law, 0, 8 * 60));
-  assert.ok(jennaLeadFitsNow(law, 1, 12 * 60) && !jennaLeadFitsNow(doc, 1, 12 * 60));
+  assert.ok(!jennaLeadFitsNow(law, 1, 12 * 60) && jennaLeadFitsNow(doc, 1, 12 * 60), "second window is doctors now; attorneys are paused until further notice");
   assert.ok(!jennaLeadFitsNow(caDoc, 0, 7 * 60) && !jennaLeadFitsNow(caDoc, 0, 9 * 60 + 59) && jennaLeadFitsNow(caDoc, 0, 10 * 60));
-  assert.ok(jennaLeadFitsNow(caLaw, 1, 11 * 60 + 30));
+  assert.ok(!jennaLeadFitsNow(caLaw, 1, 11 * 60 + 30) && !jennaLeadFitsNow(caLaw, 0, 8 * 60), "no attorney in either window");
+  assert.ok(jennaLeadFitsNow(caDoc, 1, 11 * 60 + 30));
   assert.ok(fs.readFileSync(new URL("../../functions/voice-autodial.mjs", import.meta.url), "utf8").includes("jennaLeadFitsNow(lead"));
 });

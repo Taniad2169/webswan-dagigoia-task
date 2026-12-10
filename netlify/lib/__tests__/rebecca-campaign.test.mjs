@@ -92,3 +92,14 @@ test("Rebecca's call brief: 2-second silence re-ask with no invented questions, 
   assert.match(vc, /within about 1 minute of the call connecting/);
   assert.match(vc, /hang up and do not leave a voicemail/);
 });
+
+test("Dec 9 2026: Jenna's opening has no 'How is it going?', attorneys are paused in both windows, and George stays on the permanent off list", async () => {
+  const dp = await import("../dialer-plan.mjs");
+  assert.equal(dp.JENNA_ATTORNEYS_PAUSED, true);
+  assert.ok(dp.DIALER_OFF.includes("george") && dp.dialerOff("george"), "George never dials until Tania brings him back");
+  assert.ok(dp.JENNA_COMPLIANCE_TASK.includes('"Hi, this is Jenna. Is Doctor [first name] available?"'));
+  assert.ok(!/"Hi, this is Jenna\. How is it going\? Is Doctor/.test(dp.JENNA_COMPLIANCE_TASK));
+  const pr = read("../phone-rules.mjs");
+  assert.ok(/Hi, this is Jenna\. Just so you know, this call may be recorded\. Is Doctor \[first name\] available\?/.test(pr));
+  assert.ok(/NEVER say \\"How is it going\?\\"/.test(pr));
+});

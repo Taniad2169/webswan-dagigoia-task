@@ -697,6 +697,10 @@ export default async (req) => {
       await store.setJSON("queue", q);
     }
     const n = (k) => q.leads.filter((l) => l.status === k).length;
+    if (b.summary === true) { // read-only: counts by agent / vertical / status (the full list is too long to send)
+      const by = {}; for (const l of q.leads) { const k = (l.agent || "?") + "|" + (l.vertical || "?") + "|" + (l.lang || "en") + "|" + l.status; by[k] = (by[k] || 0) + 1; }
+      return reply(200, { total: q.leads.length, by }, origin);
+    }
     return reply(200, { settings: q.settings, paused: !!q.paused, pauseReason: q.pauseReason || "", lastRun: q.lastRun || null, silencedAgents: q.silencedAgents || {}, counts: { queued: n("queued"), called: n("called"), skipped: n("skipped"), error: n("error") },
       leads: q.leads.slice(-300).map((l) => ({ id: l.id, name: l.name, business: l.business, state: l.state, agent: l.agent, lang: l.lang || "en", vertical: l.vertical || "", status: l.status, note: l.note || "", callId: l.callId || "", calledAt: l.calledAt || null, followup: !!l.followup, notBefore: l.notBefore || null, emailSentAt: l.emailSentAt || null })) }, origin);
   }

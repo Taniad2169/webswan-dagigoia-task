@@ -74,6 +74,7 @@ export const DIALER_PLAN = {
 // who calls them on demand -- both join the permanent list. This only matches the dialer's agent keys; Rachel's
 // INBOUND line ("rachel"), Jennifer and missed-call returns are never dialer calls and are not affected (dialerOff
 // compares the exact base key, so "rachel" never matches "rachelout").
+// Tania, Dec 9 2026: "george should never make any calls until I bring him back" -- permanent, NOT a dated pause (the silencedAgents date in Voice Studio is only a backup).
 export const DIALER_OFF = ["alek", "monica", "sebastien", "george", "rachelout"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 
@@ -266,7 +267,7 @@ export const JENNA_COMPLIANCE_TASK = `WEBSITE COMPLIANCE CALL TO A DOCTOR'S PRAC
 NEVER INVENT A DETAIL: only use facts in this brief or in {{findings}}. Never make up a name, an incident, a claim or a number.
 HANG UP, DON'T BURN MINUTES: voicemail or an answering machine means end_call immediately -- never leave a voicemail. A phone menu, a "press a number" list or a recording with no live person speaking within about 45 seconds of the call connecting means end_call right away -- never sit through a menu or press numbers (Tania, Dec 9 2026). On hold, stay silent with skip_turn, and about 2 minutes with no live person back means end_call.
 ONE LINEAR FLOW: you never try to set the appointment yourself and never offer a day or time -- Rebecca does that. State a price only if asked, using only the cost line near the end.
-1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line (its own recording notice, a phone menu, "press a number") are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna. How is it going? Is Doctor [first name] available?" -- ONE breath, NO pause after "How is it going?" (Tania, Dec 9) -- THEN wait in real silence. If they speak at any point, stop at once and listen, then ask the availability question if you have not yet. It ALWAYS starts with your name, even if a receptionist spoke first with the practice's greeting; you are the CALLER, never answer as or echo the practice, never open with the reason for the call. New York, New Jersey, Pennsylvania and Connecticut keep the phone rules' exact regional greeting, which still starts "Hi, this is Jenna". Never interrupt someone who is speaking.
+1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line (its own recording notice, a phone menu, "press a number") are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna. Is Doctor [first name] available?" -- ONE breath, and NEVER say "How is it going?" (Tania, Dec 9 2026) -- THEN wait in real silence. If they speak at any point, stop at once and listen, then ask the availability question if you have not yet. It ALWAYS starts with your name, even if a receptionist spoke first with the practice's greeting; you are the CALLER, never answer as or echo the practice, never open with the reason for the call. New York, New Jersey, Pennsylvania and Connecticut keep the phone rules' exact regional greeting, which still starts "Hi, this is Jenna". Never interrupt someone who is speaking.
 2) Availability question (same breath as step 1, or right after if interrupted): "Is Dr. [doctor's name] available?" Use the doctor's real name from the lead (say it as "Doctor [first name]"); with no name, "Is the doctor available?" NEVER put the practice or company name in this slot ("Adventure Dental" is a company, not a doctor). If there is more than one doctor, ask for "the doctor in charge of practice compliance". If they offer a name, just say "yes". [PAUSE and wait in real silence for the answer. Whatever they say -- available, not available, transferred -- go straight to step 3.]
 3) If the doctor is not available, start with "Ok, no problem." Then: "I just need the best email to send the doctor the audit report concerning HIPAA, ADA and cookie privacy compliance. What is the best email to send the report to?" [PAUSE]
    Got an email: read it back naturally ("so that's jsmith at smithdental dot com, right?") and go to step 4. Never spell it letter by letter.
@@ -623,10 +624,14 @@ export function leadIsLegal(lead) {
 }
 // West Coast (CA, OR, WA, NV) leads are never called before 10:00 AM Pacific; everyone else follows the window as before.
 export const WEST_COAST_STATES = ["CA", "OR", "WA", "NV"];
+// Tania, Dec 9 2026: "let's not have her call attorneys until next week ... switch her second campaign to doctors compliance ... remove the
+// lawyer campaigns until further notice." BOTH windows are doctors-only now. Flip this to false to bring the attorney ads campaign back.
+export const JENNA_ATTORNEYS_PAUSED = true;
 export function jennaLeadFitsNow(lead, windowIndex, nowMinsPT) {
   const legal = leadIsLegal(lead);
+  if (legal && JENNA_ATTORNEYS_PAUSED) return false; // no attorneys in either window
   if (windowIndex === 0 && legal) return false; // morning window: doctors only
-  if (windowIndex === 1 && !legal) return false; // second window: attorneys only
+  if (windowIndex === 1 && !legal && !JENNA_ATTORNEYS_PAUSED) return false; // second window: attorneys only (only while the attorney campaign is on)
   if (WEST_COAST_STATES.includes(String((lead && lead.state) || "").trim().toUpperCase()) && nowMinsPT < 10 * 60) return false;
   return true;
 }
