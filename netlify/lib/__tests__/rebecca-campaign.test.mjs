@@ -97,7 +97,7 @@ test("Dec 9 2026: Jenna's opening has no 'How is it going?', attorneys are pause
   const dp = await import("../dialer-plan.mjs");
   assert.equal(dp.JENNA_ATTORNEYS_PAUSED, true);
   assert.ok(dp.DIALER_OFF.includes("george") && dp.dialerOff("george"), "George never dials until Tania brings him back");
-  assert.ok(dp.JENNA_COMPLIANCE_TASK.includes('"Hi, this is Jenna. Is Doctor [first name] available?"'));
+  assert.ok(dp.JENNA_COMPLIANCE_TASK.includes('"Hi, this is Jenna with WDS compliance. Is Doctor [first name] available?"'));
   assert.ok(!/"Hi, this is Jenna\. How is it going\? Is Doctor/.test(dp.JENNA_COMPLIANCE_TASK));
   const pr = read("../phone-rules.mjs");
   assert.ok(/Hi, this is Jenna\. Just so you know, this call may be recorded\. Is Doctor \[first name\] available\?/.test(pr));
@@ -154,4 +154,14 @@ test("Sentinell supervisor: Dispatch gets a note with no visitor details, and Se
   assert.ok(/const SENTINELL_PROVIDER = "deepseek"/.test(sb) && /askAI\(SENTINELL_PROVIDER,/.test(sb));
   assert.ok(/await watch\("fail", founder\)/.test(sb) && /await watch\("start", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 2);
   assert.ok(/if \(isFounder\) return;/.test(sb));
+});
+
+test("Jenna gatekeeper answers (Dec 10): no-name opening is 'the doctor', 'Who's calling' gets no second Hi", async () => {
+  const { planTaskFor } = await import("../dialer-plan.mjs");
+  const t = planTaskFor("jenna", { business: "Glenwood Dental", name: "", state: "IL", vertical: "doctor" }) || "";
+  assert.ok(/Hi, this is Jenna with WDS compliance\. Is the doctor available\?/.test(t), "no-name opening");
+  assert.ok(/NEVER ask them to repeat their name/.test(t), "never ask who they are");
+  assert.ok(/NEVER "Is Doctor available\?"/.test(t), "never 'Is Doctor available?'");
+  assert.ok(/"Who's calling\?"[^]*"This is Jenna with WDS compliance\."/.test(t), "who's calling -> This is Jenna with WDS compliance");
+  assert.ok(/audit review on HIPAA, ADA and patient privacy policy/.test(t), "gives the purpose");
 });
