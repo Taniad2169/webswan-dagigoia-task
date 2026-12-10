@@ -21,7 +21,8 @@ import crypto from "node:crypto";
 import { verifyOwner } from "../lib/auth.mjs";
 import { getStore } from "@netlify/blobs";
 import { sanitizeCal, callScript, openSlots, pickChoices, say, busyWindow, scriptCode, STATE_TZ } from "../lib/cal.mjs";
-import { fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
+import { fallbackRachelScript, nextRachelSlot } from "../lib/rachel-pipeline.mjs";
+import { PUSHBACK_REBUTTAL_SHORT } from "../lib/pushback-rebuttal.mjs";
 import { loadBudget, budgetSummary, budgetGate, budgetRecord, budgetSync, allAgentIds, sanitizeBudget } from "../lib/budget.mjs";
 
 const PROJECT_ID = "webswan-voice-studio";
@@ -295,7 +296,7 @@ export default async (req) => {
   // WorkPilot may play recordings, hand Eva's emailed leads to the callers (eva_handoff), and push a lead
   // straight to an agent's call list (workpilot_call) — nothing else.
   if (viaAuto && b.action !== "followup_call_rebecca") return reply(403, { error: "The automatic key only starts Rebecca's follow-up calls." }, origin);
-  if (viaOffice && b.action !== "audio" && b.action !== "eva_handoff" && b.action !== "eva_handoff_list" && b.action !== "workpilot_call") return reply(403, { error: "This account can only play recordings here." }, origin);
+  if (viaOffice && b.action !== "audio" && b.action !== "eva_handoff" && b.action !== "eva_handoff_list" && b.action !== "workpilot_call" && !(b.action === "followup_add" && b.followup && b.followup.source === "on-demand")) return reply(403, { error: "This account can only play recordings here." }, origin);
   const store = getStore({ name: "voice-studio", consistency: "strong" });
   EXTRA_IDS = (await store.get("agent-ids", { type: "json" }).catch(() => null)) || {};
   const hasKey = !!process.env.CARTESIA_API_KEY, nums = numberIds();
@@ -386,7 +387,7 @@ export default async (req) => {
   // ---------- auto-dial queue (dialed every minute by voice-autodial) ----------
   // ---------- Alek's callback calendar ----------
   // ---------- Rachel follow-ups: report emailed, no appointment yet → Rachel calls to set the 10-15 minute appointment ----------
-  if (b.action === "followup_list" || b.action === "followup_add" || b.action === "followup_cancel") {
+  if (b.action === "followup_list" || b.action === "followup_add" || b.action === "followup_cancel" || b.action === "followup_update") {
     const team = getStore({ name: "team", consistency: "strong" });
     let list = (await store.get("rachel-followups", { type: "json" })) || [];
     let drafts = (await team.get("followups", { type: "json" })) || [];
@@ -395,11 +396,36 @@ export default async (req) => {
       const phone = e164(f.phone), st = clean(f.state, 2).toUpperCase();
       if (!phone) return reply(400, { error: "Add a valid US phone number." }, origin);
       if (!/^[A-Z]{2}$/.test(st)) return reply(400, { error: "Add the state (2 letters) so Rachel calls in their business hours." }, origin);
-      const when = Date.parse(f.callAt) || Date.now();
-      list.push({ id: "rf_" + crypto.randomBytes(5).toString("hex"), kind: f.kind === "advertising" ? "advertising" : "compliance", name: clean(f.name, 120), business: clean(f.business, 160), email: clean(f.email, 160), website: clean(f.website, 200), phone, state: st,
-        note: clean(f.note, 600), callAt: new Date(Math.max(when, Date.now())).toISOString(), status: "scheduled", createdAt: new Date().toISOString() });
+      // On-demand campaign (Tania, Dec 9 2026): a lead pushed from WorkPilot or typed by hand carries its OWN script for Rebecca.
+      // Approving it makes it eligible for the automatic dialer (8 AM Pacific East Coast / 10 AM Pacific West Coast, Mon-Thu).
+      const script = clean(f.script, 6000), wantApprove = f.approve === true, onDemand = f.source === "on-demand" || script.length >= 20;
+      const dd = (x) => String(x || "").replace(/\D/g, "").slice(-10);
+      const dup = list.find((x) => x.status === "scheduled" && dd(x.phone) === dd(phone));
+      let when = Date.parse(f.callAt) || Date.now();
+      if (wantApprove && !Date.parse(f.callAt)) when = Date.parse(nextRachelSlot(new Date(), st));
+      const rec = { id: dup ? dup.id : "rf_" + crypto.randomBytes(5).toString("hex"), kind: f.kind === "advertising" ? "advertising" : "compliance", name: clean(f.name, 120), business: clean(f.business, 160), email: clean(f.email, 160), website: clean(f.website, 200), phone, state: st,
+        note: clean(f.note, 600), callAt: new Date(Math.max(when, Date.now())).toISOString(), status: "scheduled", createdAt: dup ? dup.createdAt : new Date().toISOString() };
+      if (onDemand) { rec.source = "on-demand"; if (f.wpLeadId) rec.wpLeadId = clean(f.wpLeadId, 80); }
+      if (script.length >= 20) { rec.script = script; rec.preparedAt = new Date().toISOString(); }
+      if (wantApprove && rec.script) { rec.approved = true; rec.approvedAt = new Date().toISOString(); }
+      if (dup) Object.assign(dup, rec); else list.push(rec);
       if (Number.isInteger(f.draftIndex) && drafts[f.draftIndex]) { drafts[f.draftIndex].done = true; drafts[f.draftIndex].rachel = true; await team.setJSON("followups", drafts); }
       list = list.slice(-500); await store.setJSON("rachel-followups", list);
+    }
+    if (b.action === "followup_update") {
+      const x = list.find((c) => c.id === clean(b.id, 60));
+      if (!x) return reply(404, { error: "That follow-up wasn't found." }, origin);
+      if (x.status !== "scheduled") return reply(409, { error: "That follow-up is already " + x.status + "." }, origin);
+      const u = b.update || {};
+      if (typeof u.script === "string") { const sc = clean(u.script, 6000); if (sc.length >= 20) { x.script = sc; x.preparedAt = new Date().toISOString(); } else { delete x.script; delete x.preparedAt; x.approved = false; delete x.approvedAt; } }
+      if (typeof u.note === "string") x.note = clean(u.note, 600);
+      if (u.kind === "advertising" || u.kind === "compliance") x.kind = u.kind;
+      if (u.approve === true) {
+        if (!String(x.script || "").trim()) return reply(409, { error: "Add the script Rebecca should follow first, then approve." }, origin);
+        x.approved = true; x.approvedAt = new Date().toISOString();
+        if (!(Date.parse(x.callAt) > Date.now())) x.callAt = nextRachelSlot(new Date(), x.state);
+      } else if (u.approve === false) { x.approved = false; delete x.approvedAt; }
+      await store.setJSON("rachel-followups", list);
     }
     if (b.action === "followup_cancel") {
       if (b.id) { const x = list.find((c) => c.id === b.id); if (x && x.status === "scheduled") { x.status = "cancelled"; await store.setJSON("rachel-followups", list); } }
@@ -1311,13 +1337,15 @@ export default async (req) => {
     const fh = Number(new Intl.DateTimeFormat("en-US", { timeZone: ftz, hour: "numeric", hourCycle: "h23" }).format(new Date())), fwd = new Intl.DateTimeFormat("en-US", { timeZone: ftz, weekday: "short" }).format(new Date());
     if (!b.force && (fh < 8 || fh >= 17 || fwd === "Sat" || fwd === "Sun")) return reply(409, { error: "It's outside their business hours (8 AM-5 PM weekdays, their time) -- try again then." }, origin);
     const fkind = f.kind === "advertising" ? "advertising" : "compliance";
-    const fbrief = ["RACHEL FOLLOW-UP CALL -- Tania asked you (Rebecca) to make it. The script below was prepared by Sebastien (his profiling, website inspection and intelligence) for the call to set the appointment with Jonathan. FOLLOW IT WORD FOR WORD, line by line, in order -- including the rebuttals when they push back and the office administrator / practice manager question when the doctor is not available. Say YOUR name (Rebecca), never Rachel. Never invent a name or a date: only the ones written in the script. Read ONLY this one script on this call -- never mix in Jonathan's or Jenna's script, and never read another agent's script out to the prospect.",
-      "Tania emailed this " + (f.business ? f.business + " " : "") + (fkind === "advertising" ? "an advertising (WebSwan Media Network) offer" : "a website compliance report") + (f.email ? " at " + f.email : "") + ". Confirm they got it, then book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ").",
+    const fOD = f.source === "on-demand";
+    const fbrief = [fOD ? "ON-DEMAND CAMPAIGN CALL -- Tania pushed this practice to you (Rebecca) from her WorkPilot list. This is a COLD call: nobody has emailed or spoken to them before, so never say you are following up, never say Jenna called, never say a report was sent. The script below was written for THIS prospect. FOLLOW IT word for word, line by line, in order -- including the rebuttals when they push back and the office administrator / practice manager question when the doctor is not available. Say YOUR name (Rebecca), never Rachel. Never invent a name or a date: only the ones written in the script. Read ONLY this one script on this call -- never mix in Jonathan's or Jenna's script, and never read another agent's script out to the prospect." : "RACHEL FOLLOW-UP CALL -- Tania asked you (Rebecca) to make it. The script below was prepared by Sebastien (his profiling, website inspection and intelligence) for the call to set the appointment with Jonathan. FOLLOW IT WORD FOR WORD, line by line, in order -- including the rebuttals when they push back and the office administrator / practice manager question when the doctor is not available. Say YOUR name (Rebecca), never Rachel. Never invent a name or a date: only the ones written in the script. Read ONLY this one script on this call -- never mix in Jonathan's or Jenna's script, and never read another agent's script out to the prospect.",
+      fOD ? "Cold call to " + (f.business || "this practice") + ". Book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ")." : "Tania emailed this " + (f.business ? f.business + " " : "") + (fkind === "advertising" ? "an advertising (WebSwan Media Network) offer" : "a website compliance report") + (f.email ? " at " + f.email : "") + ". Confirm they got it, then book the 10-minute call yourself with Tania's calendar (" + (fkind === "advertising" ? "with Tania -- put 'advertising' in the booking notes" : "with Jonathan -- keep the booking notes free of advertising words") + ").",
       f.note && "Notes: " + f.note, f.website && "Website: " + f.website,
-      fkind === "compliance" && "MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT word for word, and every rebuttal in the script below (including the standing \"did the doctor ask for it?\" rebuttal) whenever they push back.\n" + REBECCA_COMPLIANCE_SCRIPT,
-      "REBECCA'S SCRIPT -- SEBASTIEN'S CALL FACTS (names, week, findings -- fill the [blanks] only from these; never read Jonathan's or Jenna's script to the prospect): " + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
+      fOD && fkind === "compliance" && "STANDING REBUTTAL -- use it whenever they push back:\n" + PUSHBACK_REBUTTAL_SHORT,
+      !fOD && fkind === "compliance" && "MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT word for word, and every rebuttal in the script below (including the standing \"did the doctor ask for it?\" rebuttal) whenever they push back.\n" + REBECCA_COMPLIANCE_SCRIPT,
+      (fOD ? "REBECCA'S SCRIPT FOR THIS PROSPECT (fill the [blanks] only from the lead's own facts; never read Jonathan's or Jenna's script to the prospect): " : "REBECCA'S SCRIPT -- SEBASTIEN'S CALL FACTS (names, week, findings -- fill the [blanks] only from these; never read Jonathan's or Jenna's script to the prospect): ") + (String(f.script || "").trim() || fallbackRachelScript(f))].filter(Boolean).join("\n");
     followupCall = f;
-    b = { action: "start", agent: "rebecca", phone: fphone, lang: "en", mode: "floating", task: fbrief, leadId: f.wpLeadId || f.id, leadName: f.name || "", business: f.business || "", state: f.state || "", website: f.website || "", findings: f.note || "", leadEmail: f.email || "", campaign: "Rachel follow-up (" + fkind + ")", force: !!b.force && b.force === true };
+    b = { action: "start", agent: "rebecca", phone: fphone, lang: "en", mode: "floating", task: fbrief, leadId: f.wpLeadId || f.id, leadName: f.name || "", business: f.business || "", state: f.state || "", website: f.website || "", findings: f.note || "", leadEmail: f.email || "", campaign: (fOD ? "Rebecca on-demand (" : "Rachel follow-up (") + fkind + ")", force: !!b.force && b.force === true };
   }
 
   // ---------- start one live call ----------

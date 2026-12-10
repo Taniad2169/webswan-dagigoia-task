@@ -1,0 +1,79 @@
+// Tania, Dec 9 2026: Rebecca's ON-DEMAND CAMPAIGN. Leads pushed from WorkPilot (or typed in Voice Studio) carry their OWN script;
+// approving one makes it dial automatically at 8 AM Pacific (East) / 10 AM Pacific (West), Mon-Thu, through the existing auto-dialer.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { autoDialDue } from "../rebecca-auto.mjs";
+import { nextRachelSlot } from "../rachel-pipeline.mjs";
+
+const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+const vc = read("../../functions/voice-calls.mjs");
+const vs = read("../../../voice-studio/index.html");
+
+test("followup_add takes a script, approve flag and on-demand source; dedupes by phone; approved leads get the next 8/10 AM Pacific slot", () => {
+  assert.match(vc, /const script = clean\(f\.script, 6000\), wantApprove = f\.approve === true/);
+  assert.match(vc, /rec\.source = "on-demand"/);
+  assert.match(vc, /if \(script\.length >= 20\) \{ rec\.script = script; rec\.preparedAt/);
+  assert.match(vc, /if \(wantApprove && rec\.script\) \{ rec\.approved = true/);
+  assert.match(vc, /nextRachelSlot\(new Date\(\), st\)/);
+  assert.match(vc, /x\.status === "scheduled" && dd\(x\.phone\) === dd\(phone\)/);
+});
+
+test("followup_update: edit script, approve (needs a script), pause; only scheduled follow-ups", () => {
+  assert.match(vc, /b\.action === "followup_update"/);
+  assert.match(vc, /Add the script Rebecca should follow first, then approve\./);
+  assert.match(vc, /u\.approve === false\) \{ x\.approved = false/);
+  assert.match(vc, /That follow-up is already "? ?\+ x\.status|already " \+ x\.status/);
+});
+
+test("on-demand calls are COLD: the brief never says Tania emailed them or that Jenna called, and uses the standing rebuttal", () => {
+  assert.match(vc, /const fOD = f\.source === "on-demand"/);
+  assert.match(vc, /This is a COLD call: nobody has emailed or spoken to them before/);
+  assert.match(vc, /fOD && fkind === "compliance" && "STANDING REBUTTAL/);
+  assert.match(vc, /!fOD && fkind === "compliance" && "MANDATORY: use this COMPLIANCE FOLLOW-UP SCRIPT/);
+  assert.match(vc, /REBECCA'S SCRIPT FOR THIS PROSPECT/);
+  assert.match(vc, /Rebecca on-demand \(/);
+});
+
+test("an approved on-demand lead is auto-dial eligible only Mon-Thu inside the Pacific windows; West Coast not before 10 AM", () => {
+  const slot = nextRachelSlot(new Date("2026-12-09T20:00:00Z"), "NY"); // Wed -> Thu 8 AM PT
+  const ny = { status: "scheduled", approved: true, preparedAt: "x", script: "s".repeat(30), state: "NY", callAt: slot, kind: "advertising" };
+  assert.equal(new Date(slot).toISOString(), "2026-12-10T16:00:00.000Z");
+  assert.ok(autoDialDue(ny, new Date("2026-12-10T16:05:00Z")));
+  const ca = Object.assign({}, ny, { state: "CA", callAt: nextRachelSlot(new Date("2026-12-09T20:00:00Z"), "CA") });
+  assert.equal(ca.callAt, "2026-12-10T18:00:00.000Z");
+  assert.ok(!autoDialDue(ca, new Date("2026-12-10T17:00:00Z")), "CA lead not before 10 AM PT");
+  assert.ok(autoDialDue(ca, new Date("2026-12-10T18:05:00Z")));
+  assert.ok(!autoDialDue(Object.assign({}, ny, { approved: false }), new Date("2026-12-10T16:05:00Z")), "unapproved never auto-dials");
+  assert.ok(!autoDialDue(Object.assign({}, ny, { script: "", preparedAt: "" }), new Date("2026-12-10T16:05:00Z")), "no script never auto-dials");
+  assert.ok(!autoDialDue(Object.assign({}, ny, { callAt: "2026-12-11T16:00:00.000Z" }), new Date("2026-12-12T16:05:00Z")), "Saturday never");
+});
+
+test("Voice Studio: script box + approve on the add form, per-row script editor, search kept, scripts parse", () => {
+  assert.match(vs, /id="rfScript"/);
+  assert.match(vs, /id="rfApprove"/);
+  assert.match(vs, /function rfSaveScript/);
+  assert.match(vs, /action: 'followup_update'/);
+  assert.match(vs, /id="rfSearch"/);
+  const m = [...vs.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].filter((x) => !/src=/.test(x[1]));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vs-"));
+  m.forEach((x, i) => { const f = path.join(dir, "s" + i + ".mjs"); fs.writeFileSync(f, x[2]); assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", f], { stdio: "pipe" }), "inline script " + i + " must parse"); });
+});
+
+test("WorkPilot's signed-in token may add ONLY an on-demand follow-up (nothing else new), and its Rebecca send goes through followup_add", { skip: !fs.existsSync(new URL("../../../../daily-task/index.html", import.meta.url)) }, () => {
+  assert.match(vc, /!\(b\.action === "followup_add" && b\.followup && b\.followup\.source === "on-demand"\)/);
+  const wp = read("../../../../daily-task/index.html");
+  assert.match(wp, /async function wpSendToRebeccaCampaign\(lead, approved\)/);
+  assert.match(wp, /action: 'followup_add', followup: fu/);
+  assert.match(wp, /source: 'on-demand'/);
+  assert.match(wp, /approve: !!approved && script\.length >= 20/);
+  assert.match(wp, /if \(agent === 'rachel'\) return wpSendToRebeccaCampaign\(/);
+  assert.match(wp, /await wpSendToRebeccaCampaign\(Object\.assign\(\{\}, v\.live, \{ myNotes: v\.my, callScript: v\.script \}\), !!v\.approved\)/);
+  assert.ok(!/Needs a ✅ first/.test(wp), "the old 'needs a check first' dead end is gone");
+  const m = [...wp.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].filter((x) => !/src=/.test(x[1]));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wp-"));
+  m.forEach((x, i) => { const f = path.join(dir, "s" + i + ".mjs"); fs.writeFileSync(f, x[2]); assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", f], { stdio: "pipe" }), "WorkPilot inline script " + i + " must parse"); });
+});
