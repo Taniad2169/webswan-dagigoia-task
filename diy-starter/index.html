@@ -927,9 +927,9 @@
   }
   function closePanel() { panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); try { speechSynthesis.cancel(); } catch (e) {} }
 
-  // Tania, Nov 29: paused while the Anthropic account is out of credits -- flip to false once she's paid.
+  // Tania, Nov 29: paused while the Anthropic account was out of credits. Dec 10 2026: back on -- Sentinell now answers on DeepSeek (netlify/functions/sentinel-builder.mjs).
   // Only blocks fresh starts; a paying customer returning from Stripe (below) still gets their panel.
-  var SENTINELL_PAUSED = true;
+  var SENTINELL_PAUSED = false;
   if (SENTINELL_PAUSED) {
     launch.textContent = 'Sentinell is briefly offline -- back soon';
     launch.disabled = true;
