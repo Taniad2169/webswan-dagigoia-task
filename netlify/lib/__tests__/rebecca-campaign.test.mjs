@@ -77,3 +77,9 @@ test("WorkPilot's signed-in token may add ONLY an on-demand follow-up (nothing e
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wp-"));
   m.forEach((x, i) => { const f = path.join(dir, "s" + i + ".mjs"); fs.writeFileSync(f, x[2]); assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", f], { stdio: "pipe" }), "WorkPilot inline script " + i + " must parse"); });
 });
+
+test("practice_sim reads askAI's { text } -- it used to print \"[object Object]\" instead of the agent's words", () => {
+  assert.match(vc, /const ai = await askAI\("claude", system, msgs, 400\)/);
+  assert.match(vc, /ai && typeof ai === "object" \? ai\.text : ai/);
+  assert.ok(!/String\(await askAI\("claude", system, msgs, 400\)/.test(vc));
+});

@@ -1359,7 +1359,8 @@ export default async (req) => {
     const msgs = sim.simMessages(b.history);
     if (!msgs.length || msgs[msgs.length - 1].role !== "user") return reply(400, { error: "Type what the other person says first." }, origin);
     try {
-      const out = String(await askAI("claude", system, msgs, 400) || "").trim();
+      const ai = await askAI("claude", system, msgs, 400); // askAI returns { text, provider }, never a bare string
+      const out = String((ai && typeof ai === "object" ? ai.text : ai) || "").trim();
       return reply(200, { reply: out, silent: /^\[SILENT\]$/i.test(out), promptChars: system.length }, origin);
     } catch (e) { return reply(502, { error: "Practice model unavailable: " + String(e.message || e).slice(0, 160) }, origin); }
   }
