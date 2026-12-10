@@ -103,3 +103,11 @@ test("Dec 9 2026: Jenna's opening has no 'How is it going?', attorneys are pause
   assert.ok(/Hi, this is Jenna\. Just so you know, this call may be recorded\. Is Doctor \[first name\] available\?/.test(pr));
   assert.ok(/NEVER say \\"How is it going\?\\"/.test(pr));
 });
+
+test("Jenna never holds a silence longer than 2 seconds; no answer after the availability question goes straight to the email ask", async () => {
+  const dp = await import("../dialer-plan.mjs");
+  assert.match(dp.JENNA_COMPLIANCE_TASK, /PAUSE at most 2 seconds\. If nobody answers and nobody is talking after 2 seconds/);
+  assert.match(dp.JENNA_COMPLIANCE_TASK, /NEVER hold a silence longer than 2 seconds anywhere on this call/);
+  const cs = read("../call-scripts.mjs");
+  assert.match(cs, /THEN pause 2 seconds max: no answer and no one talking/);
+});
