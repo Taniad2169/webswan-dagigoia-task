@@ -19,7 +19,20 @@ import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 // Tania, Dec 3 2026: refuse phone numbers/emails that can't be real, and ask again.
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { sessionProgress } from "../lib/diy-session.mjs";
+import { upsertWatch } from "../lib/sentinell-watch.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
+// Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinell runs on DeepSeek until she says otherwise.
+// Flip this back to "claude-only" to return to Claude-only strict mode. DeepSeek keeps askAI's normal fallback to her other brains.
+const SENTINELL_PROVIDER = "deepseek";
+// Supervision: a one-line note in Dispatch's chat (green dot) -- never the visitor's words, name or contact. Best effort, never blocks the chat.
+async function watch(ev, isFounder) {
+  if (isFounder) return; // her own tests do not ping her
+  try {
+    const ts = getStore({ name: "team", consistency: "strong" });
+    const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
+    await ts.setJSON("chat-dispatch", upsertWatch(chat, ev, Date.now(), Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5)));
+  } catch (e) { /* a missed note must never fail the visitor's chat */ }
+}
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
 const newSessionId = () => "sv" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex");
 const newLeadId = () => "sd" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -340,7 +353,7 @@ export default async (req, context) => {
     if (paidNow && !session.approved) session.approved = true;
     let queuedLeadId = session.leadId || null;
     if (session.approved && !session.leadQueued && !session.founderTest) {
-      try { queuedLeadId = await queueLead(session, sessionId); session.leadQueued = true; session.leadId = queuedLeadId; await emailTania(session, sessionId); }
+      try { queuedLeadId = await queueLead(session, sessionId); session.leadQueued = true; session.leadId = queuedLeadId; await emailTania(session, sessionId); await watch("done", founder); }
       catch (e) { /* best-effort */ }
     }
     session.updatedAt = new Date().toISOString();
@@ -441,12 +454,13 @@ export default async (req, context) => {
   // build (Tania, Dec 3 2026: "if they do start at 50% and above let's keep the information") -- that's
   // real intent worth holding onto past 90 days, whether or not they'd given a phone/email yet.
   try { await purgeOldSessions(store, { prefix: "sess/", days: 90, keepIf: (s) => sessionProgress(s.fields) >= 50 }); } catch (e) {}
+  if (!session.messages.length) await watch("start", founder); // first message of a brand-new chat
   session.messages.push({ role: "user", content: message });
   const history = session.messages.slice(-16);
 
   let aiText;
-  try { const r = await askAI("claude-only", SYSTEM(session.fields, lang), history, 600); aiText = r.text || ""; }
-  catch (e) { console.log("Sentinell AI call failed:", String((e && e.message) || e).slice(0, 300)); return reply(502, { error: "Sentinell couldn't answer just now -- please try again in a moment." }, origin); }
+  try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang), history, 600); aiText = r.text || ""; }
+  catch (e) { console.log("Sentinell AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); return reply(502, { error: "Sentinell couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);
   session.messages.push({ role: "assistant", content: aiText });
@@ -522,7 +536,7 @@ export default async (req, context) => {
 
   let queuedLeadId = session.leadId || null;
   if (session.approved && !session.leadQueued && !session.founderTest) {
-    try { queuedLeadId = await queueLead(session, sessionId); session.leadQueued = true; session.leadId = queuedLeadId; await emailTania(session, sessionId); }
+    try { queuedLeadId = await queueLead(session, sessionId); session.leadQueued = true; session.leadId = queuedLeadId; await emailTania(session, sessionId); await watch("done", founder); }
     catch (e) { /* best-effort; visitor still sees their confirmation */ }
   }
 

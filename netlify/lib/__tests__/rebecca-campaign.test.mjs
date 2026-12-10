@@ -140,3 +140,18 @@ test("the same cold-opener never re-calls a practice within 30 days; other agent
   const vc = fs.readFileSync(new URL("../../functions/voice-calls.mjs", import.meta.url), "utf8");
   assert.ok(/l\.status === "called" && Date\.now\(\) - \(l\.calledAt \|\| 0\) < 30 \* 864e5/.test(vc));
 });
+
+test("Sentinell supervisor: Dispatch gets a note with no visitor details, and Sentinell runs on DeepSeek for now", async () => {
+  const { upsertWatch, watchText } = await import("../sentinell-watch.mjs");
+  const t0 = Date.parse("2026-12-10T17:00:00Z");
+  let chat = upsertWatch([], "start", t0, "a1");
+  assert.equal(chat.length, 1); assert.equal(chat[0].kind, "sentinell-watch"); assert.match(chat[0].text, /started a design chat/);
+  chat = upsertWatch(chat, "start", t0 + 60e3, "a2"); assert.equal(chat.length, 1); assert.equal(chat[0].id, "a2"); assert.equal(chat[0].count, 2); // merged, dot lights again
+  chat = upsertWatch(chat, "fail", t0 + 90e3, "a3"); assert.equal(chat.length, 2); assert.match(chat[1].text, /could not answer/); // a failure is its own note
+  assert.equal(watchText("nope", t0), ""); assert.equal(upsertWatch(chat, "nope", t0, "x").length, 2);
+  for (const c of chat) assert.ok(!/@|\d{3}[- .]\d{3}|name:/i.test(c.text), "no visitor details in the note");
+  const sb = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(/const SENTINELL_PROVIDER = "deepseek"/.test(sb) && /askAI\(SENTINELL_PROVIDER,/.test(sb));
+  assert.ok(/await watch\("fail", founder\)/.test(sb) && /await watch\("start", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 2);
+  assert.ok(/if \(isFounder\) return;/.test(sb));
+});
