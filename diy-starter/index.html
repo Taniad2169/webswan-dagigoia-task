@@ -528,6 +528,7 @@
     d.textContent = text;
     log.appendChild(d);
     log.scrollTop = log.scrollHeight;
+    try { d.scrollIntoView({ block: 'nearest' }); } catch (e) {} // Dec 10 2026: on a short window the panel itself scrolls, so a reply could land out of sight and the chips looked idle
   }
 
   const GREETING = {
@@ -943,8 +944,11 @@
     $('sent-cta').onclick = openPanel;
   }
   $('sp-close').onclick = closePanel;
-  $('sp-voice').onclick = () => { voiceOn = !voiceOn; $('sp-voice').setAttribute('aria-pressed', String(voiceOn)); $('sp-voice').textContent = (voiceOn ? '🔊 Voice on' : '🔇 Voice off'); if (!voiceOn) { try { speechSynthesis.cancel(); } catch (e) {} } };
-  $('sp-lang').onchange = () => { lang = $('sp-lang').value; drawChips(); const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); };
+  // Dec 10 2026: no browser ships a Haitian Creole voice, so "Voice on" in Kreyòl never spoke and looked broken. Say so plainly instead.
+  function voiceLabel() { return !voiceOn ? '🔇 Voice off' : (pickVoice(lang) ? '🔊 Voice on' : '🔈 Text only -- no voice in this language on this device'); }
+  function refreshVoiceLabel() { try { $('sp-voice').textContent = voiceLabel(); } catch (e) {} }
+  $('sp-voice').onclick = () => { voiceOn = !voiceOn; $('sp-voice').setAttribute('aria-pressed', String(voiceOn)); refreshVoiceLabel(); if (!voiceOn) { try { speechSynthesis.cancel(); } catch (e) {} } };
+  $('sp-lang').onchange = () => { lang = $('sp-lang').value; drawChips(); refreshVoiceLabel(); const g = GREETING[lang] || GREETING.en; addLine('sent', g); say(g); };
   $('sp-form').onsubmit = (e) => { e.preventDefault(); sendMsg($('sp-input').value); };
 
   // If Stripe just sent them back here after paying, open the chat and confirm right away instead
