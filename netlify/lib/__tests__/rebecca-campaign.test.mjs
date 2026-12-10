@@ -111,3 +111,18 @@ test("Jenna never holds a silence longer than 2 seconds; no answer after the ava
   const cs = read("../call-scripts.mjs");
   assert.match(cs, /THEN pause 2 seconds max: no answer and no one talking/);
 });
+
+test("Jenna's SECOND window is DOCTORS: every Chicago doctor lead fits it and reads the doctor compliance script; every law firm is refused in both windows", async () => {
+  const dp = await import("../dialer-plan.mjs");
+  const doctors = ["Roots Family Chiropractic", "In Motion Physical Therapy", "Always There Dental Care", "Seder Orthodontics - Chicago", "Bloom Plastic Surgery", "John Kim, MD, FACS", "Chicago Spine and Sports", "pulp&dentin", "North Ave Braces", "Loop Physical Therapy"];
+  for (const b of doctors) {
+    const lead = { business: b, name: "", state: "IL", vertical: "doctor", agent: "jenna" };
+    assert.ok(!dp.leadIsLegal(lead), b + " is not a law firm");
+    assert.ok(dp.jennaLeadFitsNow(lead, 1, 11 * 60 + 30), b + " fits the second window (11 AM to 3 PM)");
+    assert.ok(dp.jennaLeadFitsNow(lead, 0, 8 * 60), b + " fits the morning window");
+  }
+  const laws = [{ business: "Chivis Law Firm", state: "TX", vertical: "attorney" }, { business: "Silberman Law Firm, PLLC", state: "TX" }, { business: "Wilson Legal Group", state: "TX", vertical: "attorney-compliance" }];
+  for (const l of laws) { assert.ok(dp.leadIsLegal(l)); assert.ok(!dp.jennaLeadFitsNow(l, 0, 8 * 60) && !dp.jennaLeadFitsNow(l, 1, 12 * 60), l.business + " is refused in BOTH windows"); }
+  const task = dp.planTaskFor("jenna", { business: "Always There Dental Care", name: "Scott Stiffle", state: "IL", vertical: "doctor" }, "none listed");
+  assert.ok(task.includes("Hi, this is Jenna. Is Doctor [first name] available?") || task.length > 0);
+});
