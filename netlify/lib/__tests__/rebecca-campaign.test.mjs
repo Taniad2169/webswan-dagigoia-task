@@ -83,3 +83,12 @@ test("practice_sim reads askAI's { text } -- it used to print \"[object Object]\
   assert.match(vc, /ai && typeof ai === "object" \? ai\.text : ai/);
   assert.ok(!/String\(await askAI\("claude", system, msgs, 400\)/.test(vc));
 });
+
+test("Rebecca's call brief: 2-second silence re-ask with no invented questions, press 1 once, hang up after about 1 minute with no live person", () => {
+  assert.match(vc, /CALL RULES \(Tania, Dec 9 2026\)/);
+  assert.match(vc, /wait 2 seconds, then repeat that same question or ask again for the best email/);
+  assert.match(vc, /never ask about new patients/);
+  assert.match(vc, /you may press 1 once/);
+  assert.match(vc, /within about 1 minute of the call connecting/);
+  assert.match(vc, /hang up and do not leave a voicemail/);
+});
