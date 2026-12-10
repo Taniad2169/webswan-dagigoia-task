@@ -46,6 +46,18 @@ export function isDuplicateContact(memo, agent, days = 60) {
   if (["rachel", "rachelout"].includes(a)) return false;
   return (Date.now() - (memo.updatedAt || 0)) < days * 864e5;
 }
+// Tania, Dec 9 2026: "no duplicate leads that she would be calling twice". isDuplicateContact only blocks a DIFFERENT
+// agent, so Jenna could cold-call the same practice again a few days later (or re-queue a number she had already called).
+// A cold-opener (Jenna, George, Monica) that already worked this number or practice in the last 30 days does not cold-call it
+// again. Follow-ups are exempt (they are a deliberate second call), and so are Rebecca, Rachel and Alek.
+export const COLD_OPENERS = ["jenna", "george", "monica"];
+export function isRepeatColdCall(memo, agent, days = 30) {
+  if (!memo || !memo.lastAgent) return false;
+  const a = String(agent || "").toLowerCase();
+  if (!COLD_OPENERS.includes(a)) return false;
+  if (String(memo.lastAgent).toLowerCase() !== a) return false; // a different agent is isDuplicateContact's job
+  return (Date.now() - (memo.updatedAt || 0)) < days * 864e5;
+}
 // The text that goes into the call as {{lead_memory}}.
 export async function leadMemoryText(phone) {
   const m = await getLeadMemory(phone);

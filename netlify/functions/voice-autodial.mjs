@@ -7,7 +7,7 @@
 //   - the number is valid, not on the Do Not Call list, not already called today, and the daily cap per number isn't reached
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
-import { getLeadMemory, getIdentityMemory, isDuplicateContact, NO_MEMORY } from "../lib/lead-memory.mjs";
+import { getLeadMemory, getIdentityMemory, isDuplicateContact, isRepeatColdCall, NO_MEMORY } from "../lib/lead-memory.mjs";
 import { jennaLeadFitsNow, DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
@@ -292,7 +292,18 @@ export default async () => {
       logDecision(lead, name, "skipped", "duplicate contact (phone)");
       continue;
     }
+    // Tania, Dec 9 2026: the same cold-opener never re-pitches a practice it already called in the last 30 days.
+    if (!lead.followup && isRepeatColdCall(memo, name)) {
+      lead.status = "skipped"; lead.note = `Already called by ${name} on ${new Date(memo.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} -- not calling the same practice twice within 30 days`;
+      logDecision(lead, name, "skipped", "repeat cold call (phone)");
+      continue;
+    }
     const idMemo = await getIdentityMemory(lead.business, lead.name);
+    if (!lead.followup && isRepeatColdCall(idMemo, name)) {
+      lead.status = "skipped"; lead.note = `Already called by ${name} on ${new Date(idMemo.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} (same business/doctor name, different number) -- not calling the same practice twice within 30 days`;
+      logDecision(lead, name, "skipped", "repeat cold call (business/doctor name)");
+      continue;
+    }
     if (isDuplicateContact(idMemo, name)) {
       lead.status = "skipped"; lead.note = `Already called by ${idMemo.lastAgent} on ${new Date(idMemo.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} (same business/doctor name, different number) -- skipping to avoid a duplicate cold call`;
       logDecision(lead, name, "skipped", "duplicate contact (business/doctor name)");

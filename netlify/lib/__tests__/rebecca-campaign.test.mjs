@@ -126,3 +126,17 @@ test("Jenna's SECOND window is DOCTORS: every Chicago doctor lead fits it and re
   const task = dp.planTaskFor("jenna", { business: "Always There Dental Care", name: "Scott Stiffle", state: "IL", vertical: "doctor" }, "none listed");
   assert.ok(task.includes("Hi, this is Jenna. Is Doctor [first name] available?") || task.length > 0);
 });
+
+test("the same cold-opener never re-calls a practice within 30 days; other agents and follow-ups are exempt", async () => {
+  const { isRepeatColdCall } = await import("../lead-memory.mjs");
+  const day = 864e5, now = Date.now();
+  assert.equal(isRepeatColdCall({ lastAgent: "jenna", updatedAt: now - 3 * day }, "jenna"), true);
+  assert.equal(isRepeatColdCall({ lastAgent: "jenna", updatedAt: now - 31 * day }, "jenna"), false);
+  assert.equal(isRepeatColdCall({ lastAgent: "rebecca", updatedAt: now - 1 * day }, "jenna"), false); // different agent = isDuplicateContact's job
+  assert.equal(isRepeatColdCall({ lastAgent: "rebecca", updatedAt: now - 1 * day }, "rebecca"), false);
+  assert.equal(isRepeatColdCall(null, "jenna"), false);
+  const ad = fs.readFileSync(new URL("../../functions/voice-autodial.mjs", import.meta.url), "utf8");
+  assert.ok(/!lead\.followup && isRepeatColdCall\(memo, name\)/.test(ad) && /!lead\.followup && isRepeatColdCall\(idMemo, name\)/.test(ad));
+  const vc = fs.readFileSync(new URL("../../functions/voice-calls.mjs", import.meta.url), "utf8");
+  assert.ok(/l\.status === "called" && Date\.now\(\) - \(l\.calledAt \|\| 0\) < 30 \* 864e5/.test(vc));
+});

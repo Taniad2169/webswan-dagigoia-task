@@ -669,7 +669,8 @@ export default async (req) => {
       }
       if (b.unsilenceAgent) { const ag = String(b.unsilenceAgent).toLowerCase(); if (q.silencedAgents) delete q.silencedAgents[ag]; }
       if (Array.isArray(b.add)) {
-        const have = new Set(q.leads.filter((l) => l.status === "queued").map((l) => e164(l.phone)));
+        // Dec 9 2026: also refuse a number that was already called in the last 30 days (not just ones waiting), so a re-pasted list can't re-queue it.
+        const have = new Set(q.leads.filter((l) => l.status === "queued" || (l.status === "called" && Date.now() - (l.calledAt || 0) < 30 * 864e5)).map((l) => e164(l.phone)));
         for (const x of b.add.slice(0, 1000)) {
           const phone = e164(x && x.phone), st = clean(x && x.state, 2).toUpperCase();
           if (!phone || have.has(phone) || !/^[A-Z]{2}$/.test(st)) continue;
