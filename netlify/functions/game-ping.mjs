@@ -6,7 +6,7 @@
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { verifyOwner } from "../lib/auth.mjs";
-import { handlePing, blankState } from "../lib/game-tracker.mjs";
+import { handlePing, handleQuizAction, blankState } from "../lib/game-tracker.mjs";
 
 const ORIGINS = ["https://taniad2169.github.io", "https://webswandigitalsolutions.com", "https://www.webswandigitalsolutions.com"];
 const cors = (o) => ({
@@ -28,7 +28,7 @@ export default async (req) => {
 
   if (b && b.action === "stats") { // owner only
     try { await verifyOwner(req); } catch (e) { return reply(401, { error: "Please sign in with Google again." }, o); }
-    return reply(200, (await trackerStore().get("state", { type: "json" })) || blankState(), o);
+    return reply(200, Object.assign({}, (await trackerStore().get("state", { type: "json" })) || blankState(), { claims: ((await trackerStore().get("claims", { type: "json" })) || { claims: [] }).claims }), o);
   }
 
   if (!ORIGINS.includes(o)) return reply(403, { error: "Not allowed from this page." }, o);
@@ -37,6 +37,16 @@ export default async (req) => {
     getState: () => s.get("state", { type: "json" }), setState: (x) => s.setJSON("state", x),
     getChat: async () => (await ts.get("chat-dispatch", { type: "json" })) || [], setChat: (x) => ts.setJSON("chat-dispatch", x)
   };
+  if (b && (b.action === "quiz_spots" || b.action === "quiz_claim")) {
+    try {
+      const qio = {
+        getClaims: () => s.get("claims", { type: "json" }), setClaims: (x) => s.setJSON("claims", x),
+        getChat: io.getChat, setChat: io.setChat
+      };
+      const r = await handleQuizAction(b, Date.now(), qio, () => Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
+      return reply(r.status, r.body, o);
+    } catch (e) { return reply(500, { error: "We could not save that just now. Please try again in a minute." }, o); }
+  }
   try {
     const r = await handlePing(b, Date.now(), io, () => Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
     return reply(r.status, r.body, o);

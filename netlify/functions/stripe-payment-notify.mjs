@@ -22,6 +22,8 @@ import crypto from "node:crypto";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { findLeadIdByEmail, appendDedicatedField } from "../lib/workpilot-firestore.mjs";
+import { getStore } from "@netlify/blobs";
+import { addPaymentNote } from "../lib/payment-watch.mjs";
 
 const TANIA_EMAIL = "thewebswann@gmail.com";
 const h = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -88,6 +90,14 @@ export default async (req, context) => {
       await callScript(cal, calSecret, { action: "mail", to: TANIA_EMAIL, subject: `Payment received: ${currency} $${amount.toFixed(2)}${desc ? " -- " + desc : ""}`, html, fromName: "The WebSwan" });
     }
   } catch (e) { /* swallow -- Stripe only needs the 200 below */ }
+
+  // Dec 10 2026 (Tania: "add the payment hook so Sentinell can have that too"): the same payment also lights Dispatch's green
+  // dot in WorkPilot. Best-effort and separate, so a chat-store hiccup can never stop the 200 Stripe needs.
+  try {
+    const ts = getStore({ name: "team", consistency: "strong" });
+    const r = addPaymentNote((await ts.get("chat-dispatch", { type: "json" })) || [], { amount, currency, desc, email }, Date.now(), Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
+    if (r.added) await ts.setJSON("chat-dispatch", r.chat);
+  } catch (e) { /* best-effort */ }
 
   // Dec 5 2026 (Tania: "he needs to be able to get a notification when it is a paying client"):
   // match the payer's email against WorkPilot leads and flag it in Sebastien's own field, so he

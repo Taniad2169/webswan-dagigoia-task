@@ -96,3 +96,71 @@ export async function handlePing(body, now, io, newId) {
   try { await io.setChat(upsertNotice(await io.getChat(), noticeText(state, now), now, newId())); } catch (e) { /* the count is saved; a missed note is not worth failing the page */ }
   return { status: 200, body: { ok: true, counted: true } };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Compliance-quiz prize (Tania, Dec 10 2026): get 5 or more of the 11 questions right and you may claim the redesign deal
+// -- a $1,798 website for $899 with compliance, SEO and content -- for at most 5 winners per calendar month, no more.
+// This is the ONLY place the tracker keeps contact details, and only because the visitor typed them into the claim form
+// and ticked the consent box. The quiz runs in the visitor's browser, so a score can be faked: every claim is a RESERVATION
+// that Tania approves in Dispatch before anything is honored.
+export const QUIZ_TOTAL = 11, QUIZ_WIN_MIN = 5, QUIZ_MONTHLY_CAP = 5, QUIZ_MIN_MS = 45000;
+export const monthKey = (ms) => dayKey(ms).slice(0, 7);
+const digits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+const clip = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+
+// Returns a clean claim or { error } -- never throws, never trusts the page.
+export function cleanClaim(b) {
+  if (!b || typeof b !== "object") return { error: "Bad request." };
+  if (b.website) return { error: "Bad request." }; // hidden honeypot field: only a bot fills it
+  const name = clip(b.name, 80), email = clip(b.email, 120).toLowerCase(), phone = digits(b.phone);
+  if (name.length < 2) return { error: "Please enter your name." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: "Please enter a valid email." };
+  if (phone.length < 10 || phone.length > 15) return { error: "Please enter a phone number we can reach you on." };
+  if (b.consent !== true) return { error: "Please tick the box so we may contact you." };
+  const score = int(b.score, 0, QUIZ_TOTAL), total = int(b.total, 1, 50), ms = int(b.ms, 0, 6 * 3600e3);
+  if (score === null || total !== QUIZ_TOTAL) return { error: "Bad request." };
+  if (score < QUIZ_WIN_MIN) return { error: "You need at least " + QUIZ_WIN_MIN + " right to claim." };
+  if (ms === null || ms < QUIZ_MIN_MS) return { error: "Please take the quiz properly to claim." };
+  return { name, email, phone, practice: clip(b.practice, 100), score, total };
+}
+
+export const blankClaims = () => ({ claims: [] });
+export const spotsLeft = (state, now) => Math.max(0, QUIZ_MONTHLY_CAP - ((state && state.claims) || []).filter((c) => c.month === monthKey(now)).length);
+
+// Pure: returns { status, state, claim?, n?, error? }. status: "ok" | "full" | "duplicate"
+export function applyClaim(state, claim, now, newId) {
+  const st = JSON.parse(JSON.stringify(state && Array.isArray(state.claims) ? state : blankClaims()));
+  const mk = monthKey(now);
+  if (st.claims.some((c) => c.email === claim.email || c.phone === digits(claim.phone))) return { status: "duplicate", state: st };
+  const used = st.claims.filter((c) => c.month === mk).length;
+  if (used >= QUIZ_MONTHLY_CAP) return { status: "full", state: st };
+  const rec = Object.assign({ id: newId(), at: new Date(now).toISOString(), month: mk, status: "pending" }, claim, { phone: digits(claim.phone) });
+  st.claims.push(rec);
+  return { status: "ok", state: st, claim: rec, n: used + 1 };
+}
+
+export function claimNoticeText(c, n, now) {
+  return ["\ud83c\udfc6 QUIZ WINNER CLAIM " + n + " of " + QUIZ_MONTHLY_CAP + " this month (" + timeLabel(now) + ")",
+    c.name + " scored " + c.score + " of " + c.total + " on the compliance quiz and asked for the $899 website offer ($1,798 value, with compliance, SEO and content).",
+    "Email: " + c.email + " | Phone: " + c.phone + (c.practice ? " | Practice: " + c.practice : ""),
+    "This is a RESERVATION: the score comes from the visitor's browser, so confirm it before you honor it. Reference " + c.id + "."].join("\n");
+}
+
+export function addClaimNotice(chat, text, now, newId) {
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  h.push({ id: newId, at: new Date(now).toISOString(), role: "assistant", kind: "game-claim", from: "tracker", text });
+  return h.slice(-500);
+}
+
+// The whole claim / spots request, storage passed in so it is testable. action: "quiz_spots" | "quiz_claim"
+export async function handleQuizAction(b, now, io, newId) {
+  if (b && b.action === "quiz_spots") return { status: 200, body: { ok: true, left: spotsLeft(await io.getClaims(), now), cap: QUIZ_MONTHLY_CAP } };
+  const claim = cleanClaim(b);
+  if (claim.error) return { status: 400, body: { error: claim.error } };
+  const r = applyClaim(await io.getClaims(), claim, now, newId);
+  if (r.status === "duplicate") return { status: 200, body: { ok: true, duplicate: true } };
+  if (r.status === "full") return { status: 200, body: { ok: true, full: true, left: 0 } };
+  await io.setClaims(r.state);
+  try { await io.setChat(addClaimNotice(await io.getChat(), claimNoticeText(r.claim, r.n, now), now, newId())); } catch (e) { /* the claim is saved; a missed note is not worth failing the winner */ }
+  return { status: 200, body: { ok: true, saved: true, left: spotsLeft(r.state, now) } };
+}
