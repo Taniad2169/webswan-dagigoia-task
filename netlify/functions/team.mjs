@@ -493,13 +493,13 @@ export default async (req) => {
     }
     // Jimmy: make a picture or a video (from his panels, or when Tania asks for one in his chat). Done in the background.
     // Jimmy + Sentinel (Tania, Nov 9; content/graphics moved from Tatiana to Sentinel Nov 24): asking Jimmy for the pictures for Sentinel's posts really starts them. They land on the post cards in Sentinel's chat.
-    if (b.action === "chat" && agent === "jimmy" && !b.voice && !b.roleplay && /\b(sentinel|tatiana|monica|posts?|templates?|content|this week)\b/i.test(String(b.text || "")) && /\b(graphics?|pictures?|images?|photos?|visuals?)\b/i.test(String(b.text || "")) && /\b(all|every|each|\d{1,2}|posts|templates|this week)\b/i.test(String(b.text || "")) && !/\?\s*$/.test(String(b.text || "").trim())) {
+    if (b.action === "chat" && (agent === "jimmy" || agent === "gips") && !b.voice && !b.roleplay && /\b(sentinel|gips|tatiana|monica|posts?|templates?|content|this week)\b/i.test(String(b.text || "")) && /\b(graphics?|pictures?|images?|photos?|visuals?)\b/i.test(String(b.text || "")) && /\b(all|every|each|\d{1,2}|posts|templates|this week)\b/i.test(String(b.text || "")) && !/\?\s*$/.test(String(b.text || "").trim())) {
       const text = clean(b.text, 4000).trim(), today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
       const months = [...new Set([today.slice(0, 7), targetMonth()])]; let need = 0; const run = [];
       for (const m of months) { const n = ((await getPlan(m)).items || []).filter((x) => x.kind !== "blog" && !x.aiImage && x.image !== "own" && !["scheduled", "skip"].includes(x.status) && x.date >= today).length; if (n) { need += n; run.push("tatiana_pics:" + m); } }
       if (need) {
         let started = true, why = ""; try { await startJobs(run); } catch (e) { started = false; why = String(e.message || e).slice(0, 160); }
-        const saved = await addMessages("jimmy", [{ role: "user", text }, { role: "agent", text: started ? `🎨 On it. I'm painting the pictures for ${need} of Sentinel's upcoming posts right now, each from the picture idea he wrote for it. They appear on the post cards in Sentinel's chat within a few minutes (about ${Math.ceil(need * 4)}¢ total). If any picture fails, the reason shows up in Sentinel's chat.` : `⚠️ I couldn't start the pictures: ${why}. Please ask me again.` }]);
+        const saved = await addMessages(agent, [{ role: "user", text }, { role: "agent", text: started ? `🎨 On it. I'm painting the pictures for ${need} of the upcoming posts right now, each from the picture idea written for it. They appear on the post cards in Gips's chat within a few minutes (about ${Math.ceil(need * 4)}¢ total). If any picture fails, the reason shows up in Gips's chat.` : `⚠️ I couldn't start the pictures: ${why}. Please ask me again.` }]);
         return reply(200, { messages: saved.slice(-2) }, origin);
       }
     }
@@ -573,7 +573,7 @@ export default async (req) => {
       }
       let extra = "", fileKept = false, attached = "";
       // Tatiana: a picture sent in her chat goes straight onto the next post (or the post number Tania says).
-      if (att && att.image && agent === "sentinel" && !b.roleplay && !b.voice) {
+      if (att && att.image && (agent === "sentinel" || agent === "gips") && !b.roleplay && !b.voice) {
         try { const r = await attachChatPicture(String(att.image), clean(b.text, 300) + "\n" + attName);
           attached = `🖼️ Attached to post ${r.n} of ${r.of}: ${r.label}. ${r.left ? r.left + " upcoming post" + (r.left === 1 ? "" : "s") + " still need" + (r.left === 1 ? "s" : "") + " your picture." : "Every upcoming post now has your picture."}`;
           extra += "\n\nDONE AUTOMATICALLY BY THE OFFICE: the picture Tania just sent is now attached to this post and will go out with it: " + r.label + ". You CAN attach her pictures this way: every picture she sends here goes onto the next post in date order, or onto the post number she names. Confirm it in one short sentence; never say you can't attach pictures.";
@@ -762,7 +762,7 @@ Never invent a source that is not in the research above. If the research above c
         try { const q = ((await teamStore().get("evaq-index", { type: "json" })) || []).slice(-30); extra += "\n\nYOUR LIGHT GREY QUEUE (from WorkPilot; data): " + (q.length ? JSON.stringify(q.map((x) => ({ practice: x.practice, to: x.to, status: x.status, subject: x.subject || "", error: x.error || "", at: x.at }))) : "empty: nothing has been handed to you with Ready for Eva yet.") + "\nIf Tania asks you to retry, end with ((QUEUE: run))."; } catch (e) {}
       }
       // Tatiana: live Content360 status and her post plan, so she can say what is scheduled and what is waiting (Tania, Nov 6).
-      if (agent === "sentinel" && !b.roleplay) {
+      if ((agent === "sentinel" || agent === "gips") && !b.roleplay) {
         try {
           const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
           const months = [...new Set([today.slice(0, 7), targetMonth()])];

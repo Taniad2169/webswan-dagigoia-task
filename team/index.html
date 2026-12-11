@@ -341,7 +341,7 @@ function drawMsgs() {
   $("msgs").querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => { const m = msgs.find((x) => x.id === b.dataset.copy); if (m) navigator.clipboard.writeText(m.text).then(() => toast("Copied")); });
   $("msgs").querySelectorAll("[data-send]").forEach((sel) => sel.onchange = () => sendToAgent(sel.dataset.send, sel.value));
   if (!q) $("msgs").scrollTop = $("msgs").scrollHeight;
-  if (cur === "sentinel") fillCards();
+  if (cur === "sentinel" || cur === "gips") fillCards();
   fillMedia();
   fillReports();
 }
@@ -349,8 +349,8 @@ const TOOLS = {
   eva: [["☀️ Morning briefing now", () => run("eva_daily")], ["📊 Monday briefing now", () => run("eva_monday")], ["✉️ New email draft", () => draftPanel()], ["🧹 Clean up inbox", () => cleanPanel()], ["⚙️ Settings", () => settingsPanel()]],
   
   linda: [["🔎 Review a website", () => lindaPanel()]],
-  jimmy: [["🎨 Quick picture", () => jimmyPanel("image")], ["🎬 Video idea for my Gemini app", () => videoIdeaPanel()], ["📤 Upload a video to schedule", () => { openAgent("sentinel").then(() => videoPanel()); }], ["🖼 Pictures for Sentinel's posts", () => jimmyPostPics()]],
-  sentinel: [["📅 Month plan", () => planPanel()], ["🎬 Schedule a video", () => videoPanel()], ["🔗 Content360 accounts", () => c360Panel()], ["📱 Write this week's posts", () => run("tatiana_weekly")], ["📝 Write blogs + Google posts", () => run("tatiana_blogs")]],
+  jimmy: [["🎨 Quick picture", () => jimmyPanel("image")], ["🎬 Video idea for my Gemini app", () => videoIdeaPanel()], ["📤 Upload a video to schedule", () => { openAgent("gips").then(() => videoPanel()); }], ["🖼 Pictures for Sentinel's posts", () => jimmyPostPics()]],
+  gips: [["📅 Month plan", () => planPanel()], ["🎬 Schedule a video", () => videoPanel()], ["🔗 Content360 accounts", () => c360Panel()], ["📱 Write this week's posts", () => run("tatiana_weekly")], ["📝 Write blogs + Google posts", () => run("tatiana_blogs")]],
   rachel: [["📞 Rachel's script", () => ask("Show me Rachel's current receptionist script and suggest improvements.")]],
   mariska: [["🎵 Session music", () => musicPanel()], ["📺 Open YouTube", () => window.open("https://www.youtube.com/", "_blank")], ["🗺️ Open Google Maps", () => window.open("https://www.google.com/maps", "_blank")]]
 };
@@ -456,7 +456,7 @@ async function openAgent(k) {
   // .placeholder to undefined renders the literal text "undefined" in the box. Added a generic fallback so any
   // agent not in the hand-picked list gets a sensible "Message <Name>…" instead.
   if (k !== "mariska") musicStopAll();
-  $("extra").innerHTML = ""; $("txt").placeholder = { claude: "Ask Claudie Boo: what's the status on… / explain this part of the code… / what should we build next…", gips: "Ask Gips: what should we price this at… / where should we focus this quarter… / is this move worth it…", eva: "Ask Eva: check my email, draft a reply, what's on my calendar…",  jimmy: "Ask Jimmy: make a flyer for… / create a picture of… / give me a video idea for…", linda: "Paste a website or ask about a law, disclaimer or script wording…", sentinel: "Ask Sentinel for a post, a reel script, a blog… or a security/build question…", clara: "Ask Clara: should I pay for this? Paste the price or Jimmy's research…", rachel: "Tell me how Rachel should answer…" }[k] || ("Message " + ((S.agents || FALLBACK)[k] || FALLBACK[k] || {}).name + "…");
+  $("extra").innerHTML = ""; $("txt").placeholder = { claude: "Ask Claudie Boo: what's the status on… / explain this part of the code… / what should we build next…", gips: "Ask Gips: what should we price this at… / make the graphics for this week's posts / what is scheduled in Content360…", eva: "Ask Eva: check my email, draft a reply, what's on my calendar…",  jimmy: "Ask Jimmy: make a flyer for… / create a picture of… / give me a video idea for…", linda: "Paste a website or ask about a law, disclaimer or script wording…", sentinel: "Ask Sentinel for a post, a reel script, a blog… or a security/build question…", clara: "Ask Clara: should I pay for this? Paste the price or Jimmy's research…", rachel: "Tell me how Rachel should answer…" }[k] || ("Message " + ((S.agents || FALLBACK)[k] || FALLBACK[k] || {}).name + "…");
   document.querySelector(".app").classList.add("chat"); drawList();
   $("msgs").innerHTML = '<p class="hint">Loading…</p>';
   // Same race the other way round: two quick switches could land the first agent's history in the second chat.
@@ -652,7 +652,7 @@ async function planPanel(month) {
       ${it.title ? `<b>${esc(it.title)}</b>` : ""}<textarea class="pX" rows="${it.kind === "blog" ? 8 : 4}" ${it.status === "scheduled" ? "disabled" : ""}>${esc(it.text)}</textarea>
       <label style="display:inline-flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" class="pA" ${["approved", "scheduled"].includes(it.status) ? "checked" : ""} ${it.status === "scheduled" ? "disabled" : ""} style="width:auto"> Approve</label> <button class="btn pCopy" type="button">Copy</button>${it.note ? ` <small class="hint">${esc(it.note)}</small>` : ""}</div>`).join("")}` : `<p class="hint">No plan for this month yet. Tatiana writes 3 posts a week for each brand and 2 blog articles per brand; each blog also becomes a Google Business update, so your Google profiles get fresh content twice a month. It takes a few minutes.</p>`}</div>`;
   $("pMonth").onchange = () => planPanel($("pMonth").value);
-  $("pMake").onclick = async () => { if (items.length && !confirm("Rewrite the whole month? Your edits on drafts will be replaced (scheduled posts stay in Content360).")) return; try { await api({ action: "plan_make", month: $("pMonth").value }); toast("Sentinel is writing the month. It shows up in his chat in a few minutes."); $("extra").innerHTML = ""; setTimeout(() => openAgent("sentinel"), 240000); } catch (e) { toast(e.message); } };
+  $("pMake").onclick = async () => { if (items.length && !confirm("Rewrite the whole month? Your edits on drafts will be replaced (scheduled posts stay in Content360).")) return; try { await api({ action: "plan_make", month: $("pMonth").value }); toast("Sentinel is writing the month. It shows up in his chat in a few minutes."); $("extra").innerHTML = ""; setTimeout(() => openAgent("gips"), 240000); } catch (e) { toast(e.message); } };
   if (!items.length) return;
   const changes = () => [...document.querySelectorAll(".pi")].map((d) => { const it = items.find((x) => x.id === d.dataset.id); const ap = d.querySelector(".pA").checked; const h = d.querySelector(".pH"); return { id: d.dataset.id, headline: h ? h.value : undefined, text: d.querySelector(".pX").value, date: d.querySelector(".pD").value, time: d.querySelector(".pT").value, status: it.status === "scheduled" ? undefined : ap ? "approved" : (it.status === "approved" ? "draft" : undefined) }; });
   document.querySelectorAll(".pi").forEach(async (d) => { const cv = d.querySelector(".pC"); if (!cv) return; const it = items.find((x) => x.id === d.dataset.id);
@@ -933,7 +933,7 @@ function fillMedia() {
       const url = await mediaURL(key, box.dataset.mtype);
       box.innerHTML = (vid ? `<video src="${url}" controls playsinline></video>` : `<img src="${url}" alt="Jimmy's picture">`)
         + `<div class="pc-row"><a class="btn" href="${url}" download="webswan-${key}.${vid ? "mp4" : "png"}">⬇️ Download</a>${vid ? '<button class="btn jmT">📤 Send to Tatiana to schedule</button>' : ""}</div>`;
-      const t = box.querySelector(".jmT"); if (t) t.onclick = async () => { const blob = await (await fetch(url)).blob(); PREVID = new File([blob], "jimmy-video.mp4", { type: "video/mp4" }); await openAgent("sentinel"); videoPanel(); };
+      const t = box.querySelector(".jmT"); if (t) t.onclick = async () => { const blob = await (await fetch(url)).blob(); PREVID = new File([blob], "jimmy-video.mp4", { type: "video/mp4" }); await openAgent("gips"); videoPanel(); };
     } catch (e) { box.innerHTML = `<p class="hint">⚠️ ${esc(e.message)}</p>`; box.dataset.done = ""; }
   });
 }

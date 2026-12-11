@@ -243,3 +243,21 @@ test("A refused Done click leaves a lasting note in Mariska's chat (Dec 10), not
   assert.equal((blk.match(/await refusedNote\(/g) || []).length, 2, "both refusal paths leave a note");
   assert.ok(/if \(!\(r && r\.ok\)\) await refusedNote/.test(blk));
 });
+
+test("Social media lives in GIPS's chat (Dec 10): jobs report to Gips, buttons + cards + pictures + Content360 data are wired, engine unchanged", async () => {
+  const jobs = fs.readFileSync(new URL("../team-jobs.mjs", import.meta.url), "utf8");
+  assert.match(jobs, /export const SOCIAL_CHAT = "gips"/);
+  assert.equal((jobs.match(/addMessages\(SOCIAL_CHAT, \[\{ role: "agent", kind: "(weekly|blog|month|push|video|linkedin|reminder)"/g) || []).length, 7);
+  assert.ok(!/addMessages\("sentinel", \[\{ role: "agent", kind: "(weekly|blog|month|push|video|linkedin|reminder)"/.test(jobs));
+  assert.ok(/AGENTS\.sentinel\.system/.test(jobs), "the proven writer is unchanged");
+  const bg = fs.readFileSync(new URL("../../functions/team-jobs-background.mjs", import.meta.url), "utf8");
+  assert.ok(/\(tatiana\|c360\|posts\)\/\.test\(name\) \? "gips"/.test(bg));
+  const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
+  assert.ok(/\(agent === "sentinel" \|\| agent === "gips"\) && !b\.roleplay/.test(tm), "Gips sees live Content360 data");
+  assert.ok(/att\.image && \(agent === "sentinel" \|\| agent === "gips"\)/.test(tm), "a picture sent to Gips goes onto a post");
+  assert.ok(/\(agent === "jimmy" \|\| agent === "gips"\) && !b\.voice/.test(tm), "Gips can start the post pictures");
+  const ui = fs.readFileSync(new URL("../../../team/index.html", import.meta.url), "utf8");
+  assert.ok(/^  gips: \[\["📅 Month plan"/m.test(ui) && /cur === "sentinel" \|\| cur === "gips"\) fillCards/.test(ui) && /openAgent\("gips"\)/.test(ui) && !/openAgent\("sentinel"\)/.test(ui));
+  const { AGENTS } = await import("../team.mjs");
+  assert.match(AGENTS.gips.system, /SOCIAL MEDIA MANAGER/); assert.match(AGENTS.gips.system, /never claim you drew something yourself/);
+});
