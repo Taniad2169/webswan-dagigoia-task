@@ -166,11 +166,11 @@ test("Jenna gatekeeper answers (Dec 10): no-name opening is 'the doctor', 'Who's
   assert.ok(/audit review on HIPAA, ADA and patient privacy policy/.test(t), "gives the purpose");
 });
 
-test("Dec 10 2026: Rebecca is on-demand only -- automatic dialing is off and rachel-followups honors the switch", async () => {
+test("Dec 10 2026 (later): Rebecca's automatic dialing of Done-checked leads stays ON, and the switch still works", async () => {
   const { REBECCA_AUTO_DIAL } = await import("../rebecca-auto.mjs");
-  assert.equal(REBECCA_AUTO_DIAL, false);
+  assert.equal(REBECCA_AUTO_DIAL, true);
   const f = read("../../functions/rachel-followups.mjs");
-  assert.ok(/async function autoDialRebecca\(store\) \{\s*if \(!REBECCA_AUTO_DIAL\) return;/.test(f), "autoDialRebecca returns first when the switch is off");
+  assert.ok(/async function autoDialRebecca\(store\) \{\s*if \(!REBECCA_AUTO_DIAL\) return;/.test(f), "the one-word switch is still honored");
 });
 
 test("Sentinel (Dec 10): natural-chat style, example answers, front-door value talk, and the all-set closing", () => {

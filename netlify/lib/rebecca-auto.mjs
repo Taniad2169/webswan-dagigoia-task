@@ -7,10 +7,10 @@
 import { createHash } from "node:crypto";
 
 export const AUTO_MAX_PER_RUN = 3, AUTO_MAX_TRIES = 3;
-// Tania, Dec 10 2026: "we are keeping Rebecca for my on-demands only ... I will call and make Jonathan's appointment myself."
-// false = Rebecca NEVER dials by herself; she calls only when Tania presses "Call now with Rebecca". The rest of this file stays
-// (and stays tested) so turning automatic dialing back on is a one-word change, not a rebuild.
-export const REBECCA_AUTO_DIAL = false;
+// Tania, Dec 10 2026, later the same day: she first said Rebecca would be on-demand only, then asked to fix the automatic workflow so Rebecca
+// follows the Done check marks and calls for Jonathan's appointments. The newest word wins: automatic dialing stays ON.
+// true = Rebecca dials a Done-checked lead by herself at its time; false = only when Tania presses "Call now with Rebecca" (one-word switch, kept tested).
+export const REBECCA_AUTO_DIAL = true;
 const WEST = ["CA", "OR", "WA", "NV"];
 
 // Server-to-server key: derived from a secret that only exists on the server, so no new setting is needed and nothing is sent to a browser.
