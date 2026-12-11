@@ -187,3 +187,15 @@ test("Sentinell (Dec 10): natural-chat style, example answers, front-door value 
   // the closing instruction must sit before the STATE-block rules so parsing is untouched
   assert.ok(f.indexOf("THE CLOSING MESSAGE") < f.indexOf("Known so far:"));
 });
+
+test("Sentinell closing credentials (Dec 10): only the approved facts, DesignRush link, no unverified ranking, link is safely tappable", () => {
+  const f = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(/made a good choice going with WebSwan/.test(f));
+  assert.ok(/5 stars on Google, Yahoo and Yelp/.test(f) && /A-rated with the BBB/.test(f));
+  assert.ok(/https:\/\/www\.designrush\.com\/agency\/profile\/the-webswan/.test(f));
+  assert.ok(/ONLY credentials you may state/.test(f) && /never give a ranking number/.test(f));
+  const prompt = f.slice(f.indexOf("THE CLOSING MESSAGE"), f.indexOf("Known so far:"));
+  assert.ok(!/number 2|#2|top 20/i.test(prompt.replace(/never give a ranking number[^.]*\./i, "")), "the unverified #2 / top-20 claim is not in his words");
+  const page = fs.readFileSync(new URL("../../../diy-starter/index.html", import.meta.url), "utf8");
+  assert.ok(/designrush\\\.com/.test(page) && /createElement\('a'\)/.test(page), "page turns allowlisted links into real anchors");
+});

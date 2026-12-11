@@ -615,7 +615,20 @@
   function addLine(who, text) {
     const d = document.createElement('div');
     d.className = 'ln ' + (who === 'me' ? 'me' : 'sent');
-    d.textContent = text;
+    // Dec 10 2026: Sentinell's closing can point to WebSwan's DesignRush profile. Only these two sites become tappable links, built as real nodes (never innerHTML), so model text can't inject markup.
+    if (who !== 'me') {
+      const re = /(https:\/\/(?:www\.designrush\.com|www\.thewebswan\.com|thewebswan\.com)\/[^\s)"'<>]*)/g;
+      let last = 0, m, any = false;
+      while ((m = re.exec(text)) !== null) {
+        any = true;
+        if (m.index > last) d.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const url = m[1].replace(/[.,;:!?]+$/, '');
+        const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url; a.style.cssText = 'color:inherit;text-decoration:underline;word-break:break-all';
+        d.appendChild(a);
+        last = m.index + url.length; re.lastIndex = last;
+      }
+      if (any) { if (last < text.length) d.appendChild(document.createTextNode(text.slice(last))); } else d.textContent = text;
+    } else d.textContent = text;
     log.appendChild(d);
     log.scrollTop = log.scrollHeight;
     // Dec 10 2026: on a short window the whole panel scrolls and its sticky header can cover the chat log, so a reply landed out of sight and the chips looked idle.
