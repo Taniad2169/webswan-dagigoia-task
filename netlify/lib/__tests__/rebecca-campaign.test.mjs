@@ -222,3 +222,15 @@ test("Sentinel closing credentials (Dec 10): only the approved facts, DesignRush
   const page = fs.readFileSync(new URL("../../../diy-starter/index.html", import.meta.url), "utf8");
   assert.ok(/designrush\\\.com/.test(page) && /createElement\('a'\)/.test(page), "page turns allowlisted links into real anchors");
 });
+
+test("Kobe writes email-marketing drafts (Dec 10): investigates first, compliance 3 paragraphs naming penalty AND lawsuits, hands to Eva, Eva tells Mariska", async () => {
+  const { AGENTS } = await import("../team.mjs");
+  const k = AGENTS.sdr.system, e = AGENTS.eva.system;
+  assert.match(k, /INVESTIGATE FIRST/); assert.match(k, /Alek is retired and does NOT send email/);
+  assert.match(k, /state penalty AND the lawsuits/); assert.match(k, /exactly three short paragraphs/); assert.match(k, /exactly two short paragraphs/);
+  assert.match(k, /one sharp call to action|ONE sharp call to action/); assert.match(k, /Sebastien does/); assert.match(k, /\(\(ASK: Eva \|/);
+  assert.match(k, /never invent a statute/i); assert.match(k, /nothing goes out without Tania pressing send/);
+  assert.match(e, /DRAFTS FROM KOBE AND SEBASTIEN/); assert.match(e, /TO MARISKA:/); assert.match(e, /ready for Tania to review and send/);
+  const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
+  assert.ok(/agent === "linda" \|\| agent === "sdr" \|\| agent === "sentinel"/.test(tm), "Kobe reads pasted websites like Sebastien does");
+});

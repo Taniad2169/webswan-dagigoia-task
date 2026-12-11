@@ -590,7 +590,7 @@ export default async (req) => {
       // Tania, Nov 25: Mariska's site-read also skips voice/roleplay turns (same reason as her research
       // trigger right below) -- a live page fetch mid-call is exactly the kind of delay that makes a voice
       // conversation feel broken.
-      const site = (agent === "linda" || agent === "sentinel" || agent === "jenna" || agent === "sebastien" || agent === "dispatch" || (agent === "mariska" && !b.roleplay && !b.voice)) && (text.match(/\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i) || [])[1];
+      const site = (agent === "linda" || agent === "sdr" || agent === "sentinel" || agent === "jenna" || agent === "sebastien" || agent === "dispatch" || (agent === "mariska" && !b.roleplay && !b.voice)) && (text.match(/\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i) || [])[1];
       const siteIsVideo = site && /(?:youtube\.com|youtu\.be)\//i.test(site);
       if (site && siteIsVideo) {
         // Bug fix, Tania Nov 20: this used to fall into readSite() below, which only works on a normal
