@@ -170,7 +170,7 @@ function doPost(e) {
       MailApp.sendEmail({ to: b.to, subject: String(b.subject || '').slice(0, 200), htmlBody: String(b.html || '').slice(0, 20000), name: String(b.fromName || 'WebSwan Media Network').slice(0, 80), replyTo: b.replyTo || undefined });
       return out({ ok: true });
     }
-    // ---- Eva (executive assistant): read the inbox, see today's agenda, save drafts. Never sends; moves to Trash only what Tania ticks. ----
+    // ---- Eva (executive assistant): read the inbox, see today's agenda, save drafts. Sends only one draft at a time, when Tania says to (send_draft); moves to Trash only what Tania ticks. ----
     if (b.action === 'inbox') {
       var threads = GmailApp.search(String(b.query || 'in:inbox newer_than:1d'), 0, Math.min(Number(b.max) || 60, 100));
       return out({ emails: threads.map(function (t) { var m = t.getMessages(); var last = m[m.length - 1];
@@ -203,6 +203,18 @@ function doPost(e) {
       if (!th) return out({ error: 'thread not found' });
       var msgs = th.getMessages(); var dr = msgs[msgs.length - 1].createDraftReply(String(b.text || '').slice(0, 30000), { htmlBody: String(b.html || '').slice(0, 30000) });
       return out({ ok: true, draftId: dr.getId() });
+    }
+    // Dec 11: Eva may send ONE draft, only when Tania tells her to (the chat layer enforces that). Exactly one match or it refuses.
+    if (b.action === 'send_draft') {
+      var want = String(b.to || '').toLowerCase(), sub = String(b.subject || '').toLowerCase(), hit = [];
+      GmailApp.getDrafts().forEach(function (dr) { var m = dr.getMessage();
+        if (b.draftId) { if (dr.getId() === String(b.draftId)) hit.push(dr); }
+        else if (want && m.getTo().toLowerCase().indexOf(want) >= 0 && (!sub || m.getSubject().toLowerCase().indexOf(sub) >= 0)) hit.push(dr); });
+      if (hit.length !== 1) return out({ error: hit.length ? 'more than one matching draft (' + hit.length + '), tell me the subject' : 'no matching draft found' });
+      var sm = hit[0].getMessage(), sto = sm.getTo(), ssub = sm.getSubject();
+      if (b.draftId && want && sto.toLowerCase().indexOf(want) < 0) return out({ error: 'that draft is not addressed to ' + b.to });
+      hit[0].send();
+      return out({ ok: true, to: sto, subject: ssub });
     }
     return out({ error: 'unknown action' });
   } catch (err) { return out({ error: String(err && err.message || err) }); }

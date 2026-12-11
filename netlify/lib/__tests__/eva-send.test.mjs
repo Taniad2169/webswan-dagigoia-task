@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runActions, sendAllowed, actionsHelp } from "../agent-actions.mjs";
+import { scriptCode } from "../cal.mjs";
+
+const mk = (reply) => { const calls = []; return { calls, scriptCall: async (b) => { calls.push(b); return reply; } }; };
+
+test("sendAllowed: only when Tania's own message says send, and not when she says don't", () => {
+  assert.equal(sendAllowed("Eva please send the Bruce draft"), true);
+  assert.equal(sendAllowed("send it"), true);
+  assert.equal(sendAllowed("save a draft to Bruce"), false);
+  assert.equal(sendAllowed(""), false);
+  assert.equal(sendAllowed(undefined), false);
+  assert.equal(sendAllowed("do not send it yet"), false);
+  assert.equal(sendAllowed("don't send anything, just draft it"), false);
+});
+
+test("Eva sends one draft by recipient when Tania told her to", async () => {
+  const m = mk({ ok: true, to: "bruce@x.com", subject: "Hello" });
+  const r = await runActions("eva", "Sending it. ((GMAIL: send | bruce@x.com | Hello))", { scriptCall: m.scriptCall, taniaText: "eva send the draft to bruce" });
+  assert.equal(m.calls.length, 1);
+  assert.deepEqual(m.calls[0], { action: "send_draft", to: "bruce@x.com", subject: "Hello" });
+  assert.match(r.text, /Sent to \*\*bruce@x\.com\*\*/);
+});
+
+test("Eva cannot send without Tania's instruction (teammate ASK, schedule, her own idea)", async () => {
+  for (const taniaText of [undefined, "", "save a draft for bruce", "please don't send it"]) {
+    const m = mk({ ok: true });
+    const r = await runActions("eva", "((GMAIL: send | bruce@x.com | Hello))", { scriptCall: m.scriptCall, taniaText });
+    assert.equal(m.calls.length, 0, "must not call the script for: " + taniaText);
+    assert.match(r.text, /Not sent/);
+  }
+});
+
+test("only Eva can send, and only one email per message", async () => {
+  const m1 = mk({ ok: true });
+  const r1 = await runActions("kobe", "((GMAIL: send | bruce@x.com | Hi))", { scriptCall: m1.scriptCall, taniaText: "send it" });
+  assert.equal(m1.calls.length, 0); assert.match(r1.text, /Only Eva/);
+  const m2 = mk({ ok: true, to: "a@x.com", subject: "S" });
+  const r2 = await runActions("eva", "((GMAIL: send | a@x.com | S)) ((GMAIL: send | b@x.com | T))", { scriptCall: m2.scriptCall, taniaText: "send both" });
+  assert.equal(m2.calls.length, 1); assert.match(r2.text, /one email per message/);
+});
+
+test("a failed send says so plainly and never claims it went out", async () => {
+  const m = mk({ error: "no matching draft found" });
+  const r = await runActions("eva", "((GMAIL: send | bruce@x.com | Hello))", { scriptCall: m.scriptCall, taniaText: "send it" });
+  assert.match(r.text, /NOT sent \(no matching draft found\)/); assert.doesNotMatch(r.text, /📨/);
+});
+
+test("a bad target is refused before any call", async () => {
+  const m = mk({ ok: true });
+  const r = await runActions("eva", "((GMAIL: send | ! | x))", { scriptCall: m.scriptCall, taniaText: "send it" });
+  assert.equal(m.calls.length, 0); assert.match(r.text, /Not sent/);
+});
+
+test("Eva is told about send; the Gmail script has a guarded send_draft", () => {
+  assert.match(actionsHelp("eva"), /GMAIL: send \|/);
+  assert.doesNotMatch(actionsHelp("kobe"), /GMAIL: send/);
+  const code = scriptCode("secret");
+  assert.ok(code.includes("send_draft") && code.includes("hit.length !== 1") && code.includes(".send()"));
+});

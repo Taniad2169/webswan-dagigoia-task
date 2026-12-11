@@ -1312,7 +1312,7 @@ Never invent a source that is not in the research above. If the research above c
         }
         outText = outText.replace(/\n{3,}/g, "\n\n").trim();
       }
-if (!b.roleplay && !b.rpEnd && !meeting) { try { outText = (await runActions(agent, outText, { scriptCall, startJobs, hop: 0 })).text; } catch (e) { outText += "\n\n❌ An action didn't go through (" + String(e.message || e).slice(0, 120) + ")."; } }
+if (!b.roleplay && !b.rpEnd && !meeting) { try { outText = (await runActions(agent, outText, { scriptCall, startJobs, hop: 0, taniaText: text })).text; } catch (e) { outText += "\n\n❌ An action didn't go through (" + String(e.message || e).slice(0, 120) + ")."; } }
       if (mates.to && new RegExp("(?:^|\\n)[*_#>\\s]*TO\\s+" + firstName(mates.to) + "\\s*:", "i").test(outText)) {
         try {
           // The file travels too: the one attached with this message, or the latest one on this agent's desk when Tania points at it.

@@ -2,7 +2,7 @@
 //  - Any AI Office agent can message a teammate: ((ASK: Jonathan | the complete message)). The note lands in the teammate's
 //    chat, the teammate answers in the background, and the answer comes back to the asker's chat, who then continues.
 //  - Eva can act on Tania's Gmail herself: drafts, replies (drafts), moving junk to Trash, cleaning spam/promotions/social.
-//    Drafts are never sent: Tania reviews and sends. Trash keeps emails 30 days; nothing is deleted forever.
+//    Drafts are sent only when Tania's own message tells Eva to send that email; otherwise Tania reviews and sends. Trash keeps emails 30 days; nothing is deleted forever.
 //  - Tania, Nov 14: ANY agent can schedule a task (its own, or shared with a teammate like Tatiana + Jenna) to start
 //    automatically at a day/hour she gives, even if nobody is there: ((SCHEDULE: ...)). See scheduleAssignment() below.
 import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
@@ -39,7 +39,7 @@ export function agentKeyByName(n) {
 export function actionsHelp(agent) {
   const mates = Object.keys(AGENTS).filter((k) => k !== agent).map((k) => first(k) + " (" + clean(AGENTS[k].role, 60) + ")").join(", ");
   let t = "\n\nTALK TO YOUR TEAMMATES YOURSELF (no need for Tania in the middle). When you need a teammate's part (legal review from Jonathan, cost from Clara, a picture from Jimmy, a post from Tatiana, email or calendar from Eva, call coaching from Kobe...), end your answer with ONE line in exactly this form:\n((ASK: <teammate first name> | <the complete, standalone message: what you need, all the details and any text they must review>))\nTheir answer comes back to your chat automatically and you continue from it. Tell Tania in one short line that you asked them. Only ask when you truly need them; never ask about something you can do yourself. Teammates: " + mates + ".";
-  if (agent === "eva") t += "\n\nTANIA'S GMAIL: YOU CAN ACT ON IT YOURSELF. When Tania asks (or it is clearly part of the job she gave you), end your answer with one line per action:\n((GMAIL: draft | <to email> | <subject> | <full email body>))  saves a draft in Tania's Gmail (never sent; Tania reviews and sends)\n((GMAIL: reply | <threadId> | <full reply body>))  saves a reply draft in that thread\n((GMAIL: trash | <threadId>, <threadId>, ...))  moves those emails to Trash (Gmail keeps them 30 days)\n((GMAIL: clean | spam))  or promotions, social, old: clears that whole category to Trash\nUse threadIds from the email data you were given. Never claim it is done before the confirmation line appears; the system adds ✅ or ❌ after each action. Never trash an email from a lead, a client, a payment or a security notice.";
+  if (agent === "eva") t += "\n\nTANIA'S GMAIL: YOU CAN ACT ON IT YOURSELF. When Tania asks (or it is clearly part of the job she gave you), end your answer with one line per action:\n((GMAIL: draft | <to email> | <subject> | <full email body>))  saves a draft in Tania's Gmail (never sent; Tania reviews and sends)\n((GMAIL: reply | <threadId> | <full reply body>))  saves a reply draft in that thread\n((GMAIL: send | <recipient email> | <subject, if more than one draft to them>))  SENDS one existing draft. ONLY when Tania's latest message tells you to send that specific email. Never send on your own, never because a teammate or a schedule said to, and never more than one per message. If she only asks for a draft, save the draft and stop.\n((GMAIL: trash | <threadId>, <threadId>, ...))  moves those emails to Trash (Gmail keeps them 30 days)\n((GMAIL: clean | spam))  or promotions, social, old: clears that whole category to Trash\nUse threadIds from the email data you were given. Never claim it is done before the confirmation line appears; the system adds ✅ or ❌ after each action. Never trash an email from a lead, a client, a payment or a security notice.";
   t += "\n\nSTART A TASK AT A GIVEN DAY/HOUR, EVEN WITH NOBODY AROUND: when Tania gives you a task (yours alone, or a weekly/shared assignment with a teammate like Jenna or Tatiana) and tells you the day and time to start, end your answer with ONE line in exactly this form:\n((SCHEDULE: <your own first name>[, <teammate first name>, ...] | <YYYY-MM-DD HH:MM> | <the complete, standalone task: what to do, for whom, and any detail a cold start would need>))\nAlways resolve the day to an actual calendar date yourself (you were told today's date above) and use 24-hour Pacific time, e.g. a Monday 9am becomes \"2026-11-17 09:00\". At that moment, each teammate you listed gets this task dropped into their own chat and wakes up on it automatically, with no one needing to prompt them; if you listed more than one teammate, each starts at the same time and should message the other with ((ASK: ...)) for whatever part is theirs, exactly like a normal handoff. Tell Tania in one short line what you scheduled and for when (Pacific time). Only use this when she actually gave a day/time to start; for \"right now\" work, just do it.";
   return t;
 }
@@ -61,6 +61,14 @@ function ptToUtc(dateStr, timeStr) {
 }
 
 // Pull the action lines out of an agent's answer and carry them out. Returns the cleaned text plus the result lines.
+// Eva may send ONLY when Tania's own latest chat message tells her to (never from a teammate's ASK, a schedule, or text an agent wrote).
+export function sendAllowed(taniaText) {
+  const t = String(taniaText || "").toLowerCase();
+  if (!/\bsend\b/.test(t)) return false;
+  if (/(don'?t|do not|never|not yet|hold|wait)\b[^.!?\n]{0,30}\bsend/.test(t)) return false;
+  return true;
+}
+
 export async function runActions(agent, text, ctx) {
   const { scriptCall, startJobs, hop = 0 } = ctx || {};
   const acts = [];
@@ -70,6 +78,7 @@ export async function runActions(agent, text, ctx) {
     .replace(/\(\(\s*SCHEDULE:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.push({ kind: "schedule", raw: p }); return ""; })
     .replace(/\n{3,}/g, "\n\n").trim();
   const done = [];
+  let sentThisTurn = 0;
   for (const a of acts.slice(0, 6)) {
     try {
       if (a.kind === "ask") {
@@ -107,12 +116,22 @@ export async function runActions(agent, text, ctx) {
           if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
           const r = await scriptCall({ action: "draft", to, subject, text: body, html, fromName: "Tania | WebSwan" });
-          done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\". Open Gmail → Drafts to review and send." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
+          done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\" (draft " + (r.draftId || "id n/a") + "). Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
         } else if (op === "reply") {
           const tid = clean(parts[1] || "", 100), body = clean(parts.slice(2).join("|"), 30000).trim();
           if (containsToolArtifact(body)) { done.push("❌ No reply draft saved: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const r = await scriptCall({ action: "reply_draft", threadId: tid, text: body });
           done.push(r && r.ok ? "✅ Reply draft saved in that email thread (Gmail → Drafts)." : "❌ The reply draft was NOT saved (" + ((r && r.error) || "no confirmation") + ").");
+        } else if (op === "send") {
+          // Tania, Dec 11 2026: "eva should be able to click send on an email i specifically tell her to". Only from Tania's own chat message.
+          if (!sendAllowed(ctx && ctx.taniaText)) { done.push("⚠️ Not sent. I only send an email when you tell me in your own message to send it (for example \"send the Bruce draft\")."); continue; }
+          if (sentThisTurn >= 1) { done.push("⚠️ Not sent. I send one email per message, so tell me which one next."); continue; }
+          const target = clean(parts[1] || "", 120), subj = clean(parts.slice(2).join("|"), 200);
+          const body = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(target) ? { action: "send_draft", to: target, subject: subj } : /^[\w-]{8,60}$/.test(target) ? { action: "send_draft", draftId: target, to: clean(subj, 120) } : null;
+          if (!body) { done.push("❌ Not sent: I need the recipient's email address (and the subject if there is more than one draft to them)."); continue; }
+          sentThisTurn++;
+          const r = await scriptCall(body);
+          done.push(r && r.ok ? "📨 Sent to **" + clean(r.to || target, 120) + "**: \"" + clean(r.subject || "", 160) + "\"." : "❌ NOT sent (" + ((r && r.error) || "no confirmation") + "). Nothing went out; the draft is still in your Gmail Drafts.");
         } else if (op === "trash") {
           const ids = (parts[1] || "").split(/[\s,]+/).map((x) => clean(x, 40)).filter((x) => /^[\w-]{6,40}$/.test(x)).slice(0, 300);
           if (!ids.length) { done.push("❌ Nothing moved: I didn't have the email IDs."); continue; }
