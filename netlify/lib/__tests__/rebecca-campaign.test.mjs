@@ -271,3 +271,16 @@ test("Rebecca's finished calls also report to Mariska (Dec 10), and the schedule
   assert.match(mariskaLine({ phone: "(555) 010-1234", campaign: "C", kind: "talked" }), /no confirmed appointment yet/);
   assert.match(mariskaLine({ business: "Dr. A", campaign: "C", kind: "voicemail (no message left)" }), /no conversation/);
 });
+
+test("Agents answer Tania directly; Mariska hears about TASKS only (Dec 11), never plain conversation or spoken lines", async () => {
+  const { askedForTask } = await import("../../functions/team.mjs");
+  for (const q of ["how are you Eva?", "what do you think about pricing?", "thanks, that sounds good", "is that a good idea?"]) assert.equal(askedForTask(q), false, q);
+  for (const q of ["draft an email to Dr. Smith", "can you check my calendar", "tell Sebastien to profile this lead", "schedule a call for Friday", "research Illinois penalties"]) assert.equal(askedForTask(q), true, q);
+  const { AGENTS } = await import("../team.mjs");
+  for (const k of Object.keys(AGENTS)) {
+    const sys = AGENTS[k].system || "";
+    if (/REPORT TO MARISKA/.test(sys)) { assert.match(sys, /ON TASKS, NEVER ON CONVERSATION/, k); assert.ok(!/REPORT TO MARISKA, EVERY TIME/.test(sys), k + " still has the old always-report rule"); }
+  }
+  const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
+  assert.ok(/const isTask = askedForTask\(b\.text\);/.test(tm) && /if \(!isTask \|\| b\.voice\) outText = outText\.slice\(0, mTo\.index\)/.test(tm));
+});

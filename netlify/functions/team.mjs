@@ -61,6 +61,9 @@ async function rachelLog(n) {
 }
 // Does Tania's message to Jimmy ask him to MAKE something (vs. just talk about it)?
 // Video requests are NOT made here: Jimmy answers in chat with a ready-to-paste prompt for Tania's Gemini app.
+// Dec 11 2026: did Tania's message actually ask the agent to COMPLETE A TASK (so Mariska should hear about it), or is she just talking?
+// Deliberately generous with task verbs and strict about plain talk: a bare question or chat is NOT a task.
+export const askedForTask = (text) => /\b(draft|write|rewrite|make|create|build|prepare|schedule|book|send|post|publish|push|research|find|look up|look into|check|audit|review|profile|update|fix|redo|run|set up|setup|add|remove|put|pull|plan|remind|follow up|call|email|reply|clean up|organize|add to|get me|have (?:him|her|them)|ask (?:him|her|them)|tell (?:him|her|them))\b/i.test(String(text || ""));
 const jimmyWants = (t) => /\b(make|create|design|draw|paint|generate|give me|need|needs|want|wants|get me|send me|finish|finished|start on|work on|handle|handles|go ahead and|do|produce|build|render)\b/i.test(t) && /\b(picture|image|graphic|photo|flyer|banner|poster|logo|thumbnail|background|post|visual|illustration|icon|cover)s?\b/i.test(t) && !/\b(video|clip|reel|animation|animate|footage|b-?roll|tiktok)\b/i.test(t) && !/\?\s*$/.test(t.trim());
 // ---------- Teammates passing work to each other (Tania, Nov 9) ----------
 // Every agent has her own private chat, so "send this to Jonathan" used to go nowhere. Now:
@@ -1328,10 +1331,17 @@ if (!b.roleplay && !b.rpEnd && !meeting) { try { outText = (await runActions(age
       // herself -- and skipped for roleplay/meeting turns, where an inline status line would just be noise.
       if (agent !== "mariska" && !b.roleplay && !b.rpEnd && !meeting && mates.to !== "mariska") {
         const mTo = outText.match(/(?:^|\n)[*_#>\s]*TO\s+MARISKA\s*:[*_\s]*\n?([\s\S]+)$/i);
-        if (mTo && mTo[1].trim()) {
-          try {
-            await addMessages("mariska", [{ role: "user", kind: "handoff", from: agent, text: "\uD83D\uDCE8 From " + firstName(agent) + " (status update):\n\n" + clean(mTo[1].trim(), 1200) }]);
-          } catch (e) {}
+        if (mTo) {
+          // Dec 11 2026 (Tania: "when I talk directly to Eva or any other agent in chat or voice I don't need them to reply to Mariska but directly to me"):
+          // Mariska hears about TASKS only, never about plain conversation. A "TO MARISKA:" line on a message that asks for no task is dropped, and on a VOICE
+          // turn the line is always removed from what is shown and spoken (it would be read out loud), though a real task still reaches Mariska.
+          const isTask = askedForTask(b.text);
+          if (isTask && mTo[1].trim()) {
+            try {
+              await addMessages("mariska", [{ role: "user", kind: "handoff", from: agent, text: "\uD83D\uDCE8 From " + firstName(agent) + " (status update):\n\n" + clean(mTo[1].trim(), 1200) }]);
+            } catch (e) {}
+          }
+          if (!isTask || b.voice) outText = outText.slice(0, mTo.index).trimEnd() || outText;
         }
       }
       if (attached) outText += "\n\n" + attached;
