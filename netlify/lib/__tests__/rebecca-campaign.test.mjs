@@ -172,3 +172,18 @@ test("Dec 10 2026: Rebecca is on-demand only -- automatic dialing is off and rac
   const f = read("../../functions/rachel-followups.mjs");
   assert.ok(/async function autoDialRebecca\(store\) \{\s*if \(!REBECCA_AUTO_DIAL\) return;/.test(f), "autoDialRebecca returns first when the switch is off");
 });
+
+test("Sentinell (Dec 10): natural-chat style, example answers, front-door value talk, and the all-set closing", () => {
+  const f = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(/HOW TO TALK -- LIKE A GOOD SALES-REP CHAT/.test(f), "style block present");
+  assert.ok(/just a few quick questions/.test(f), "sets the expectation up front");
+  assert.ok(/ONE short example answer/.test(f), "gives an example so visitors are never stuck");
+  assert.ok(/front door of their business/.test(f), "front-door value talk");
+  assert.ok(/Never invent statistics, rankings, guarantees/.test(f), "no made-up claims");
+  assert.ok(/THE CLOSING MESSAGE/.test(f) && /certified web developer will complete their website and contact them to go over the final work/.test(f), "closing message");
+  assert.ok(/Never say the website is finished, live or published/.test(f), "never claims it is built");
+  // old rules still intact
+  assert.ok(/ONE question at a time/.test(f) && /<<STATE>>/.test(f) && /NEVER ask for or require a hex code/.test(f));
+  // the closing instruction must sit before the STATE-block rules so parsing is untouched
+  assert.ok(f.indexOf("THE CLOSING MESSAGE") < f.indexOf("Known so far:"));
+});
