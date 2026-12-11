@@ -122,12 +122,12 @@ const FRONT_DESK_SHORT = "FRONT DESK: learn why they're calling first; qualify (
 // name -- keeps them unique against other AI callers people get calls from. Keep this in sync with the display
 // names agents are introduced with elsewhere (voice-studio agent cards, team.mjs).
 // Tania, Nov 27: George -> Dominguez, Jenna -> Lightborn (Mariska takes Verna instead, handled in fullAgentName below).
-const LAST_NAMES = { monica: "Lambert", george: "Dominguez", jenna: "Lightborn", rachel: "Bennett", rachelout: "Bennett", alek: "Reid", jonathan: "Peters" };
+const LAST_NAMES = { monica: "Lambert", george: "Dominguez", jenna: "Lightborn", rachel: "Bennett", rachelout: "Bennett", alek: "Reid", jonathan: "Peters", jonathanin: "Peters" };
 function fullAgentName(agent) {
   // Tania/CSO, Dec 5 2026: reverted -- Rebecca is back to calling as herself (her original multi-product
   // outbound role), never as "Mariska Verna". Mariska is Tania's personal/executive assistant now and has no
   // outbound calling identity of her own.
-  const first = agent.charAt(0).toUpperCase() + agent.slice(1);
+  const first = (agent === "jonathanin" ? "jonathan" : agent).charAt(0).toUpperCase() + (agent === "jonathanin" ? "jonathan" : agent).slice(1); // Dec 11: Jonathan's inbound line introduces himself as Jonathan
   const last = LAST_NAMES[agent];
   return last ? first + " " + last : first;
 }
@@ -141,11 +141,12 @@ export function withPhoneRules(ins, agent) {
   // back straight to Tania herself (the founder) when she can't answer something, same as Jonathan does.
   // Nov 23: Jonathan's OWN agent can't fall back to himself, so his escalation points to Tania (the founder) instead.
   const isRebecca = agent === "rebecca" || agent === "rebeccain";
-  const expertName = agent === "jonathan" || isRebecca ? "Tania" : "Jonathan";
-  const title = agent === "jonathan" || isRebecca ? "WebSwan's founder, a certified web developer and compliance expert" : "our Compliance Intelligence Director";
-  const expertFull = agent === "jonathan" || isRebecca ? "Tania Domingue" : "Jonathan Peters"; // Tania, Nov 19: full name said once at the fallback intro line
-  const expertPronoun = agent === "jonathan" ? "she" : "he", expertPronounObj = agent === "jonathan" ? "her" : "him";
-  const rules = (agent === "rachel" || agent === "rebeccain") ? INBOUND_RULES : PHONE_RULES;
+  const isJon = agent === "jonathan" || agent === "jonathanin";
+  const expertName = isJon || isRebecca ? "Tania" : "Jonathan";
+  const title = isJon || isRebecca ? "WebSwan's founder, a certified web developer and compliance expert" : "our Compliance Intelligence Director";
+  const expertFull = isJon || isRebecca ? "Tania Domingue" : "Jonathan Peters"; // Tania, Nov 19: full name said once at the fallback intro line
+  const expertPronoun = isJon ? "she" : "he", expertPronounObj = isJon ? "her" : "him";
+  const rules = (agent === "rachel" || agent === "rebeccain" || agent === "jonathanin") ? INBOUND_RULES : PHONE_RULES; // jonathanin = Tania calls Jonathan (Dec 11 2026)
   // One AI answer per agent (Tania, Nov 9): with the AI QUESTION RULE block in the prompt, rule 6 points to it; without it, rule 6 carries the full answer.
   const ai = base.includes("\n### AI QUESTION RULE (WebSwan)") || base.startsWith("### AI QUESTION RULE (WebSwan)") ? AI_RULE_SHORT : AI_RULE_FULL;
   const firstName = fullAgentName(agent);

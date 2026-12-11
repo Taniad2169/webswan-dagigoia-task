@@ -39,7 +39,7 @@ const ALLOWED_ORIGINS = ["https://taniad2169.github.io", "https://webswan-billin
 // separate Cartesia agent (same voice/identity, same phone number, built via the existing "agent_create"
 // action cloning from "rebecca") that answers when someone calls her line IN, so her outbound calls keep
 // their voicemail-safe "wait for a human to speak first" behavior while her inbound line greets right away.
-const AGENTS = ["george", "rebecca", "rebeccain", "monica", "alek", "jenna", "jennifer", "rachel", "rachelout", "sebastien", "jonathan"];
+const AGENTS = ["george", "rebecca", "rebeccain", "monica", "alek", "jenna", "jennifer", "rachel", "rachelout", "sebastien", "jonathan", "jonathanin"]; // jonathanin: Tania's private inbound line to Jonathan (Dec 11 2026)
 // Tania, Nov 12: Alek and Jenna never work from a fixed script. They only call with her task/brief for that call.
 const TASKED = (n) => n === "alek" || n === "jenna";
 // Tania, Dec 7 2026: Rebecca is her on-demand floating outbound caller + appointment setter. She keeps her ready-made
@@ -81,7 +81,7 @@ const RECEPTIONISTS = ["jennifer"];
 // not to, which is exactly how a cold-caller lead could still turn orange in WorkPilot on its own. Pulled the
 // calendar tools out at the source instead of only telling them not to use it -- they keep "headsUp" (tell_tania_who)
 // since they can still transfer someone to Tania if asked whether they're an AI.
-const TOOLSET = (a) => a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : ["slots", "book", "headsUp"];
+const TOOLSET = (a) => a === "jonathanin" ? [] : a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : ["slots", "book", "headsUp"];
 // Virtual-receptionist plans. "basic" = appointment setter only: Jennifer gets name, practice, phone and hours, nothing else.
 const CLIENT_PLANS = {
   basic299: { label: "$299 Partial (standalone): appointment setter only", full: false },
@@ -169,7 +169,7 @@ const agentId = (name) => process.env["CARTESIA_AGENT_" + String(name || "").toU
 const LANGS = { en: "English", es: "Latin American Spanish", pt: "Brazilian Portuguese" };
 // Tania, Nov 23: Jenna calls natively in all three languages -- English, Latin American Spanish and Brazilian
 // Portuguese -- each its own Cartesia agent with its own native voice, same pattern as her Spanish agent already.
-const ALLOWED_LANGS = { rebecca: ["en", "es", "pt"], rebeccain: ["en", "es"], monica: ["en", "es"], george: ["en", "es"], alek: ["en", "es", "pt"], jennifer: ["en", "es"], jenna: ["en", "es", "pt"] };
+const ALLOWED_LANGS = { jonathanin: ["en"], rebecca: ["en", "es", "pt"], rebeccain: ["en", "es"], monica: ["en", "es"], george: ["en", "es"], alek: ["en", "es", "pt"], jennifer: ["en", "es"], jenna: ["en", "es", "pt"] };
 const agentKey = (name, lang) => (lang && lang !== "en" ? name + "_" + lang : name);
 // The English agents are multilingual (English + Mexican Spanish), so Spanish calls use them when no separate Spanish agent exists.
 const callAgentId = (name, lang) => agentId(agentKey(name, lang)) || (lang === "es" || ((name === "alek" || name === "rebecca") && lang === "pt") ? agentId(name) : "");
@@ -844,7 +844,7 @@ export default async (req) => {
         // of this list on purpose: her cold calls and appointment callbacks still need to wait for a human
         // to actually speak first, so she never talks over an answering machine.
         const base0 = a.split("_")[0];
-        const inboundOnly = (base0 === "rachel") || base0 === "sebastien" || base0 === "rebeccain";
+        const inboundOnly = (base0 === "rachel") || base0 === "sebastien" || base0 === "rebeccain" || base0 === "jonathanin";
         if (!inboundOnly) {
           // Tania, Nov 16 (later): with check-ins OFF the agent had no cue to keep talking when a live person went quiet
           // (after "how's it going?"), so it sat in silence and people hung up. Check-in is back at Cartesia's minimum (5 s):
@@ -1737,9 +1737,10 @@ export default async (req) => {
     const key = agentKey(name, lang);
     if (agentId(key)) return reply(409, { error: name[0].toUpperCase() + name.slice(1) + (lang === "en" ? "" : " (" + LANGS[lang] + ")") + " already has a Cartesia agent." }, origin);
     // a language version starts from the same person's English agent; a brand-new agent starts from Mariska's
-    const fromId = lang !== "en" ? agentId(name) : agentId(String(b.from || "rebecca").toLowerCase());
+    const fromId = lang !== "en" ? agentId(name) : agentId(String(b.from || (name === "jonathanin" ? "jonathan" : "rebecca")).toLowerCase()); // Dec 11: Jonathan's inbound agent starts from his own (same voice and settings)
     if (!fromId) return reply(400, { error: lang !== "en" ? "Create or link the English version first." : "Mariska's Cartesia agent is needed as the starting point." }, origin);
     let ins = String(b.instructions || "").trim();
+    if (!ins && name === "jonathanin" && CALL_BLOCKS.jonathanin) ins = withPhoneRules(CALL_BLOCKS.jonathanin.join("\n\n"), "jonathanin"); // built from the version-controlled source
     if (lang !== "en" && ins.length < 200) {
       const src0 = await cartesia("GET", "/v1/agents/" + encodeURIComponent(fromId), V_READ).catch(() => null);
       ins = String(((src0 && (src0.config || (src0.agent && src0.agent.config))) || {}).instructions || "").trim();
@@ -1753,6 +1754,7 @@ export default async (req) => {
       for (const k of ["language", "audio", "model", "tools", "system_tools", "turn", "timezone"]) if (c[k] !== undefined) config[k] = JSON.parse(JSON.stringify(c[k]));
       config.instructions = ins;
       config.initial_message = null;
+      if (name === "jonathanin" && Array.isArray(config.tools)) config.tools = []; // a private consultation line: no booking or calendar tools
       // English agent: keep its own language settings. Spanish = Latin American (es-MX) only; Portuguese = Brazil (pt-BR) only.
       const langTries = lang === "en" ? [config.language || null] : lang === "es" ? [{ primary: "es-MX" }, { primary: "es", additional: [] }, { primary: "es" }] : [{ primary: "pt-BR" }, { primary: "pt", additional: [] }, { primary: "pt" }];
       if (b.voiceId && /^[\w-]{8,80}$/.test(String(b.voiceId))) { config.audio = config.audio || {}; config.audio.output = Object.assign({}, config.audio.output || {}, { voice_id: String(b.voiceId) }); }
