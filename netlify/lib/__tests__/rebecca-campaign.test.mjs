@@ -284,3 +284,10 @@ test("Agents answer Tania directly; Mariska hears about TASKS only (Dec 11), nev
   const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
   assert.ok(/const isTask = askedForTask\(b\.text\);/.test(tm) && /if \(!isTask \|\| b\.voice\) outText = outText\.slice\(0, mTo\.index\)/.test(tm));
 });
+
+test("Eva's mail (inbox, drafts, reply drafts, trash) goes to the business Gmail; calendar and tasks stay on the original bridge", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../team-jobs.mjs", import.meta.url), "utf8");
+  assert.match(src, /export const MAIL_ACTIONS = new Set\(\["inbox", "draft", "reply_draft", "trash"\]\)/);
+  assert.match(src, /if \(MAIL_ACTIONS\.has\(body && body\.action\)\) return callMailScript\(cal, secret, body\);/);
+  for (const calAct of ["agenda", "create", "task"]) assert.ok(!/MAIL_ACTIONS = new Set\([^)]*"/.test(src) || !new RegExp('MAIL_ACTIONS = new Set\\([^)]*"' + calAct + '"').test(src), calAct + " must not move to the mail script");
+});

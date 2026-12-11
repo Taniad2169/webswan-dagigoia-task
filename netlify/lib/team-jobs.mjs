@@ -22,8 +22,13 @@ export async function scriptCall(body) {
   const vs = getStore({ name: "voice-studio", consistency: "strong" });
   const cal = sanitizeCal(await vs.get("calendar", { type: "json" })), secret = await vs.get("cal-secret");
   if (!cal.scriptUrl || !secret) throw new Error("Google isn't connected yet: set up the Calendar Bridge in Voice Studio first.");
+  // Tania, Dec 11 2026: Eva's MAIL (read inbox, drafts, reply drafts, trash) lives in the business Gmail
+  // (thewebswann), not the personal one. Her calendar and tasks stay on the original bridge. callMailScript
+  // falls back to the original bridge by itself when no business-inbox script is set.
+  if (MAIL_ACTIONS.has(body && body.action)) return callMailScript(cal, secret, body);
   return callScript(cal, secret, body);
 }
+export const MAIL_ACTIONS = new Set(["inbox", "draft", "reply_draft", "trash"]);
 
 // Tania, Dec 3 2026: lead/prospect outreach drafts (audit emails, SwanDesk demos) go to her business inbox
 // (thewebswann@gmail.com) instead of her personal one -- same bridge setup, second deployment. Falls back to
