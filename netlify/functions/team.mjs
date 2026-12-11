@@ -1466,7 +1466,10 @@ Pick the ONE finding here that would actually make this specific practice sit up
       // on file, WorkPilot now sends the lead's own details and Rachel's queue is built from them with the standing compliance script
       // (Jonathan appointment, rebuttals, office administrator question) instead of silently doing nothing.
       const snap = b.lead && typeof b.lead === "object" ? b.lead : null;
-      if ((!pkg || !pkg.rachelScript) && !snap) return reply(200, { ok: false, why: pkg ? "this lead didn't go through the lavender stage, so there's no script to schedule" : "no prepared record on file for this lead" }, origin);
+      // Dec 10 2026 (Tania: leads with a Done check never got a Rebecca call and she never knew why): a REFUSED Done now leaves a
+      // lasting note in Mariska's chat (the green dot), not just the toast that disappears from the WorkPilot screen.
+      const refusedNote = async (name, why) => { try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "ceo", text: `⚠️ You marked **${clean(name, 120) || "a lead"}** Done, but Rebecca's call was NOT scheduled: ${clean(why, 300) || "no reason came back"}. Fix that (or tell me and I will), then press Done again.` }]); } catch (e) {} };
+      if ((!pkg || !pkg.rachelScript) && !snap) { const why = pkg ? "this lead didn't go through the lavender stage, so there's no script to schedule" : "no prepared record on file for this lead"; await refusedNote((pkg && pkg.practice) || id, why); return reply(200, { ok: false, why }, origin); }
       const needsSebastien = !pkg || !pkg.rachelScript;
       if (!pkg || !pkg.rachelScript) {
         const em = clean(snap.email, 160);
@@ -1474,6 +1477,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
           rachelScript: fallbackRachelScript({ kind: "compliance", name: clean(snap.contact, 120), email: em }) });
       }
       const r = await scheduleApprovedScript({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: pkg.findings, kind: pkg.kind, emailText: pkg.body, script: pkg.rachelScript, brief: pkg.rachelBrief, wpLeadId: id });
+      if (!(r && r.ok)) await refusedNote(pkg.practice || pkg.contact || pkg.to, (r && (r.why || r.error)) || "the scheduler returned no confirmation");
       // CEO's operating vision, Dec 4, item #4: "Mariska as central notification hub." Tania's own Done click
       // is the moment a grey lead actually moves (email sent, Rachel's call now scheduled) -- previously this
       // reached only Rachel's own chat/WorkPilot's mirror card, never Mariska's chat. Own try/catch so it can

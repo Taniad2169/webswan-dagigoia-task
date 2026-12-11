@@ -234,3 +234,12 @@ test("Kobe writes email-marketing drafts (Dec 10): investigates first, complianc
   const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
   assert.ok(/agent === "linda" \|\| agent === "sdr" \|\| agent === "sentinel"/.test(tm), "Kobe reads pasted websites like Sebastien does");
 });
+
+test("A refused Done click leaves a lasting note in Mariska's chat (Dec 10), not just a toast", () => {
+  const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
+  const a = tm.indexOf('if (b.action === "lead_done_grey")'), z = tm.indexOf('if (b.action === "eva_queue_add")');
+  const blk = tm.slice(a, z);
+  assert.ok(/const refusedNote = async/.test(blk) && /Rebecca's call was NOT scheduled/.test(blk));
+  assert.equal((blk.match(/await refusedNote\(/g) || []).length, 2, "both refusal paths leave a note");
+  assert.ok(/if \(!\(r && r\.ok\)\) await refusedNote/.test(blk));
+});
