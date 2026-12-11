@@ -59,3 +59,13 @@ test("Eva is told about send; the Gmail script has a guarded send_draft", () => 
   const code = scriptCode("secret");
   assert.ok(code.includes("send_draft") && code.includes("hit.length !== 1") && code.includes(".send()"));
 });
+
+test("Eva knows she can make PDFs (the marker format) and is told never to say she can't", () => {
+  const h = actionsHelp("eva");
+  assert.ok(h.includes("===WEBSWAN REPORT===") && h.includes("===END REPORT==="));
+  assert.match(h, /never say you cannot make a PDF/);
+  assert.match(h, /color WebSwan logo and Tania's round photo/);
+  assert.match(h, /EVERY PDF you make, of any kind/);
+  assert.ok(h.includes("FACTS:") && h.includes("SCORE:") && h.includes("Should fix"));
+  assert.doesNotMatch(actionsHelp("kobe"), /WEBSWAN REPORT/);
+});

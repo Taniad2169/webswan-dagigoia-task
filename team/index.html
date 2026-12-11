@@ -834,18 +834,22 @@ function mediaURL(key, type) {
 function parseReport(text) {
   const m = String(text || "").match(/===WEBSWAN REPORT===([\s\S]*?)===END REPORT===/);
   if (!m) return null;
-  let title = "Report", intro = "", sources = [], sections = [], mode = null, cur = null;
+  let title = "Report", subtitle = "", intro = "", sources = [], sections = [], facts = [], score = null, mode = null, cur = null;
   for (const line of m[1].split("\n")) {
     if (/^TITLE:/i.test(line)) { title = line.replace(/^TITLE:\s*/i, "").trim() || title; mode = null; }
+    else if (/^SUBTITLE:/i.test(line)) { subtitle = line.replace(/^SUBTITLE:\s*/i, "").trim(); mode = null; }
     else if (/^INTRO:/i.test(line)) { intro = line.replace(/^INTRO:\s*/i, "").trim(); mode = "intro"; }
+    else if (/^FACTS:/i.test(line)) { mode = "facts"; }
+    else if (/^SCORE:/i.test(line)) { const t = line.replace(/^SCORE:\s*/i, "").split("|"); score = { value: (t[0] || "").trim(), label: (t[1] || "").trim() }; mode = null; }
     else if (/^SECTION:/i.test(line)) { cur = { heading: line.replace(/^SECTION:\s*/i, "").trim(), body: "" }; sections.push(cur); mode = "section"; }
     else if (/^SOURCES:/i.test(line)) { mode = "sources"; }
     else if (mode === "intro") intro += (intro ? "\n" : "") + line;
+    else if (mode === "facts") { const t = line.replace(/^-\s*/, "").split("|"); if ((t[0] || "").trim() && (t[1] || "").trim()) facts.push({ label: t[0].trim(), value: t.slice(1).join("|").trim() }); }
     else if (mode === "section" && cur) cur.body += (cur.body ? "\n" : "") + line;
     else if (mode === "sources") { const t = line.replace(/^-\s*/, "").trim(); if (t) { const p = t.split("|"); sources.push({ url: (p[0] || "").trim(), label: (p[1] || p[0] || "").trim() }); } }
   }
   sections.forEach((s) => s.body = s.body.trim());
-  return { title, intro: intro.trim(), sections, sources, raw: m[0] };
+  return { title, subtitle, intro: intro.trim(), facts, score, sections, sources, raw: m[0] };
 }
 let JSPDF_READY = null;
 function loadJsPDF() {
@@ -859,15 +863,30 @@ function loadJsPDF() {
   });
   return JSPDF_READY;
 }
-let LOGO_INFO = null;
+let LOGO_INFO = null, PHOTO_INFO = null;
+async function imgToCanvasInfo(url, circle) {
+  const blob = await (await fetch(url)).blob();
+  const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("image failed to load: " + url)); im.src = URL.createObjectURL(blob); });
+  const canvas = document.createElement("canvas");
+  if (circle) {
+    const d = Math.min(img.naturalWidth, img.naturalHeight), out = 300; canvas.width = out; canvas.height = out;
+    const c = canvas.getContext("2d"); c.beginPath(); c.arc(out / 2, out / 2, out / 2, 0, Math.PI * 2); c.closePath(); c.clip();
+    c.drawImage(img, (img.naturalWidth - d) / 2, (img.naturalHeight - d) / 2, d, d, 0, 0, out, out);
+    return { dataUrl: canvas.toDataURL("image/png"), w: out, h: out };
+  }
+  canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  return { dataUrl: canvas.toDataURL("image/png"), w: img.naturalWidth, h: img.naturalHeight };
+}
 async function logoInfo() {
   if (LOGO_INFO) return LOGO_INFO;
-  const blob = await (await fetch("img/webswan-logo.webp")).blob();
-  const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("logo image failed to load")); im.src = URL.createObjectURL(blob); });
-  const canvas = document.createElement("canvas"); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-  canvas.getContext("2d").drawImage(img, 0, 0);
-  LOGO_INFO = { dataUrl: canvas.toDataURL("image/png"), w: img.naturalWidth, h: img.naturalHeight };
+  try { LOGO_INFO = await imgToCanvasInfo("img/ws-logo.png"); } catch (e) { LOGO_INFO = await imgToCanvasInfo("img/webswan-logo.webp"); }
   return LOGO_INFO;
+}
+async function photoInfo() {
+  if (PHOTO_INFO) return PHOTO_INFO;
+  PHOTO_INFO = await imgToCanvasInfo("img/tania-ceo.jpg", true);
+  return PHOTO_INFO;
 }
 function wrapText(doc, text, x, y, maxW, lh) {
   const lines = doc.splitTextToSize(String(text || ""), maxW);
@@ -879,37 +898,126 @@ function ensureRoom(doc, y, need) {
   if (y + need > H - 50) { doc.addPage(); return 56; }
   return y;
 }
+// Tania, Dec 11 2026: every Eva PDF uses the layout, structure and colors of her Patrick J. Giles audit report:
+// bright blue header band (#1182f0) with the color WebSwan logo in a white box on the left, her round photo on the
+// right and the title centered in white; light info cards, an amber score pill, a bordered callout, findings with
+// a "Should fix" pill, a dashed call-to-action box, and the soft blue frame (#6ca1d4) down both sides of every page.
+const PDF_C = { blue: [17, 130, 240], soft: [108, 161, 212], card: [244, 248, 253], ink: [31, 41, 55], body: [55, 65, 81], mute: [107, 114, 128], amber: [179, 100, 0], amberBg: [255, 241, 214] };
+function pdfPill(doc, text, x, y) {
+  const t = String(text || "").trim(); if (!t) return 0;
+  const low = /^(low|good|ok|pass)/i.test(t), high = /^(high|critical|severe|must|urgent)/i.test(t);
+  const bg = low ? [220, 252, 231] : high ? [254, 226, 226] : PDF_C.amberBg, fg = low ? [22, 101, 52] : high ? [180, 35, 24] : PDF_C.amber;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+  const w = doc.getTextWidth(t) + 14;
+  doc.setFillColor(...bg); doc.roundedRect(x, y - 10, w, 14, 7, 7, "F");
+  doc.setTextColor(...fg); doc.text(t, x + 7, y); return w;
+}
 async function buildReportPDF(rep) {
   await loadJsPDF();
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "letter" });
-  const W = doc.internal.pageSize.getWidth(), M = 54; let y = 50;
-  try { const logo = await logoInfo(); const lw = 110, lh = lw * (logo.h / logo.w); doc.addImage(logo.dataUrl, "PNG", M, y, lw, lh); } catch (e) {}
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(120);
-  doc.text("The WebSwan", W - M, y + 14, { align: "right" });
-  y += 60;
-  doc.setDrawColor(220); doc.line(M, y, W - M, y); y += 28;
-  doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.setFontSize(19);
-  y = wrapText(doc, rep.title, M, y, W - M * 2, 24) + 8;
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(140);
-  doc.text("Prepared by Eva · " + new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }), M, y); y += 22;
-  if (rep.intro) { doc.setFontSize(11); doc.setTextColor(60); y = wrapText(doc, rep.intro, M, y, W - M * 2, 15) + 14; }
+  const W = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight(), M = 54, CW = W - M * 2;
+  const dateStr = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  // ---- header band ----
+  doc.setFont("helvetica", "bold"); doc.setFontSize(19);
+  const tLines = doc.splitTextToSize(rep.title, 320).slice(0, 3);
+  const bandH = Math.max(132, 76 + tLines.length * 23 + 30);
+  doc.setFillColor(...PDF_C.blue); doc.rect(29, 0, W - 58, bandH, "F");
+  doc.setFillColor(...PDF_C.soft); doc.rect(29, bandH, W - 58, 3, "F");
+  try { const logo = await logoInfo(); doc.setFillColor(255, 255, 255); doc.roundedRect(44, 32, 98, 58, 9, 9, "F"); const lw = 86, lh = lw * (logo.h / logo.w); doc.addImage(logo.dataUrl, "PNG", 50, 32 + (58 - lh) / 2, lw, lh); } catch (e) {}
+  try { const ph = await photoInfo(); doc.setFillColor(255, 255, 255); doc.circle(W - 44 - 38, 32 + 38, 38, "F"); doc.addImage(ph.dataUrl, "PNG", W - 44 - 38 * 2 + 4, 32 + 4, 68, 68); } catch (e) {}
+  const cx = W / 2;
+  doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("WebSwan Digital Solutions", cx, 44, { align: "center" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text("powered by The WebSwan", cx, 57, { align: "center" });
+  doc.setFont("helvetica", "bold"); doc.setFontSize(19); doc.text(tLines, cx, 82, { align: "center", lineHeightFactor: 1.2 });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.text(rep.subtitle || ("Generated " + dateStr), cx, 82 + tLines.length * 23 + 4, { align: "center" });
+  let y = bandH + 30;
+  // ---- callout (intro) ----
+  if (rep.intro) {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+    const il = doc.splitTextToSize(rep.intro.replace(/\*\*/g, ""), CW - 28), h = il.length * 15 + 20;
+    y = ensureRoom(doc, y, h + 10);
+    doc.setFillColor(...PDF_C.card); doc.setDrawColor(...PDF_C.blue); doc.setLineWidth(1.4); doc.roundedRect(M, y, CW, h, 8, 8, "FD"); doc.setLineWidth(0.2);
+    doc.setTextColor(...PDF_C.ink); doc.text(il, M + 14, y + 20, { lineHeightFactor: 1.35 }); y += h + 16;
+  }
+  // ---- info cards (facts + score) ----
+  const cards = rep.facts.slice(0, 9).map((f) => ({ kind: "f", label: f.label, value: f.value }));
+  if (rep.score && rep.score.value) cards.push({ kind: "s", label: "WEBSITE SCORE", value: rep.score.value, risk: rep.score.label });
+  const gap = 10, cw = (CW - gap * 2) / 3;
+  for (let i = 0; i < cards.length; i += 3) {
+    y = ensureRoom(doc, y, 64);
+    const row = cards.slice(i, i + 3), rh = 50;
+    row.forEach((c, k) => {
+      const x = M + k * (cw + gap);
+      doc.setFillColor(...PDF_C.card); doc.roundedRect(x, y, cw, rh, 7, 7, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...PDF_C.mute); doc.text(String(c.label).toUpperCase(), x + 10, y + 15);
+      if (c.kind === "s") {
+        const m = String(c.value).match(/^(\d+)\s*(\/\s*\d+)?/);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...PDF_C.amber); const big = m ? m[1] : c.value; doc.text(big, x + 10, y + 38);
+        const bw = doc.getTextWidth(big); doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...PDF_C.mute); if (m && m[2]) doc.text(m[2].replace(/\s/g, ""), x + 12 + bw, y + 38);
+        if (c.risk) pdfPill(doc, c.risk, x + 66, y + 37);
+      } else {
+        const vv = String(c.value), vfs = vv.length <= 24 ? 10 : vv.length <= 31 ? 8.5 : 8;
+        doc.setFont("helvetica", "normal"); doc.setFontSize(vfs); doc.setTextColor(...PDF_C.ink);
+        doc.text(doc.splitTextToSize(vv, cw - 20).slice(0, 2), x + 10, y + 30, { lineHeightFactor: 1.15 });
+      }
+    });
+    y += rh + 10;
+  }
+  if (cards.length) y += 18;
+  // ---- sections (findings) ----
+  const LABEL = /^(what we found[^:]{0,60}|how to fix|why it matters|what to do|recommendation|next steps?|risk|summary|note)\s*:/i;
   for (const sec of rep.sections) {
-    y = ensureRoom(doc, y, 60);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(20);
-    y = wrapText(doc, sec.heading, M, y, W - M * 2, 17) + 6;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(50);
-    for (const para of sec.body.split(/\n{2,}/).filter(Boolean)) { y = ensureRoom(doc, y, 40); y = wrapText(doc, para, M, y, W - M * 2, 15) + 10; }
-    y += 6;
+    y = ensureRoom(doc, y, 70);
+    const hm = String(sec.heading).match(/^(.*?)\s*\[([^\]]{1,24})\]\s*$/), htxt = (hm ? hm[1] : sec.heading).replace(/\*\*/g, ""), tag = hm ? hm[2] : "";
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...PDF_C.ink);
+    const hl = doc.splitTextToSize(htxt, CW - 90); doc.text(hl, M, y); const hw = doc.getTextWidth(hl[hl.length - 1]);
+    if (tag) pdfPill(doc, tag, M + hw + 10, y - 1);
+    y += hl.length * 17 + 4;
+    for (const para of sec.body.split(/\n{2,}/).filter(Boolean)) {
+      for (const ln of para.split("\n")) {
+        const t = ln.trim(); if (!t) continue; y = ensureRoom(doc, y, 34);
+        if (/^>\s?/.test(t)) {
+          const txt = t.replace(/^>\s?/, "").replace(/\*\*/g, ""), link = (txt.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/) || []);
+          const plain = txt.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1");
+          doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+          const bl = doc.splitTextToSize(plain, CW - 28), bh = bl.length * 14 + 16; y = ensureRoom(doc, y, bh + 8);
+          doc.setDrawColor(...PDF_C.blue); doc.setLineWidth(0.9); doc.setLineDashPattern([2.5, 2.5], 0); doc.roundedRect(M + 6, y, CW - 6, bh, 6, 6, "S"); doc.setLineDashPattern([], 0); doc.setLineWidth(0.2);
+          doc.setTextColor(...PDF_C.body); doc.text(bl, M + 18, y + 17, { lineHeightFactor: 1.3 }); if (link[2]) doc.link(M + 6, y, CW - 6, bh, { url: link[2] });
+          y += bh + 10; continue;
+        }
+        const bullet = /^[-*•]\s+/.test(t), body = t.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1"), x0 = bullet ? M + 16 : M;
+        doc.setFontSize(10.5);
+        const lm = !bullet && body.match(LABEL);
+        if (bullet) { doc.setFillColor(...PDF_C.ink); doc.circle(M + 6, y - 3.5, 1.8, "F"); }
+        if (lm) {
+          const lab = lm[0].replace(/\s*:$/, ":") + " "; doc.setFont("helvetica", "bold"); doc.setTextColor(...PDF_C.ink); doc.text(lab, x0, y); const lw2 = doc.getTextWidth(lab);
+          doc.setFont("helvetica", "normal"); doc.setTextColor(...PDF_C.body);
+          const rest = body.slice(lm[0].length).trim(), rl = doc.splitTextToSize(rest, CW - lw2 - (x0 - M));
+          if (rest) { doc.text(rl[0] || "", x0 + lw2, y); y += 15; for (const r2 of rl.slice(1)) { y = ensureRoom(doc, y, 15); doc.text(r2, x0, y); y += 15; } } else y += 15;
+        } else {
+          doc.setFont("helvetica", "normal"); doc.setTextColor(...PDF_C.body);
+          for (const r2 of doc.splitTextToSize(body, CW - (x0 - M))) { y = ensureRoom(doc, y, 15); doc.text(r2, x0, y); y += 15; }
+        }
+        y += bullet ? 2 : 6;
+      }
+      y += 4;
+    }
+    y += 10;
   }
   if (rep.sources.length) {
     y = ensureRoom(doc, y, 60);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(20); doc.text("Sources", M, y); y += 18;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(40, 80, 180);
-    for (const s of rep.sources) { y = ensureRoom(doc, y, 30); doc.textWithLink("• " + (s.label || s.url), M, y, { url: s.url }); y += 15; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13.5); doc.setTextColor(...PDF_C.blue); doc.text("Sources", M, y); y += 6;
+    doc.setDrawColor(...PDF_C.soft); doc.setLineWidth(1); doc.line(M, y, W - M, y); doc.setLineWidth(0.2); y += 16;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(...PDF_C.blue);
+    for (const src of rep.sources) { y = ensureRoom(doc, y, 30); doc.textWithLink("• " + (src.label || src.url), M, y, { url: src.url }); y += 15; }
   }
+  // ---- soft blue frame down both sides + page numbers on every page ----
   const pages = doc.internal.getNumberOfPages();
-  for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(160); doc.text("Page " + p + " of " + pages, W - M, doc.internal.pageSize.getHeight() - 24, { align: "right" }); }
+  for (let p = 1; p <= pages; p++) {
+    doc.setPage(p); doc.setFillColor(...PDF_C.soft); doc.rect(26, 0, 3, PH, "F"); doc.rect(W - 29, 0, 3, PH, "F");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(160); doc.text("Page " + p + " of " + pages, W - M, PH - 24, { align: "right" });
+  }
   return doc.output("blob");
 }
 function fillReports() {
