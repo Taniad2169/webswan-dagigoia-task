@@ -279,10 +279,10 @@ test("Agents answer Tania directly; Mariska hears about TASKS only (Dec 11), nev
   const { AGENTS } = await import("../team.mjs");
   for (const k of Object.keys(AGENTS)) {
     const sys = AGENTS[k].system || "";
-    if (/REPORT TO MARISKA/.test(sys)) { assert.match(sys, /ON TASKS, NEVER ON CONVERSATION/, k); assert.ok(!/REPORT TO MARISKA, EVERY TIME/.test(sys), k + " still has the old always-report rule"); }
+    if (/REPORT TO MARISKA/.test(sys)) { assert.match(sys, /ONLY WHEN TANIA NAMES HER, NEVER ON CONVERSATION OR ORDINARY TASKS/, k); assert.ok(!/REPORT TO MARISKA, EVERY TIME/.test(sys) && !/ON TASKS, NEVER ON CONVERSATION/.test(sys), k + " still has an older report-to-Mariska rule"); }
   }
   const tm = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
-  assert.ok(/const isTask = askedForTask\(b\.text\);/.test(tm) && /if \(!isTask \|\| b\.voice\) outText = outText\.slice\(0, mTo\.index\)/.test(tm));
+  assert.ok(/const isTask = askedForTask\(b\.text\) && \/\\bmariska\\b\/i\.test\(String\(b\.text \|\| ""\)\);/.test(tm) && /if \(!isTask \|\| b\.voice\) outText = outText\.slice\(0, mTo\.index\)/.test(tm));
 });
 
 test("Eva's mail (inbox, drafts, reply drafts, trash) goes to the business Gmail; calendar and tasks stay on the original bridge", async () => {

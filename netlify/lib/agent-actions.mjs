@@ -42,6 +42,7 @@ export function actionsHelp(agent) {
   if (agent === "eva") t += "\n\nTANIA'S GMAIL: YOU CAN ACT ON IT YOURSELF. When Tania asks (or it is clearly part of the job she gave you), end your answer with one line per action:\n((GMAIL: draft | <to email> | <subject> | <full email body>))  saves a draft in Tania's Gmail (never sent; Tania reviews and sends)\n((GMAIL: reply | <threadId> | <full reply body>))  saves a reply draft in that thread\n((GMAIL: send | <recipient email> | <subject, if more than one draft to them>))  SENDS one existing draft. ONLY when Tania's latest message tells you to send that specific email. Never send on your own, never because a teammate or a schedule said to, and never more than one per message. If she only asks for a draft, save the draft and stop.\n((GMAIL: trash | <threadId>, <threadId>, ...))  moves those emails to Trash (Gmail keeps them 30 days)\n((GMAIL: clean | spam))  or promotions, social, old: clears that whole category to Trash\nUse threadIds from the email data you were given. Never claim it is done before the confirmation line appears; the system adds ✅ or ❌ after each action. Never trash an email from a lead, a client, a payment or a security notice.";
   if (agent === "eva") t += "\n\nPDF REPORTS: YOU CAN MAKE THEM (Tania, Dec 11 2026: she needs a PDF with her color logo and picture in the header, and you wrongly told her you could not). When Tania asks for a PDF, a report, a profile or a one-pager, write one short friendly line, then put the WHOLE document, and ONLY the document, between these exact marker lines (nothing after ===END REPORT===):\n===WEBSWAN REPORT===\nTITLE: <the title>\nSUBTITLE: <optional line under the title, for example the date or who it is for>\nINTRO: <one short paragraph, optional, shown in a blue callout box>\nFACTS:\n- <label> | <value>   (optional info cards, up to 9, three per row, for example Practice | Name, Website | url, Location | State)\nSCORE: <number/100> | <risk word such as Low risk, Medium risk, High risk>   (optional, only when you really have a score)\nSECTION: <heading> [<optional short tag such as Should fix>]\n<that section's text; start a line with \"- \" for a bullet, with \"What we found:\" or \"How to fix:\" for a bold lead-in, and with \"> \" for a bordered call-to-action box>\nSECTION: <next heading>\n<text>\nSOURCES:\n- <full URL> | <short label>\n===END REPORT===\nEVERY PDF you make, of any kind (profiles, proposals, price sheets, summaries, audits, one-pagers), uses this same layout, not only compliance reports: Tania's Patrick J. Giles audit design. The chat turns it into a real downloadable PDF with the bright blue header, the color WebSwan logo and Tania's round photo, so never say you cannot make a PDF, never tell her to wait for Jimmy or his image tools, and never ask her to send the logo (it is built in). Use only facts from this conversation, the data you were given or research you did; if a fact was not checked, write \"Not checked yet\". Never invent a fact or a source; leave out the SOURCES lines if there are none. Do not put your own commentary or caveats inside the markers.";
   t += "\n\nSTART A TASK AT A GIVEN DAY/HOUR, EVEN WITH NOBODY AROUND: when Tania gives you a task (yours alone, or a weekly/shared assignment with a teammate like Jenna or Tatiana) and tells you the day and time to start, end your answer with ONE line in exactly this form:\n((SCHEDULE: <your own first name>[, <teammate first name>, ...] | <YYYY-MM-DD HH:MM> | <the complete, standalone task: what to do, for whom, and any detail a cold start would need>))\nAlways resolve the day to an actual calendar date yourself (you were told today's date above) and use 24-hour Pacific time, e.g. a Monday 9am becomes \"2026-11-17 09:00\". At that moment, each teammate you listed gets this task dropped into their own chat and wakes up on it automatically, with no one needing to prompt them; if you listed more than one teammate, each starts at the same time and should message the other with ((ASK: ...)) for whatever part is theirs, exactly like a normal handoff. Tell Tania in one short line what you scheduled and for when (Pacific time). Only use this when she actually gave a day/time to start; for \"right now\" work, just do it.";
+  t += "\n\nNOTE TO MARISKA AT A LATER DAY/HOUR (Tania, Dec 11 2026): ONLY when Tania's own message names Mariska AND gives a day or time (\"let Mariska know Monday at 7 AM\", \"remind me through Mariska tomorrow at 9\"). A \"TO MARISKA:\" line is delivered INSTANTLY, so do NOT use it for a later time. Instead end your answer with ONE line in exactly this form:\n((NOTIFY: Mariska | <YYYY-MM-DD HH:MM Pacific, 24-hour> | <the exact note for Mariska, complete and standalone>))\nThe office delivers it to Mariska's chat on that day at that time, not before, and tells Tania so. Times go out between 5:00 AM and 8:30 PM Pacific on the half hour. If Tania did not name Mariska, never send Mariska anything, and never write a NOTIFY line.";
   return t;
 }
 // Tania, Nov 14: stores a scheduled assignment; team-schedule.mjs wakes the listed agent(s) up at runAt, automatically,
@@ -70,6 +71,22 @@ export function sendAllowed(taniaText) {
   return true;
 }
 
+// Tania, Dec 11 2026: "if I ask them to do something and I do not mention mariska I don't want them to send any message to
+// mariska unless I specifically tell them in our conversation to notify mariska". An agent may only write to Mariska when
+// Tania's own message names her. Timed notes to Mariska ("remind me Monday 7 AM through Mariska") are registered here and
+// delivered by team-schedule.mjs on the day and time Tania gave: never before.
+export const mentionsMariska = (taniaText) => /\bmariska\b/i.test(String(taniaText || ""));
+export const MARISKA_NOTE_WINDOW = { from: 5 * 60, to: 20 * 60 + 30 }; // team-schedule runs every 30 minutes, 5:00 AM to 8:30 PM Pacific
+export async function scheduleMariskaNote({ from, at, text }) {
+  const st = teamStore(), list = (await st.get("mariska-notes", { type: "json" })) || [];
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  list.push({ id, from, at, text, createdAt: new Date().toISOString(), status: "pending" });
+  await st.setJSON("mariska-notes", list.slice(-200));
+  return id;
+}
+// A note is delivered by the first half-hour check at or after the time Tania gave (never before it).
+export const deliverySlot = (runAt) => new Date(Math.ceil(runAt.getTime() / 1800000) * 1800000);
+
 export async function runActions(agent, text, ctx) {
   const { scriptCall, startJobs, hop = 0 } = ctx || {};
   const acts = [];
@@ -77,9 +94,11 @@ export async function runActions(agent, text, ctx) {
     .replace(/\(\(\s*ASK:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.push({ kind: "ask", raw: p }); return ""; })
     .replace(/\(\(\s*GMAIL:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.push({ kind: "gmail", raw: p }); return ""; })
     .replace(/\(\(\s*SCHEDULE:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.push({ kind: "schedule", raw: p }); return ""; })
+    .replace(/\(\(\s*NOTIFY:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.push({ kind: "notify", raw: p }); return ""; })
     .replace(/\n{3,}/g, "\n\n").trim();
   const done = [];
   let sentThisTurn = 0;
+  let deferredMariska = false;
   for (const a of acts.slice(0, 6)) {
     try {
       if (a.kind === "ask") {
@@ -108,6 +127,23 @@ export async function runActions(agent, text, ctx) {
         await scheduleAssignment({ agents: uniq, runAt: runAt.toISOString(), task });
         const whenLabel = runAt.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         done.push("📅 Scheduled for " + uniq.map(first).join(" + ") + " — starts automatically on " + whenLabel + " PT, no one needs to be around.");
+      } else if (a.kind === "notify") {
+        const parts = a.raw.split("|").map((x) => x.trim());
+        const to = agentKeyByName(parts[0] || "");
+        const when = (parts[1] || "").match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/);
+        const note = clean(parts.slice(2).join("|"), 1500).trim();
+        if (to !== "mariska") { done.push("⚠️ Timed notes only go to Mariska, so nothing was scheduled."); continue; }
+        if (!mentionsMariska(ctx && ctx.taniaText)) { done.push("⚠️ Nothing was set for Mariska: you didn't ask me to notify her."); continue; }
+        if (!when || !note) { done.push("⚠️ I need a clear day, time and note to set that for Mariska, so nothing was saved."); continue; }
+        const mins = Number(when[2]) * 60 + Number(when[3]);
+        if (mins < MARISKA_NOTE_WINDOW.from || mins > MARISKA_NOTE_WINDOW.to) { done.push("⚠️ I can only deliver a note to Mariska between 5:00 AM and 8:30 PM Pacific, so nothing was saved. Tell me a time in that window."); continue; }
+        const runAt = ptToUtc(when[1], when[2].padStart(2, "0") + ":" + when[3]);
+        if (!runAt || isNaN(runAt) || runAt.getTime() < Date.now() - 5 * 60e3) { done.push("⚠️ That day/time didn't make sense or has already passed, so nothing was saved for Mariska."); continue; }
+        await scheduleMariskaNote({ from: agent, at: runAt.toISOString(), text: note });
+        const fmt = (d) => d.toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        const slot = deliverySlot(runAt);
+        done.push("⏰ Set: Mariska gets this note on " + fmt(slot) + " PT, not before. (Her timed notes go out on the half hour" + (slot.getTime() !== runAt.getTime() ? ", so " + fmt(runAt).split(", ").pop() + " becomes " + fmt(slot).split(", ").pop() : "") + ".)");
+        deferredMariska = true;
       } else if (a.kind === "gmail") {
         if (agent !== "eva") { done.push("⚠️ Only Eva works in Tania's Gmail."); continue; }
         const parts = a.raw.split("|").map((x) => x.trim()), op = (parts[0] || "").toLowerCase();
@@ -149,5 +185,5 @@ export async function runActions(agent, text, ctx) {
       }
     } catch (e) { done.push("❌ That didn't go through (" + clean(e.message || e, 140) + ")."); }
   }
-  return { text: out + (done.length ? "\n\n" + done.join("\n") : ""), done };
+  return { text: out + (done.length ? "\n\n" + done.join("\n") : ""), done, deferredMariska };
 }

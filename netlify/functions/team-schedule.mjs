@@ -32,6 +32,18 @@ export default async () => {
       await st.setJSON("tania-reminders", rem.slice(-300));
     }
   } catch (e) {}
+  // Tania, Dec 11 2026: a timed note an agent registered at her request ("let Mariska know Monday at 7 AM"). It lands in Mariska's chat
+  // (her green dot) on the first half-hour check AT or AFTER the time Tania gave -- never before it, and each note only once.
+  let mNotes = 0;
+  try {
+    const notes = (await st.get("mariska-notes", { type: "json" })) || [];
+    const dueN = notes.filter((n) => n.status === "pending" && Date.parse(n.at) <= Date.now());
+    for (const n of dueN) {
+      await addMessages("mariska", [{ role: "user", kind: "handoff", from: n.from, text: "📨 From " + first(n.from) + " (the timed note Tania asked for):\n\n" + n.text }]);
+      n.status = "sent"; n.sentAt = new Date().toISOString(); mNotes++;
+    }
+    if (dueN.length) await st.setJSON("mariska-notes", notes.slice(-200));
+  } catch (e) {}
   // Tania, Nov 17: Sebastien reviews Jenna every Friday afternoon (she never dials Fridays), and before each of Jenna's calling
   // windows her team preps her (Jonathan only joins when the leads are compliance calls). Each runs once, in the background.
   let routines = "";
@@ -58,7 +70,7 @@ export default async () => {
   const list = (await st.get("team-assignments", { type: "json" })) || [];
   const now = Date.now();
   const due = list.filter((a) => a.status === "pending" && Date.parse(a.runAt) <= now);
-  if (!due.length) return new Response("nothing due; reminders sent: " + reminded + "; scripts cleared: " + scriptSweep.cleared + ";" + routines);
+  if (!due.length) return new Response("nothing due; reminders sent: " + reminded + "; Mariska notes: " + mNotes + "; scripts cleared: " + scriptSweep.cleared + ";" + routines);
   for (const a of due) {
     a.status = "dispatched"; a.dispatchedAt = new Date().toISOString();
     const mates = (a.agents || []).filter((k) => AGENTS[k]);

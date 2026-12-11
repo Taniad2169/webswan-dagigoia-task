@@ -462,6 +462,19 @@ async function openAgent(k) {
   // Same race the other way round: two quick switches could land the first agent's history in the second chat.
   try { const h = (await api({ action: "history", agent: k })).messages || []; if (cur !== k) return; msgs = h; } catch (e) { if (cur !== k) return; msgs = []; toast(e.message); }
   drawMsgs(); if (k === "eva" && pendingDraft) draftPanel(pendingDraft);
+  landAtLastMessage(k);
+}
+// Tania, Dec 11 2026: "anytime I click on one of the agents I have to scroll up to the field to write a message to them -- I need to
+// land exactly at their last message to me, close to the chat field". The chat box is scrolled to its newest message, and the PAGE is
+// scrolled so the last message and the message field are both on screen. It repeats for a moment because pictures, cards and reports
+// fill in after the history loads and push things around; any scroll, tap or key by Tania stops it at once so it never fights her.
+let _landTok = 0;
+["wheel", "touchstart", "keydown", "mousedown"].forEach((ev) => window.addEventListener(ev, () => { _landTok++; }, { passive: true, capture: true }));
+function landAtLastMessage(k) {
+  const m = $("msgs"), f = $("form"); if (!m || !f) return;
+  const tok = ++_landTok;
+  const go = () => { if (tok !== _landTok || cur !== k || findQ) return; m.scrollTop = m.scrollHeight; f.scrollIntoView({ block: "end", inline: "nearest" }); };
+  go(); requestAnimationFrame(go); [120, 400, 900, 1800].forEach((ms) => setTimeout(go, ms));
 }
 function showList() { document.querySelector(".app").classList.remove("chat"); }
 // 📎 Attachments: PDF (pdf.js), Word .docx (mammoth), text files, pictures (resized, read by Gemini on the server)
