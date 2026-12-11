@@ -1,5 +1,6 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
+import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
@@ -1860,6 +1861,11 @@ AGENTS.linda.system += AUDIT_KNOWLEDGE;
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
+
+// Tania, Dec 11 2026: ad-creation method from the Zeely page she pasted -- Kobe (email/outreach), Sentinel (team brain) and Gips (graphics/content).
+AGENTS.gips.system += ZEELY_AD_BRIEF;
+AGENTS.sdr.system += ZEELY_AD_BRIEF;
+AGENTS.sentinel.system += ZEELY_AD_BRIEF;
 
 // Claudie Boo (CTO) and Sentinel (Sentinel DIY's own AI) both carry the Durable competitor brief Tania fed them, Dec 6 2026.
 AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
