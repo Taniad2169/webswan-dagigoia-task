@@ -261,3 +261,13 @@ test("Social media lives in GIPS's chat (Dec 10): jobs report to Gips, buttons +
   const { AGENTS } = await import("../team.mjs");
   assert.match(AGENTS.gips.system, /SOCIAL MEDIA MANAGER/); assert.match(AGENTS.gips.system, /never claim you drew something yourself/);
 });
+
+test("Rebecca's finished calls also report to Mariska (Dec 10), and the schedule stays off until Tania OKs the cost", async () => {
+  const src = fs.readFileSync(new URL("../../functions/rebecca-after-call.mjs", import.meta.url), "utf8");
+  assert.equal((src.match(/await tellMariska\(/g) || []).length, 3, "no-conversation, booked and talked-but-not-booked all report");
+  assert.ok(/export const config = \{\};/.test(src), "still no schedule: enabling it needs Tania's yes on the weekly cost");
+  const { mariskaLine } = await import("../../functions/rebecca-after-call.mjs");
+  assert.match(mariskaLine({ business: "Dr. A", phone: "(555) 010-1234", campaign: "C", kind: "booked", withWhom: "Jonathan", when: "Fri 2 PM PT", email: "a@b.co" }), /appointment BOOKED with Jonathan for Fri 2 PM PT/);
+  assert.match(mariskaLine({ phone: "(555) 010-1234", campaign: "C", kind: "talked" }), /no confirmed appointment yet/);
+  assert.match(mariskaLine({ business: "Dr. A", campaign: "C", kind: "voicemail (no message left)" }), /no conversation/);
+});

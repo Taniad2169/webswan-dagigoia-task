@@ -7,7 +7,9 @@
 // Tania, Dec 7 2026: LIVE now, on a deliberately modest schedule (see config below -- hourly, 14:00-23:00 UTC,
 // Mon-Sat = 60 runs/week; the earlier 576/week proposal was NOT used). Rebecca is Tania's on-demand floating caller
 // and appointment setter, so her call reports go to Rebecca's OWN desk in the AI Office (chat key "rebecca", the same
-// pattern Rachel's follow-up reports use for "rachel") -- never to Mariska, who is Tania's text-chat assistant only.
+// pattern Rachel's follow-up reports use for "rachel").
+// Dec 10 2026, Tania: "the 2 of them [Rebecca and Jonathan] report to Mariska like the others" -- so every finished call now ALSO leaves ONE
+// short line in Mariska's chat (the green dot), the same notification-hub pattern Jonathan and the voice tools already use.
 // This function can NOT place a call: it only reads finished calls from Cartesia, reads the bookings list, makes one
 // short AI summary per finished conversation, and writes a chat notification. It writes NOTHING to WorkPilot --
 // ai-calls-workpilot.mjs already files every Rebecca call there (summary, outcome, email), so a second WorkPilot note
@@ -24,6 +26,15 @@ const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
 const d10 = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 const pretty = (p) => { const d = d10(p); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(p || "unknown"); };
 const ptDate = (iso) => { try { return new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT"; } catch (e) { return "soon"; } };
+
+// One short line for Mariska per finished call. Own try/catch: a missed line must never stop the real report below.
+export const mariskaLine = ({ business, phone, campaign, kind, withWhom, when, email }) => {
+  const who = business || phone || "a prospect";
+  if (kind === "booked") return `📨 From Rebecca (automatic): **${who}** -- appointment BOOKED with ${withWhom || "Tania"}${when ? " for " + when : ""}.${email ? " Email: " + email + "." : ""} (${campaign})`;
+  if (kind === "talked") return `📨 From Rebecca (automatic): spoke with **${who}** -- no confirmed appointment yet.${email ? " Email: " + email + "." : ""} Her full notes are on Rebecca's desk. (${campaign})`;
+  return `📨 From Rebecca (automatic): **${who}** -- no conversation (${kind}). (${campaign})`;
+};
+async function tellMariska(args) { try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rebecca", text: mariskaLine(args) }]); } catch (e) {} }
 
 export default async () => {
   if (!process.env.CARTESIA_API_KEY) return new Response("no key");
@@ -66,6 +77,7 @@ export default async () => {
     if (!said.trim()) {
       const outcome = /voicemail/i.test(reason) ? "voicemail (no message left)" : "no answer (" + (reason || "no answer") + ")";
       try { await addMessages("rebecca", [{ role: "agent", kind: "rebecca_report", text: "## 📞 Call report (no conversation)\n" + (lead ? (lead.business || lead.name) : pretty(phone)) + " · " + pretty(phone) + "\n" + campaignLabel + "\n📵 " + outcome }]); } catch (e) {}
+      await tellMariska({ business: lead ? (lead.business || lead.name) : "", phone: pretty(phone), campaign: campaignLabel, kind: outcome });
       continue;
     }
 
@@ -107,6 +119,7 @@ export default async () => {
           (questions ? "\n**Questions asked:** " + questions : "") +
           "\n\nFull call recording and transcript are in Voice Studio under Rebecca's calls (WorkPilot already has the call record)." }]);
       } catch (e) {}
+      await tellMariska({ business: lead ? (lead.business || lead.name) : "", phone: pretty(phone), campaign: campaignLabel, kind: "booked", withWhom, when: ptDate(confirmed.start), email: emailCaptured });
     } else {
       try {
         await addMessages("rebecca", [{ role: "agent", kind: "rebecca_report", text:
@@ -117,6 +130,7 @@ export default async () => {
           (objections ? "\n**Objections raised:** " + objections : "") +
           (questions ? "\n**Questions asked:** " + questions : "") }]);
       } catch (e) {}
+      await tellMariska({ business: lead ? (lead.business || lead.name) : "", phone: pretty(phone), campaign: campaignLabel, kind: "talked", email: emailCaptured });
     }
   }
 

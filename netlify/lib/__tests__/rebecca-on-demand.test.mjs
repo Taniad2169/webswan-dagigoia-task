@@ -97,11 +97,11 @@ test("rachel-followups.mjs: the scheduled run no longer dials anything", () => {
   assert.match(src, /export async function rachelAllDoneReport/);
 });
 
-test("rebecca-after-call.mjs: ON HOLD (no schedule), reports to her own desk, never to Mariska, cannot dial or double-file in WorkPilot", () => {
+test("rebecca-after-call.mjs: ON HOLD (no schedule), reports to her own desk AND (Tania, Dec 10) a short line to Mariska, cannot dial or double-file in WorkPilot", () => {
   const src = read("../../functions/rebecca-after-call.mjs");
   assert.match(src, /export const config = \{\};/);
   assert.doesNotMatch(src, /^export const config = \{ schedule/m);
-  assert.doesNotMatch(src, /addMessages\("mariska"/);
+  assert.match(src, /addMessages\("mariska"/); // Dec 10 2026: "the 2 of them report to Mariska like the others" -- supersedes the Dec 7 rule
   assert.match(src, /addMessages\("rebecca"/);
   assert.doesNotMatch(src, /method: "POST"/);
   assert.doesNotMatch(src, /queueSebastienAction/);
