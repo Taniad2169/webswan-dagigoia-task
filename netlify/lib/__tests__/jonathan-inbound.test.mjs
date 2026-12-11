@@ -63,3 +63,12 @@ test("wiring: his inbound agent exists, has no booking tools, and uses the inbou
   const outb = withPhoneRules(CALL_BLOCKS.jonathan.join("\n\n"), "jonathan");
   assert.ok(!/Speak first, right away, with your greeting/.test(outb));
 });
+
+test("he can say how WebSwan helps, hands cost to Tania, and uses whatever state Tania names", () => {
+  assert.match(full, /Tania Domingue is our founder, a certified web developer who specializes in website compliance solutions that help prevent lawsuits and state penalties/);
+  assert.match(full, /"Tania can answer that for you\."/);
+  assert.match(full, /never quote a price or negotiate/i);
+  assert.match(full, /THE STATE IS WHATEVER TANIA TELLS YOU/);
+  assert.match(full, /any state, not only New York/);
+  assert.ok(!/Tania can walk you through exactly that/.test(full), "old hand-off wording is gone");
+});
