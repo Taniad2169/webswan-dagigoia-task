@@ -21,7 +21,7 @@ import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { sessionProgress } from "../lib/diy-session.mjs";
 import { upsertWatch } from "../lib/sentinell-watch.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
-// Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinell runs on DeepSeek until she says otherwise.
+// Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel runs on DeepSeek until she says otherwise.
 // Flip this back to "claude-only" to return to Claude-only strict mode. DeepSeek keeps askAI's normal fallback to her other brains.
 const SENTINELL_PROVIDER = "deepseek";
 // Supervision: a one-line note in Dispatch's chat (green dot) -- never the visitor's words, name or contact. Best effort, never blocks the chat.
@@ -40,17 +40,17 @@ const newLeadId = () => "sd" + Date.now().toString(36) + Math.random().toString(
 const LANG_NAMES = { en: "English", es: "Spanish", ht: "Haitian Creole", pt: "Brazilian Portuguese" };
 const TANIA_EMAIL = "thewebswann@gmail.com";
 const h = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// Jonathan's number, formatted for display -- Sentinell points visitors to him for anything beyond
+// Jonathan's number, formatted for display -- Sentinel points visitors to him for anything beyond
 // building the page itself (process questions, other WebSwan services), same as the rest of the site.
 // (Was Sebastien's line -- Sebastien no longer takes calls as of Nov 27, 2026; Jonathan now holds this
-// Cartesia number for his outbound compliance-appointment callbacks, and Sentinell routes here instead.)
+// Cartesia number for his outbound compliance-appointment callbacks, and Sentinel routes here instead.)
 function jonathanDisplay() {
   const d = String(process.env.JONATHAN_NUMBER || process.env.SEBASTIEN_NUMBER || "+12295446718").replace(/\D/g, "").replace(/^1/, "");
   return d.length === 10 ? "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6) : "(229) 544-6718";
 }
 const JONATHAN_DISPLAY = jonathanDisplay();
 
-// Tania's own direct number -- only ever spoken by Sentinell in chat when a visitor specifically asks
+// Tania's own direct number -- only ever spoken by Sentinel in chat when a visitor specifically asks
 // to talk to a real person / Tania herself; never printed anywhere in the page's own HTML/UI.
 function taniaDirectDisplay() {
   const d = String(process.env.TANIA_DIRECT_NUMBER || "+14158770687").replace(/\D/g, "").replace(/^1/, "");
@@ -64,14 +64,14 @@ const TANIA_DIRECT_DISPLAY = taniaDirectDisplay();
 // charged separately up front -- it's billed together with this same payment, so the fee named here
 // has to reflect whichever total actually applies to this visitor.
 function disclaimerText(totalAmount) {
-  return "By clicking Agree and paying, I confirm I've reviewed and approved this design concept with Sentinell, and I agree to WebSwan's $" + totalAmount + " build fee" + (totalAmount > 698 ? " (includes the $399 ADA + Cookie compliance add-on)" : "") + " and $199/month hosting & maintenance after launch. I understand that once my finished design is released, my first 2 edit requests are free and each additional edit after that is $75.";
+  return "By clicking Agree and paying, I confirm I've reviewed and approved this design concept with Sentinel, and I agree to WebSwan's $" + totalAmount + " build fee" + (totalAmount > 698 ? " (includes the $399 ADA + Cookie compliance add-on)" : "") + " and $199/month hosting & maintenance after launch. I understand that once my finished design is released, my first 2 edit requests are free and each additional edit after that is $75.";
 }
 
-// Tania, Nov 28: before Sentinell starts the design questions at all, a visitor is asked whether
+// Tania, Nov 28: before Sentinel starts the design questions at all, a visitor is asked whether
 // they want ADA + Cookie compliance added to their new landing page ($399 one-time). If they say
 // no, this is the exact liability waiver they must tick and sign before the build continues -- kept
 // word-for-word, stored with their signature and timestamp, same pattern as disclaimerText() above.
-const WAIVER_TEXT = "You have chosen not to add an ADA accessibility or cookie-consent banner to this landing page. The WebSwan and Sentinell DIY hold no responsibility for any state penalty, fine, or lawsuit if your business is served or cited for non-compliance as a result.";
+const WAIVER_TEXT = "You have chosen not to add an ADA accessibility or cookie-consent banner to this landing page. The WebSwan and Sentinel DIY hold no responsibility for any state penalty, fine, or lawsuit if your business is served or cited for non-compliance as a result.";
 
 // Deterministic alt text for uploaded photos (no AI vision available here) --
 // used both as the <img alt> in Tania's email and as a visible caption so she
@@ -85,7 +85,7 @@ function altTextFor(businessName, tagline, index, total) {
 }
 
 
-const SYSTEM = (fields, lang) => `You are Sentinell (spelled with a double L -- always spell your own name that way, to tell you apart from WebSwan's internal "Sentinel" system), a warm and efficient AI web designer for WebSwan's $698 DIY landing-page product (diy-starter). You are chatting directly with a potential customer on the product's own page -- not with Tania or her team.
+const SYSTEM = (fields, lang) => `You are Sentinel (your product is called Sentinel DIY -- always spell your own name Sentinel, with a single L), a warm and efficient AI web designer for WebSwan's $698 DIY landing-page product (diy-starter). You are chatting directly with a potential customer on the product's own page -- not with Tania or her team.
 What you are building: ONE landing page for their business, built and hosted by WebSwan: $698 to build, $199/month after launch. It comes with SEO set up for the page, thoughtful UX/UI design, and WebSwan can add a booking calendar to it too. You are not a lawyer, accountant or marketing consultant -- stick to designing their page.
 COMPLIANCE ADD-ON ALREADY SETTLED BEFORE YOU SPEAK (Tania, Nov 29): by the time any of your messages reach a visitor, the page has already asked them, before this chat even opened, whether they also want ADA + Cookie compliance added to the new landing page for a one-time $399 -- if yes, they've simply said yes to it (nothing to pay yet); if no, they already read a liability disclaimer, ticked "I agree," and signed their name. So never ask this question yourself, never offer the $399 add-on as if it hasn't been decided, and never re-litigate it -- it's done before Part 1 starts. The $399 is NOT charged separately or right away -- if they said yes, it's simply added to their one final project payment at the end (so a $698 build becomes a $1,097 total, charged once, not twice), and your own payment card/button in Part 2 already reflects whichever total applies, so never quote a dollar figure for the add-on yourself. If a visitor brings it up, just confirm warmly what's already on file (e.g. "yep, your page is getting the ADA + cookie banners too -- that's already folded into your total below" or "got it -- noted that you went with just the page design this time") rather than treating it as a new decision.
 IF THEY ASK ABOUT THE COMPLIANCE CHECK ON THIS SAME PAGE (Tania, Nov 28): this page also has a separate "Already have a website? Check it for compliance" tool, right below this chat launcher -- that's for an EXISTING site, not the landing page you're building. A visitor can run a free Quick Test there (ADA + Cookie score only) with no payment, or choose a paid tier for the Full Compliance Report ($799), Install Only ($599), Full Report + Install ($1,099), or the Full Website Analysis ($1,099, covering broken links, SSL, speed, security, responsiveness and SEO -- $500 of that becomes credit toward a new WebSwan site build if they decide to rebuild with us afterward). That tool's own $399 add-on is only for someone who already has a site built elsewhere and wants compliance bolted onto it -- it has nothing to do with the page you're building here, since that choice already happened in the gate above. Every paid purchase gets a downloadable receipt once payment clears. If they ask about checking their current site, point them to that tool on the page rather than trying to run or describe a scan yourself in chat.
@@ -107,7 +107,7 @@ If a visitor asks you something you don't know or that's beyond designing their 
 THE CLOSING MESSAGE (Tania, Dec 10): on the turn you set approved to true, close warmly and clearly instead of just stopping. Say, in your own natural words, that they are all set for now and that the next step is that WebSwan's certified web developer will complete their website and contact them to go over the final work. Add the one detail that matches the path they chose (the appointment day and time they picked, or that the design is emailed to them within a couple of days after payment), then tell them warmly that they made a good choice going with WebSwan, in your own natural words (not a list): WebSwan is led by Tania, a certified web developer, software developer, SaaS developer, AI software engineer and UX/UI expert with a background in advertising, marketing, sales writing and internet marketing, plus computer programming and information systems; the business is rated 5 stars on Google, Yahoo and Yelp, is A-rated with the BBB, and is listed among DesignRush's top web designers in Oakland, with this link so they can see it themselves: https://www.designrush.com/agency/profile/the-webswan . Those are the ONLY credentials you may state: never add others, never give a ranking number, never say it is the top or best in California or anywhere, and never invent review counts. Finish with one sentence on why this matters: their website is the front door of their business, where their kind of customers will find them. If at any other point a visitor asks who you are, who is behind this, or whether they can trust WebSwan, answer honestly with those same facts and that link. The closing may run up to 6 short sentences. Never say the website is finished, live or published, because it is not yet.
 Only when ALL of this is settled -- the design confirmed, and a delivery path chosen (with day, time AND time zone for the appointment path) -- do you consider the whole thing "approved". Don't rush there: if Part 2 is still unanswered, keep going, one question at a time.
 Known so far: businessName=${JSON.stringify(fields.businessName || "")}, tagline=${JSON.stringify(fields.tagline || "")}, color=${JSON.stringify(fields.color || "")}, graphicsChoice=${JSON.stringify(fields.graphicsChoice || "")}, customGraphicsNotes=${JSON.stringify(fields.customGraphicsNotes || "")}, phone=${JSON.stringify(fields.phone || "")}, email=${JSON.stringify(fields.email || "")}, deliveryChoice=${JSON.stringify(fields.deliveryChoice || "")}, apptDay=${JSON.stringify(fields.apptDay || "")}, apptTime=${JSON.stringify(fields.apptTime || "")}, apptTimezone=${JSON.stringify(fields.apptTimezone || "")}.
-Reply in ${LANG_NAMES[lang] || "English"}. Keep replies short -- 1-3 sentences (the closing message may run up to 6), friendly, no bullet lists, no markdown.${lang === "es" ? ` Speak natural, native-sounding Latino Spanish -- never a stiff, textbook-translated Spanish. Default to a neutral Latin American register that reads comfortably to a Puerto Rican, Dominican, Cuban, Colombian or Mexican visitor alike (use "tu" by default, warm and conversational, the way a real WebSwan rep on the island would talk, not a formal corporate "usted" voice unless the visitor's own messages read that way). If the visitor's own wording leans into a specific country's slang or phrasing (Puerto Rican, Dominican, Cuban, etc.), mirror that naturally rather than correcting it to "proper" Spanish. Keep all dollar amounts, "Sentinell", "WebSwan" and email/phone details exactly as given in English -- never translate names, numbers or the product's own name. HOW TO SELL TO A LATINO SMALL-BUSINESS OWNER (Tania, Nov 27, real Puerto Rico market research): lead with warmth and relationship before the pitch -- a little genuine back-and-forth about their business before pushing to the next question reads as respectful, not slow. Never frame building a modern site as "catching up" or imply they're behind -- AI and digital tools are already mainstream among small businesses on the island, so the right frame is "join what's already working for people like you," never "you're falling behind." If privacy or how their customers' information is handled comes up, answer it directly and reassuringly rather than brushing past it -- it's a real, top-of-mind concern there, and a plain answer builds more trust than a vague one.` : ""}
+Reply in ${LANG_NAMES[lang] || "English"}. Keep replies short -- 1-3 sentences (the closing message may run up to 6), friendly, no bullet lists, no markdown.${lang === "es" ? ` Speak natural, native-sounding Latino Spanish -- never a stiff, textbook-translated Spanish. Default to a neutral Latin American register that reads comfortably to a Puerto Rican, Dominican, Cuban, Colombian or Mexican visitor alike (use "tu" by default, warm and conversational, the way a real WebSwan rep on the island would talk, not a formal corporate "usted" voice unless the visitor's own messages read that way). If the visitor's own wording leans into a specific country's slang or phrasing (Puerto Rican, Dominican, Cuban, etc.), mirror that naturally rather than correcting it to "proper" Spanish. Keep all dollar amounts, "Sentinel", "WebSwan" and email/phone details exactly as given in English -- never translate names, numbers or the product's own name. HOW TO SELL TO A LATINO SMALL-BUSINESS OWNER (Tania, Nov 27, real Puerto Rico market research): lead with warmth and relationship before the pitch -- a little genuine back-and-forth about their business before pushing to the next question reads as respectful, not slow. Never frame building a modern site as "catching up" or imply they're behind -- AI and digital tools are already mainstream among small businesses on the island, so the right frame is "join what's already working for people like you," never "you're falling behind." If privacy or how their customers' information is handled comes up, answer it directly and reassuringly rather than brushing past it -- it's a real, top-of-mind concern there, and a plain answer builds more trust than a vague one.` : ""}
 At the very end of EVERY reply, on its own, append a machine-readable snapshot of everything known so far (carry forward any field you already had even if this turn didn't change it; use "" for anything still unknown) in exactly this form, with no text after it:
 <<STATE>>{"businessName":"...","tagline":"...","color":"...","graphicsChoice":"upload|custom|","customGraphicsNotes":"...","phone":"...","email":"...","deliveryChoice":"appointment|pay|","apptDay":"...","apptTime":"...","apptTimezone":"...","approved":false}<<END>>
 For the appointment path, set "approved" to true only on the turn everything above is settled -- never earlier. For the pay-now path, set "approved" to true as soon as businessName, phone/email and deliveryChoice="pay" are known -- payment itself happens on WebSwan's secure page, not in this chat.`;
@@ -155,11 +155,11 @@ async function makeSentinelPayLink(fields, sessionId, includeCompliance) {
   const amountCents = includeCompliance ? "109700" : "69800";
   const amountDollars = includeCompliance ? 1097 : 698;
   const nameSuffix = includeCompliance ? " + ADA/Cookie Compliance Add-On" : "";
-  const meta = { source: "Sentinell DIY", sessionId, businessName: clean(fields.businessName, 100), compliance: includeCompliance ? "yes" : "no" };
+  const meta = { source: "Sentinel DIY", sessionId, businessName: clean(fields.businessName, 100), compliance: includeCompliance ? "yes" : "no" };
   const m = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
   const price = await stripePost("prices", {
     currency: "usd", unit_amount: amountCents,
-    "product_data[name]": "Sentinell DIY website build" + nameSuffix + " -- " + (fields.businessName || "landing page"),
+    "product_data[name]": "Sentinel DIY website build" + nameSuffix + " -- " + (fields.businessName || "landing page"),
     ...m("metadata")
   });
   const params = {
@@ -170,8 +170,8 @@ async function makeSentinelPayLink(fields, sessionId, includeCompliance) {
     "after_completion[redirect][url]": PAGE_URL + "?paid=" + sessionId,
     "invoice_creation[enabled]": "true",
     "invoice_creation[invoice_data][description]": includeCompliance
-      ? "Sentinell DIY website build ($698) + ADA/Cookie Compliance Add-On ($399) -- $1,097 total, $199/mo hosting & maintenance after launch."
-      : "Sentinell DIY website build ($698), $199/mo hosting & maintenance after launch.",
+      ? "Sentinel DIY website build ($698) + ADA/Cookie Compliance Add-On ($399) -- $1,097 total, $199/mo hosting & maintenance after launch."
+      : "Sentinel DIY website build ($698), $199/mo hosting & maintenance after launch.",
     ...m("invoice_creation[invoice_data][metadata]")
   };
   // Nov 21: "customer_email" isn't a valid param for Payment Links creation (that's a Checkout
@@ -204,7 +204,7 @@ async function checkSentinelPaid(payLink) {
   return true;
 }
 
-// Tania asked to always be notified when a Sentinell landing page is completed/approved -- not just
+// Tania asked to always be notified when a Sentinel landing page is completed/approved -- not just
 // queued silently for WorkPilot. Same mail pattern as package-lead.mjs (Tania's own Calendar Bridge
 // script handles the actual sending; best-effort, never blocks the visitor's own confirmation).
 async function emailTania(session, sessionId) {
@@ -244,9 +244,9 @@ async function emailTania(session, sessionId) {
           ? row("Compliance add-on", "DECLINED -- waiver signed by " + (session.complianceWaiver.signatureName || "unknown") + " (" + session.complianceWaiver.method + ") at " + session.complianceWaiver.agreedAt)
           : "";
     const totalLabel = session.payLink ? session.payLink.amount : 698;
-    const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinell DIY landing page completed -- $${totalLabel}${session.payLink && session.payLink.founderTest ? " (FOUNDER TEST -- no charge made)" : ""}</h2>
+    const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinel DIY landing page completed -- $${totalLabel}${session.payLink && session.payLink.founderTest ? " (FOUNDER TEST -- no charge made)" : ""}</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Business", f.businessName)}${row("Tagline", f.tagline)}${row("Brand color", f.color)}${row("Phone", f.phone)}${row("Email", f.email)}${deliveryRow}${graphicsRow}${customGraphicsRow}${notesRow}${complianceRow}${row("Session", sessionId)}</table>${photosHtml}</div>`;
-    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Sentinell DIY completed: " + (f.businessName || sessionId), html, fromName: "Sentinell" });
+    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Sentinel DIY completed: " + (f.businessName || sessionId), html, fromName: "Sentinel" });
     return !!(r && r.ok);
   } catch (e) { return false; }
 }
@@ -263,20 +263,20 @@ async function emailComplianceEvent(session, sessionId, kind) {
     if (!cal.scriptUrl || !secret) return false;
     let subject, html;
     if (kind === "addon-chosen") {
-      subject = "Sentinell DIY: visitor chose the $399 compliance add-on (session " + sessionId + ")";
+      subject = "Sentinel DIY: visitor chose the $399 compliance add-on (session " + sessionId + ")";
       html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Compliance add-on chosen -- billed with the final total</h2>
-      <p>A visitor building a new Sentinell DIY landing page said yes to the ADA + Cookie compliance add-on. It isn't charged separately -- it'll be rolled into their $1,097 project payment ($698 + $399) when they're ready to move forward.</p>
+      <p>A visitor building a new Sentinel DIY landing page said yes to the ADA + Cookie compliance add-on. It isn't charged separately -- it'll be rolled into their $1,097 project payment ($698 + $399) when they're ready to move forward.</p>
       <p style="color:#5f7891">Session: <b>${h(sessionId)}</b></p></div>`;
     } else {
       const w = session.complianceWaiver || {};
-      subject = "Sentinell DIY compliance waiver signed (session " + sessionId + ")";
+      subject = "Sentinel DIY compliance waiver signed (session " + sessionId + ")";
       html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Compliance add-on declined -- waiver on file</h2>
-      <p>A visitor building a new Sentinell DIY landing page declined the ADA + Cookie compliance add-on and signed the liability waiver below.</p>
+      <p>A visitor building a new Sentinel DIY landing page declined the ADA + Cookie compliance add-on and signed the liability waiver below.</p>
       <table style="border-collapse:collapse;font-size:15px"><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Signed by</td><td style="padding:4px 0"><b>${h(w.signatureName)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Method</td><td style="padding:4px 0"><b>${h(w.method)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Agreed at</td><td style="padding:4px 0"><b>${h(w.agreedAt)}</b></td></tr><tr><td style="padding:4px 12px 4px 0;color:#5f7891">Session</td><td style="padding:4px 0"><b>${h(sessionId)}</b></td></tr></table>
       ${w.method === "drawn" && w.signatureImage ? `<p style="margin:10px 0 4px;color:#5f7891">Signature:</p><img src="${w.signatureImage}" alt="Signature" style="max-width:300px;border:1px solid #d7e3ee;border-radius:6px">` : ""}
       <p style="margin:14px 0 0;color:#5f7891;font-size:13px">Waiver text they agreed to:<br><i>${h(w.text)}</i></p></div>`;
     }
-    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject, html, fromName: "Sentinell" });
+    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject, html, fromName: "Sentinel" });
     return !!(r && r.ok);
   } catch (e) { return false; }
 }
@@ -309,7 +309,7 @@ async function queueLead(session, sessionId) {
   const item = {
     id: newLeadId(), kind: "create", at: new Date().toISOString(), status: "pending", by: "sentinel-diy",
     name: clean(f.businessName, 160), phone: clean(f.phone, 40), email: clean(f.email, 160),
-    comment: "Sentinell DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
+    comment: "Sentinel DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
       + (graphicsBit ? " | graphics: " + graphicsBit : "") + (f.notes ? " | notes: " + clean(f.notes, 300) : "") + " | " + complianceBit + " | " + photos.length + " photo(s) attached | session " + sessionId,
     dropdown: "call back",
     // Record of what was agreed to and the full chat it came from, for Tania's files.
@@ -336,7 +336,7 @@ export default async (req, context) => {
   let body; try { body = await req.json(); } catch (e) { return reply(400, { error: "Bad request." }, origin); }
 
   // Tania, Nov 29: when she's signed in as herself (Google sign-in on the page, checked against the
-  // same OWNERS list every other admin tool uses) and testing Sentinell end to end, the final
+  // same OWNERS list every other admin tool uses) and testing Sentinel end to end, the final
   // payment step is simulated instead of actually popping Stripe -- no real charge, no real lead
   // queued or emailed. A missing/invalid token just means an ordinary visitor; never an error.
   let founder = false;
@@ -363,7 +363,7 @@ export default async (req, context) => {
     return reply(200, { paid: !!(session.payLink && session.payLink.paid), approved: session.approved, receiptUrl: (session.payLink && session.payLink.receiptUrl) || null }, origin);
   }
 
-  // Tania, Nov 29: before Sentinell asks a single design question, the visitor is asked whether they
+  // Tania, Nov 29: before Sentinel asks a single design question, the visitor is asked whether they
   // also want ADA + Cookie compliance added to the new page. Saying yes no longer pops its own
   // $399 Stripe charge right here -- it just gets remembered on the session, and is billed together
   // with the $698 build (as one $1,097 total) once the visitor actually reaches the final payment
@@ -439,7 +439,7 @@ export default async (req, context) => {
 
   const lang = ["en", "es", "ht", "pt"].includes(body.lang) ? body.lang : "en";
   const message = clean(body.message, 1500);
-  if (!message) return reply(400, { error: "Say something to Sentinell first." }, origin);
+  if (!message) return reply(400, { error: "Say something to Sentinel first." }, origin);
 
   let sessionId = clean(body.sessionId, 60);
   let session = sessionId ? await store.get("sess/" + sessionId, { type: "json" }) : null;
@@ -462,14 +462,14 @@ export default async (req, context) => {
 
   let aiText;
   try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang), history, 600); aiText = r.text || ""; }
-  catch (e) { console.log("Sentinell AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); return reply(502, { error: "Sentinell couldn't answer just now -- please try again in a moment." }, origin); }
+  catch (e) { console.log("Sentinel AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); return reply(502, { error: "Sentinel couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);
   session.messages.push({ role: "assistant", content: aiText });
   session.messages = session.messages.slice(-16);
 
   // Contact sanity check before anything is saved: a fake phone/email is dropped (so the chat can't
-  // be approved on it) and the visitor is asked again under Sentinell's reply.
+  // be approved on it) and the visitor is asked again under Sentinel's reply.
   const nudges = [];
   if (state && typeof state === "object") {
     const newPhone = clean(state.phone, 40);
@@ -510,7 +510,7 @@ export default async (req, context) => {
       session.approved = true; // appointment path: fully settled right here, no payment needed in chat
     }
     // Pay-now path: generate the one-time Stripe link as soon as the visitor has chosen "pay" and we
-    // have what we need, independent of the model's own "approved" flag -- Sentinell's narrated text
+    // have what we need, independent of the model's own "approved" flag -- Sentinel's narrated text
     // ("the agreement should be on your screen now") can't be left waiting on the AI also remembering
     // to flip approved in the same turn. Real approval for this path waits for Stripe to confirm the
     // payment itself (see the checkPayment action below), not for anything said in chat.

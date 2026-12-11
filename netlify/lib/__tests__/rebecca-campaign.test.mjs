@@ -141,7 +141,7 @@ test("the same cold-opener never re-calls a practice within 30 days; other agent
   assert.ok(/l\.status === "called" && Date\.now\(\) - \(l\.calledAt \|\| 0\) < 30 \* 864e5/.test(vc));
 });
 
-test("Sentinell supervisor: Dispatch gets a note with no visitor details, and Sentinell runs on DeepSeek for now", async () => {
+test("Sentinel supervisor: Dispatch gets a note with no visitor details, and Sentinel runs on DeepSeek for now", async () => {
   const { upsertWatch, watchText } = await import("../sentinell-watch.mjs");
   const t0 = Date.parse("2026-12-10T17:00:00Z");
   let chat = upsertWatch([], "start", t0, "a1");
@@ -173,7 +173,7 @@ test("Dec 10 2026: Rebecca is on-demand only -- automatic dialing is off and rac
   assert.ok(/async function autoDialRebecca\(store\) \{\s*if \(!REBECCA_AUTO_DIAL\) return;/.test(f), "autoDialRebecca returns first when the switch is off");
 });
 
-test("Sentinell (Dec 10): natural-chat style, example answers, front-door value talk, and the all-set closing", () => {
+test("Sentinel (Dec 10): natural-chat style, example answers, front-door value talk, and the all-set closing", () => {
   const f = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.ok(/HOW TO TALK -- LIKE A GOOD SALES-REP CHAT/.test(f), "style block present");
   assert.ok(/just a few quick questions/.test(f), "sets the expectation up front");
@@ -188,7 +188,7 @@ test("Sentinell (Dec 10): natural-chat style, example answers, front-door value 
   assert.ok(f.indexOf("THE CLOSING MESSAGE") < f.indexOf("Known so far:"));
 });
 
-test("Sentinell closing credentials (Dec 10): only the approved facts, DesignRush link, no unverified ranking, link is safely tappable", () => {
+test("Sentinel closing credentials (Dec 10): only the approved facts, DesignRush link, no unverified ranking, link is safely tappable", () => {
   const f = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.ok(/made a good choice going with WebSwan/.test(f));
   assert.ok(/5 stars on Google, Yahoo and Yelp/.test(f) && /A-rated with the BBB/.test(f));

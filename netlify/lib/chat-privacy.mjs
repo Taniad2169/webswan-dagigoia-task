@@ -16,7 +16,7 @@
 // phone number. The stored question carries a DATE only (no clock time), so two questions from the
 // same visitor can't be stitched back together into one person's visit.
 //
-// NOTE on Sentinell DIY specifically: that bot legitimately COLLECTS a phone/email, because it has
+// NOTE on Sentinel DIY specifically: that bot legitimately COLLECTS a phone/email, because it has
 // to send the finished landing page to the buyer -- that is the product, not tracking. This file
 // does not touch that flow. What it does is (a) keep the contact details out of the question log
 // entirely, and (b) give the abandoned sessions an expiry (see purgeOldSessions), so someone who
@@ -78,7 +78,7 @@ export async function readChatStats(store) {
   return { counts, questions: questions.slice().reverse() }; // newest first
 }
 
-// Abandoned-session expiry. A visitor who starts a Sentinell DIY chat and walks away leaves a
+// Abandoned-session expiry. A visitor who starts a Sentinel DIY chat and walks away leaves a
 // session holding whatever they typed, including a phone or email they'd already given. Those have
 // no business value and should not live forever, so anything older than `days` that never converted
 // (no payment, no lead queued) is deleted outright. Converted sessions are left alone -- by then the

@@ -66,9 +66,9 @@ test("function wiring: claim actions are origin-checked and the stats read is st
 });
 
 test("payment note: one Dispatch note per payment even though Stripe fires several events", () => {
-  const p = { amount: 698, currency: "USD", desc: "Sentinell DIY landing page", email: "Pay@Shop.com" };
+  const p = { amount: 698, currency: "USD", desc: "Sentinel DIY landing page", email: "Pay@Shop.com" };
   const a = addPaymentNote([], p, T0, id); assert.equal(a.added, true);
-  assert.match(a.chat[0].text, /^💰 Payment received: \$698\.00 USD for Sentinell DIY landing page from Pay@Shop\.com/);
+  assert.match(a.chat[0].text, /^💰 Payment received: \$698\.00 USD for Sentinel DIY landing page from Pay@Shop\.com/);
   const b = addPaymentNote(a.chat, p, T0 + 20e3, id); assert.equal(b.added, false, "the second event for the same payment is skipped");
   assert.equal(addPaymentNote(a.chat, Object.assign({}, p, { amount: 199 }), T0 + 20e3, id).added, true, "a different amount is a new payment");
   assert.equal(addPaymentNote(a.chat, p, T0 + 10 * 60e3, id).added, true, "same payer much later is a new payment");

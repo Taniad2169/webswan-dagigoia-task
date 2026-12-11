@@ -5,7 +5,7 @@ import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { readChatStats } from "../lib/chat-privacy.mjs";
 // Tania, Dec 3 2026: don't show her test/fake sessions (555 numbers, @example.com) in the stuck
-// list -- those aren't real people to call, they're QA runs. Same check Sentinell itself uses to
+// list -- those aren't real people to call, they're QA runs. Same check Sentinel itself uses to
 // refuse fake contact info going forward; this just also keeps old test sessions out of the list.
 import { checkPhone, checkEmail } from "../lib/contact-check.mjs";
 import { sessionProgress } from "../lib/diy-session.mjs";
@@ -15,12 +15,12 @@ const diyStore = () => getStore({ name: "sentinel-diy", consistency: "strong" })
 const KEY = "counts";
 
 // Tania, Dec 3 2026: "is there a way that we can get the person who started building with sentinel
-// at 50% their information to find out if we can help them" -- someone who gave Sentinell their
+// at 50% their information to find out if we can help them" -- someone who gave Sentinel their
 // business name, phone/email etc but never reached "approved" or paid still has a real session
 // sitting in Blobs (sentinel-builder.mjs writes it as they go), kept for 90 days before
 // purgeOldSessions() in chat-privacy.mjs quietly deletes it (Tania's own Dec 1 rule: an abandoned
 // chat doesn't live forever). This reads those still-alive, not-yet-converted sessions that DO have
-// a phone or email on file -- nothing new is collected, this just surfaces what Sentinell already
+// a phone or email on file -- nothing new is collected, this just surfaces what Sentinel already
 // has before it ages out, so Tania can reach out herself. "progress" is a rough count of the build
 // questions answered (business name, color, graphics choice, contact info, delivery choice), not an
 // exact percentage.

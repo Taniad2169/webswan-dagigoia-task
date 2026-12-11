@@ -1,4 +1,4 @@
-// Sentinell DIY -- public self-serve compliance-check product (Tania, Nov 28, 2026).
+// Sentinel DIY -- public self-serve compliance-check product (Tania, Nov 28, 2026).
 // A prospect types their own URL and picks a tier:
 //   free   -- instant, no payment: ADA score + Cookie/privacy score only, no detail.
 //   full   -- $799: unlocks every finding (ADA, cookie/privacy, HIPAA flag, bar-rule flag, why-to-fix).
@@ -11,7 +11,7 @@
 // (../../audit-lab/analyze.mjs) -- this is real scoring, not a canned demo. Unlike audit-site.mjs
 // (owner-gated, Tania's own Firebase sign-in), this endpoint is public and rate-limited instead,
 // since any prospect has to be able to run it from the DIY page with no login.
-// Separate Blobs store ("compliance-check"), separate Stripe products from Sentinell's $698 DIY
+// Separate Blobs store ("compliance-check"), separate Stripe products from Sentinel's $698 DIY
 // website build (sentinel-builder.mjs) -- nothing here touches that flow or its leads queue.
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
@@ -40,7 +40,7 @@ const TIERS = {
   install:  { label: "Install Only (ADA + cookie banners)",   cents: 59900,  full: false, kind: "compliance" },
   bundle:   { label: "Full Report + Install",                  cents: 109900, full: true,  kind: "compliance" },
   analysis: { label: "Full Website Analysis",                  cents: 109900, full: true,  kind: "analysis" },
-  // Not a scan product -- for a prospect who's ALSO buying a new WebSwan landing page (Sentinell's
+  // Not a scan product -- for a prospect who's ALSO buying a new WebSwan landing page (Sentinel's
   // own $698 build) and wants ADA + cookie compliance added to that build for one flat extra fee.
   // No URL check runs for this tier; picking it just pops the $399 payment link directly.
   addon399: { label: "Add ADA + Cookie Compliance to My New Page",  cents: 39900,  full: false, kind: "addon" }
@@ -176,18 +176,18 @@ async function makePayLink(tierKey, url, email, sessionId, addAnalysis) {
   // itself at checkout, so they pay for both in one go rather than two separate purchases.
   const combo = !!addAnalysis && tierKey !== "analysis";
   const totalCents = tier.cents + (combo ? TIERS.analysis.cents : 0);
-  const meta = { source: "Sentinell DIY Compliance Check", sessionId, tier: tierKey, addAnalysis: combo ? "true" : "false", siteUrl: clean(url, 200) };
+  const meta = { source: "Sentinel DIY Compliance Check", sessionId, tier: tierKey, addAnalysis: combo ? "true" : "false", siteUrl: clean(url, 200) };
   const m = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
   const price = await stripePost("prices", {
     currency: "usd", unit_amount: String(tier.cents),
-    "product_data[name]": "Sentinell DIY -- " + tier.label + " (" + clean(url, 80) + ")",
+    "product_data[name]": "Sentinel DIY -- " + tier.label + " (" + clean(url, 80) + ")",
     ...m("metadata")
   });
   const lineItems = { "line_items[0][price]": price.id, "line_items[0][quantity]": "1" };
   if (combo) {
     const analysisPrice = await stripePost("prices", {
       currency: "usd", unit_amount: String(TIERS.analysis.cents),
-      "product_data[name]": "Sentinell DIY -- Full Website Analysis (" + clean(url, 80) + ")",
+      "product_data[name]": "Sentinel DIY -- Full Website Analysis (" + clean(url, 80) + ")",
       ...m("metadata")
     });
     lineItems["line_items[1][price]"] = analysisPrice.id;
@@ -236,9 +236,9 @@ async function emailTania(session, sessionId) {
     if (!cal.scriptUrl || !secret) return false;
     const tier = TIERS[session.tier] || {};
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${k}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
-    const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinell DIY compliance check paid -- ${h(tier.label || session.tier)}</h2>
+    const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">Sentinel DIY compliance check paid -- ${h(tier.label || session.tier)}</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Site checked", session.url)}${row("Tier", tier.label)}${row("Business state", session.report && session.report.stateCompliance && session.report.stateCompliance.label)}${row("Amount", "$" + (tier.cents / 100).toFixed(2))}${row("Email", session.email || (session.payLink && session.payLink.payerEmail))}${row("Session", sessionId)}</table></div>`;
-    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Compliance check paid: " + (tier.label || session.tier) + " -- " + session.url, html, fromName: "Sentinell" });
+    const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: "Compliance check paid: " + (tier.label || session.tier) + " -- " + session.url, html, fromName: "Sentinel" });
     return !!(r && r.ok);
   } catch (e) { return false; }
 }

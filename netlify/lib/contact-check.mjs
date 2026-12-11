@@ -1,5 +1,5 @@
 // Contact sanity checks for public chatbots (Tania, Dec 3 2026: "the people are not putting their
-// real phone numbers boo or info"). Sentinell DIY needs a phone or email that actually reaches the
+// real phone numbers boo or info"). Sentinel DIY needs a phone or email that actually reaches the
 // buyer -- the finished page is delivered that way -- so obviously fake ones are refused and the
 // visitor is asked again, instead of being saved as if they were real.
 //
@@ -74,7 +74,7 @@ export async function checkEmail(raw, { dnsCheck = true } = {}) {
   return { ok: true, value: e };
 }
 
-// What the visitor sees when a phone/email is refused -- added under Sentinell's own reply.
+// What the visitor sees when a phone/email is refused -- added under Sentinel's own reply.
 const MSG = {
   en: { phone: "Hmm, that phone number doesn't look quite right -- could you double-check it? We need a real one to reach you about your page.", email: "Hmm, that email doesn't look quite right -- could you double-check it? Your finished design gets sent there.", typo: (s) => "Quick check -- did you mean " + s + "?" },
   es: { phone: "Mmm, ese número de teléfono no parece correcto -- ¿lo puedes revisar? Necesitamos uno real para comunicarnos contigo sobre tu página.", email: "Mmm, ese email no parece correcto -- ¿lo puedes revisar? Ahí te enviamos tu diseño terminado.", typo: (s) => "Una pregunta rápida -- ¿quisiste decir " + s + "?" },

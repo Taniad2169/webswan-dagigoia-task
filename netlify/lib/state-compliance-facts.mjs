@@ -1,10 +1,10 @@
-// Tania, Nov 28: for the Full Compliance Report (and the Full Report + Install bundle), Sentinell
+// Tania, Nov 28: for the Full Compliance Report (and the Full Report + Install bundle), Sentinel
 // now shows the visitor which state their business is in, how "hot" that state is for ADA
 // website-accessibility and cookie/privacy lawsuits, and the real statutory penalty exposure that
 // applies there -- each with a source link, never an invented figure. Researched against the 2025
 // year-end lawsuit-tracking reports (Seyfarth Shaw, UsableNet, AudioEye) and state-privacy-law
 // comparison charts current as of late 2026. These are general compliance facts, not legal advice --
-// Sentinell's own copy says so wherever this is shown.
+// Sentinel's own copy says so wherever this is shown.
 //
 // Coverage: a detailed, sourced entry for the states that drive almost all real-world exposure
 // (the handful of states that combine the most lawsuit volume with their own statutory per-violation

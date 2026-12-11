@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Sentinell DIY Analytics | WebSwan</title>
+<title>Sentinel DIY Analytics | WebSwan</title>
 <link rel="icon" href="img/ws-logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script type="module">
@@ -44,7 +44,7 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
 </style>
 </head>
 <body>
-<header><h1>Sentinell DIY &middot; Analytics</h1>
+<header><h1>Sentinel DIY &middot; Analytics</h1>
   <div class="r"><button class="btn wh" id="authBtn" type="button">Sign in</button></div></header>
 <div id="gate" class="gate card"><h2>Private dashboard</h2><p class="muted" id="gateMsg">Sign in with your WebSwan Google account.</p><button class="btn" id="gateBtn" type="button">Sign in with Google</button></div>
 <main class="wrap" id="app" hidden>
@@ -65,7 +65,7 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
   </section>
   <section class="card">
     <h2>Stuck builds you can help finish</h2>
-    <p class="muted">People who gave Sentinell a phone or email but never finished or paid. A session like this ages out and disappears after 90 days with no activity, so reach out while it's still here.</p>
+    <p class="muted">People who gave Sentinel a phone or email but never finished or paid. A session like this ages out and disappears after 90 days with no activity, so reach out while it's still here.</p>
     <div id="stuckList"></div>
     <p class="err" id="stuckErr"></p>
   </section>
@@ -76,7 +76,7 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
   var $ = function (id) { return document.getElementById(id); };
   var API = "https://webswan-billing.netlify.app/.netlify/functions/diy-admin";
   var COLORS = { landingPage: "#5dc7f0", analysis: "#1d6fa5", compliance: "#1fa8a3" };
-  var LABELS = { landingPage: "Landing page (Sentinell build)", analysis: "Website Analysis", compliance: "Compliance check" };
+  var LABELS = { landingPage: "Landing page (Sentinel build)", analysis: "Website Analysis", compliance: "Compliance check" };
 
   async function call(body) {
     var tok = await window._auth.token();

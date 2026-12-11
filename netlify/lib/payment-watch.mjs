@@ -1,5 +1,5 @@
-// Tania, Dec 10 2026: "yes add the payment hook so Sentinell can have that too." When Stripe says a payment cleared, drop a
-// short note into Dispatch's chat (the chat WorkPilot polls to light his green dot), next to the Sentinell visitor notes.
+// Tania, Dec 10 2026: "yes add the payment hook so Sentinel can have that too." When Stripe says a payment cleared, drop a
+// short note into Dispatch's chat (the chat WorkPilot polls to light his green dot), next to the Sentinel visitor notes.
 // The email Tania already gets stays; this only adds the dot. Pure: storage is passed in, so it is testable without Netlify.
 export const PAYMENT_KIND = "payment-watch";
 const DEDUPE_MS = 5 * 60e3; // Stripe fires several events for one payment (checkout + payment_intent): one note, not three

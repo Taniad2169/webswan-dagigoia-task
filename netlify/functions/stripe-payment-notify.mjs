@@ -6,7 +6,7 @@
 // minutes or anything else."
 //
 // Covers the main Stripe account (acct_1UP884QpxOXnAkFb, "The WebSwan") -- Julia DKN, WebSwan
-// Media Network, Mache Ayisien Global, the One-Time Payment / Setup Fee links, Sentinell DIY,
+// Media Network, Mache Ayisien Global, the One-Time Payment / Setup Fee links, Sentinel DIY,
 // tester-setup-fee, etc. If WebSwan Media Network or WebSwan Digital Solutions turn out to be
 // genuinely separate Stripe accounts (separate dashboards, not just separate restricted keys --
 // see STRIPE_SECRET_KEY_MEDIA / STRIPE_SECRET_KEY_DIGITAL in create-payment-link.mjs), each one
@@ -91,7 +91,7 @@ export default async (req, context) => {
     }
   } catch (e) { /* swallow -- Stripe only needs the 200 below */ }
 
-  // Dec 10 2026 (Tania: "add the payment hook so Sentinell can have that too"): the same payment also lights Dispatch's green
+  // Dec 10 2026 (Tania: "add the payment hook so Sentinel can have that too"): the same payment also lights Dispatch's green
   // dot in WorkPilot. Best-effort and separate, so a chat-store hiccup can never stop the 200 Stripe needs.
   try {
     const ts = getStore({ name: "team", consistency: "strong" });
