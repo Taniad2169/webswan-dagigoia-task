@@ -141,19 +141,42 @@ test("the same cold-opener never re-calls a practice within 30 days; other agent
   assert.ok(/l\.status === "called" && Date\.now\(\) - \(l\.calledAt \|\| 0\) < 30 \* 864e5/.test(vc));
 });
 
-test("Sentinel supervisor: Dispatch gets a note with no visitor details, and Sentinel runs on DeepSeek for now", async () => {
+test("Sentinel supervisor: failures + finish notes stay short, and Sentinel runs on DeepSeek for now", async () => {
   const { upsertWatch, watchText } = await import("../sentinell-watch.mjs");
   const t0 = Date.parse("2026-12-10T17:00:00Z");
   let chat = upsertWatch([], "start", t0, "a1");
   assert.equal(chat.length, 1); assert.equal(chat[0].kind, "sentinell-watch"); assert.match(chat[0].text, /started a design chat/);
-  chat = upsertWatch(chat, "start", t0 + 60e3, "a2"); assert.equal(chat.length, 1); assert.equal(chat[0].id, "a2"); assert.equal(chat[0].count, 2); // merged, dot lights again
-  chat = upsertWatch(chat, "fail", t0 + 90e3, "a3"); assert.equal(chat.length, 2); assert.match(chat[1].text, /could not answer/); // a failure is its own note
+  chat = upsertWatch(chat, "fail", t0 + 90e3, "a3"); assert.equal(chat.length, 2); assert.match(chat[1].text, /could not answer/);
   assert.equal(watchText("nope", t0), ""); assert.equal(upsertWatch(chat, "nope", t0, "x").length, 2);
-  for (const c of chat) assert.ok(!/@|\d{3}[- .]\d{3}|name:/i.test(c.text), "no visitor details in the note");
   const sb = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.ok(/const SENTINELL_PROVIDER = "deepseek"/.test(sb) && /askAI\(SENTINELL_PROVIDER,/.test(sb));
-  assert.ok(/await watch\("fail", founder\)/.test(sb) && /await watch\("start", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 2);
+  assert.ok(/await watch\("fail", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 2);
   assert.ok(/if \(isFounder\) return;/.test(sb));
+});
+
+test("Sentinel DIY (Dec 10): every visitor gets ONE detailed Dispatch note that updates, and only relights when something changed", async () => {
+  const { upsertSessionNote, sessionNoteBody } = await import("../sentinell-watch.mjs");
+  const t0 = Date.parse("2026-12-10T17:00:00Z");
+  const snap = { sid: "sv1", lang: "es", firstMessage: "Hola, quiero una pagina para mi salon <b>x</b>", messages: 1, fields: {}, approved: false, paid: false, leadQueued: false };
+  let chat = upsertSessionNote([], snap, t0, "n1");
+  assert.equal(chat.length, 1); assert.equal(chat[0].sid, "sv1"); assert.match(chat[0].text, /Language: Spanish/); assert.match(chat[0].text, /First thing they said: "Hola/); assert.ok(!/<b>/.test(chat[0].text));
+  // same facts again -> nothing is rewritten (no dot spam from a long chat)
+  const same = upsertSessionNote(chat, Object.assign({}, snap), t0 + 60e3, "n2"); assert.equal(same, chat); assert.equal(same[0].id, "n1");
+  // a detail arrives -> the SAME visitor's note is refreshed (still one note), moved to the bottom, new id
+  chat = [{ id: "z", role: "assistant", text: "other" }].concat(chat).concat([{ id: "after", role: "assistant", text: "later" }]);
+  const snap2 = Object.assign({}, snap, { messages: 4, fields: { businessName: "Luna Salon", tagline: "Hair you love", color: "teal", graphicsChoice: "custom", phone: "(555) 010-1234", email: "luna@example.com", deliveryChoice: "appointment", apptDay: "Fri", apptTime: "2 PM", apptTimezone: "PT" } });
+  chat = upsertSessionNote(chat, snap2, t0 + 5 * 60e3, "n3");
+  assert.equal(chat.filter((c) => c.sid === "sv1").length, 1); assert.equal(chat[chat.length - 1].id, "n3");
+  assert.match(chat[chat.length - 1].text, /Business: Luna Salon/); assert.match(chat[chat.length - 1].text, /Contact: \(555\) 010-1234 · luna@example.com/); assert.match(chat[chat.length - 1].text, /appointment Fri 2 PM PT/);
+  // a different visitor gets their own note
+  chat = upsertSessionNote(chat, { sid: "sv2", lang: "en", firstMessage: "hi", messages: 1, fields: {} }, t0 + 6 * 60e3, "n4");
+  assert.equal(chat.filter((c) => c.ev === "session").length, 2);
+  // finished + paid
+  assert.match(sessionNoteBody(Object.assign({}, snap2, { approved: true, paid: true, payAmount: 698, leadQueued: true })), /FINISHED -- lead queued/);
+  assert.match(sessionNoteBody(Object.assign({}, snap2, { paid: true, payAmount: 698 })), /PAID \$698/);
+  // wiring: a note after every saved turn, founder tests never ping, and a failed note never breaks the chat
+  const sb = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(/await watchSession\(session, sessionId, lang, founder\)/.test(sb) && /async function watchSession\(session, sessionId, lang, isFounder\) \{\n  if \(isFounder\) return;/.test(sb));
 });
 
 test("Jenna gatekeeper answers (Dec 10): no-name opening is 'the doctor', 'Who's calling' gets no second Hi", async () => {

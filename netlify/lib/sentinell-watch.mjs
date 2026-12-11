@@ -1,7 +1,11 @@
 // Tania, Dec 10 2026: "a notification when someone is working with Sentinel ... I don't want to be embarrassed."
 // Drops a short note into Dispatch's chat (the same chat WorkPilot polls to light his green dot) when a visitor starts a
-// Sentinel chat, when Sentinel could not answer, and when a visitor finishes. The note carries NO name, phone, email or
-// message text: only what happened and when. Pure: storage is passed in, so it is testable without Netlify.
+// Sentinel chat, when Sentinel could not answer, and when a visitor finishes. Pure: storage is passed in, so it is
+// testable without Netlify.
+// Tania, Dec 10 2026 (second ask): "anyone that started a DIY with Sentinel or even talk to him ... just the way we have it
+// set up for the games ... with details". So every visitor now gets ONE detailed note (upsertSessionNote below) that is
+// rewritten as the chat moves along: who they are as far as they have said, how far along, what they said first. The
+// short start/fail/done notes remain for failures and the finish line.
 export const WATCH_KIND = "sentinell-watch";
 const MERGE_MS = 5 * 60e3; // events within 5 minutes share one note (it is updated, and the dot lights again)
 const timeLabel = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) + " PT";
@@ -25,5 +29,53 @@ export function upsertWatch(chat, ev, now, newId) {
   } else {
     h.push({ id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "sentinell", ev, text });
   }
+  return h.slice(-500);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// One detailed note per visitor session, kept up to date as the chat moves. Contact details appear only after the visitor
+// typed them to Sentinel (which exists to take them) and they go to Tania's own Dispatch chat -- the same place the finished
+// lead email already goes. The note is rewritten ONLY when something worth seeing changed, so a long chat does not keep
+// relighting the green dot.
+const clip = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+const LANGS = { en: "English", es: "Spanish", ht: "Haitian Creole", pt: "Portuguese" };
+
+// snap = { sid, lang, firstMessage, messages, fields, approved, paid, payAmount, leadQueued }
+export function sessionNoteBody(snap) {
+  const f = (snap && snap.fields) || {};
+  const steps = [!!f.businessName, !!f.color, !!f.graphicsChoice, !!(f.phone || f.email), !!f.deliveryChoice];
+  const pct = Math.round(steps.filter(Boolean).length / steps.length * 100);
+  const status = snap.leadQueued ? "FINISHED -- lead queued in WorkPilot"
+    : snap.paid ? "PAID" + (snap.payAmount ? " $" + snap.payAmount : "") + " -- being queued"
+    : snap.approved ? "Approved -- being queued"
+    : f.deliveryChoice === "pay" ? "At the payment step"
+    : f.deliveryChoice === "appointment" ? "Picking an appointment"
+    : pct >= 60 ? "Almost there" : "Chatting";
+  const delivery = f.deliveryChoice === "appointment"
+    ? "appointment " + [f.apptDay, f.apptTime, f.apptTimezone].filter(Boolean).join(" ")
+    : f.deliveryChoice === "pay" ? "pay now" : "not chosen yet";
+  const lines = [
+    "Status: " + status + " (" + pct + "% through the questions)",
+    "Language: " + (LANGS[snap.lang] || "English") + " · " + (snap.messages || 0) + " message" + (snap.messages === 1 ? "" : "s") + " so far",
+    f.businessName ? "Business: " + clip(f.businessName, 120) + (f.tagline ? " -- \"" + clip(f.tagline, 120) + "\"" : "") : "Business: not given yet",
+    f.color ? "Look: " + clip(f.color, 60) + (f.graphicsChoice ? " · graphics: " + (f.graphicsChoice === "custom" ? "wants WebSwan to create them" : "own photos") : "") : "",
+    f.phone || f.email ? "Contact: " + [clip(f.phone, 40), clip(f.email, 120)].filter(Boolean).join(" · ") : "Contact: not given yet",
+    "Delivery: " + delivery,
+    snap.firstMessage ? "First thing they said: \"" + clip(snap.firstMessage, 140) + "\"" : ""
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function upsertSessionNote(chat, snap, now, newId) {
+  if (!snap || !snap.sid) return Array.isArray(chat) ? chat : [];
+  const body = sessionNoteBody(snap);
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  let at = -1;
+  for (let i = h.length - 1; i >= 0 && i >= h.length - 150; i--) if (h[i] && h[i].kind === WATCH_KIND && h[i].sid === snap.sid) { at = i; break; }
+  if (at >= 0 && h[at].sig === body) return chat; // the SAME array back: nothing new to show: leave the note and the dot alone
+  const head = (snap.leadQueued ? "✅" : snap.paid ? "💳" : "🟢") + " Sentinel DIY visitor (" + timeLabel(now) + ")";
+  const entry = { id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "sentinell", ev: "session", sid: snap.sid, sig: body, text: head + "\n" + body };
+  if (at >= 0) h.splice(at, 1); // move the refreshed note to the bottom so the green dot lights again
+  h.push(entry);
   return h.slice(-500);
 }

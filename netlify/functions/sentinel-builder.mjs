@@ -19,7 +19,7 @@ import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 // Tania, Dec 3 2026: refuse phone numbers/emails that can't be real, and ask again.
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { sessionProgress } from "../lib/diy-session.mjs";
-import { upsertWatch } from "../lib/sentinell-watch.mjs";
+import { upsertWatch, upsertSessionNote } from "../lib/sentinell-watch.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 // Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel runs on DeepSeek until she says otherwise.
 // Flip this back to "claude-only" to return to Claude-only strict mode. DeepSeek keeps askAI's normal fallback to her other brains.
@@ -31,6 +31,21 @@ async function watch(ev, isFounder) {
     const ts = getStore({ name: "team", consistency: "strong" });
     const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
     await ts.setJSON("chat-dispatch", upsertWatch(chat, ev, Date.now(), Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5)));
+  } catch (e) { /* a missed note must never fail the visitor's chat */ }
+}
+// The detailed per-visitor note (Tania, Dec 10 2026: "anyone that started a DIY with Sentinel or even talk to him ... with details").
+async function watchSession(session, sessionId, lang, isFounder) {
+  if (isFounder) return;
+  try {
+    const first = (session.messages || []).find((m) => m && m.role === "user");
+    const snap = {
+      sid: sessionId, lang, firstMessage: first ? first.content : "", messages: (session.messages || []).filter((m) => m && m.role === "user").length,
+      fields: session.fields || {}, approved: !!session.approved, paid: !!(session.payLink && session.payLink.paid), payAmount: session.payLink && session.payLink.amount, leadQueued: !!session.leadQueued
+    };
+    const ts = getStore({ name: "team", consistency: "strong" });
+    const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
+    const next = upsertSessionNote(chat, snap, Date.now(), Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
+    if (next !== chat && next.length) await ts.setJSON("chat-dispatch", next);
   } catch (e) { /* a missed note must never fail the visitor's chat */ }
 }
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
@@ -456,7 +471,6 @@ export default async (req, context) => {
   // build (Tania, Dec 3 2026: "if they do start at 50% and above let's keep the information") -- that's
   // real intent worth holding onto past 90 days, whether or not they'd given a phone/email yet.
   try { await purgeOldSessions(store, { prefix: "sess/", days: 90, keepIf: (s) => sessionProgress(s.fields) >= 50 }); } catch (e) {}
-  if (!session.messages.length) await watch("start", founder); // first message of a brand-new chat
   session.messages.push({ role: "user", content: message });
   const history = session.messages.slice(-16);
 
@@ -544,6 +558,7 @@ export default async (req, context) => {
 
   session.updatedAt = new Date().toISOString();
   await store.setJSON("sess/" + sessionId, session);
+  await watchSession(session, sessionId, lang, founder); // one detailed, self-updating note per visitor in Dispatch
 
   return reply(200, {
     reply: [visibleText || "Got it.", ...nudges].join("\n\n"), sessionId, fields: session.fields, approved: session.approved, leadQueued: session.leadQueued,
