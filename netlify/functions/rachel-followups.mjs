@@ -9,7 +9,7 @@
 // Runs every 15 minutes on weekdays (unchanged cron -- not widened).
 import { getStore } from "@netlify/blobs";
 import { titleOf, ptTime } from "../lib/rachel-pipeline.mjs";
-import { autoDialKey, pickAutoDial, isWaitError } from "../lib/rebecca-auto.mjs";
+import { autoDialKey, pickAutoDial, isWaitError, REBECCA_AUTO_DIAL } from "../lib/rebecca-auto.mjs";
 import { addMessages } from "../lib/team.mjs";
 
 // Tania, Nov 14: the internal rule below already cuts calls off at 6 PM New York, so waking past that was
@@ -41,6 +41,7 @@ export default async () => {
 };
 
 async function autoDialRebecca(store) {
+  if (!REBECCA_AUTO_DIAL) return; // Dec 10 2026: Rebecca is on-demand only
   const q = (await store.get("queue", { type: "json" })) || {};
   if (q.paused) return; // the Voice Studio dialer pause switch stops her too
   const due = pickAutoDial((await store.get("rachel-followups", { type: "json" })) || [], new Date());

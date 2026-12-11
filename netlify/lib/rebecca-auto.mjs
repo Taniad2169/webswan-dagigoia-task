@@ -7,6 +7,10 @@
 import { createHash } from "node:crypto";
 
 export const AUTO_MAX_PER_RUN = 3, AUTO_MAX_TRIES = 3;
+// Tania, Dec 10 2026: "we are keeping Rebecca for my on-demands only ... I will call and make Jonathan's appointment myself."
+// false = Rebecca NEVER dials by herself; she calls only when Tania presses "Call now with Rebecca". The rest of this file stays
+// (and stays tested) so turning automatic dialing back on is a one-word change, not a rebuild.
+export const REBECCA_AUTO_DIAL = false;
 const WEST = ["CA", "OR", "WA", "NV"];
 
 // Server-to-server key: derived from a secret that only exists on the server, so no new setting is needed and nothing is sent to a browser.

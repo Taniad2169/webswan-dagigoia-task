@@ -165,3 +165,10 @@ test("Jenna gatekeeper answers (Dec 10): no-name opening is 'the doctor', 'Who's
   assert.ok(/"Who's calling\?"[^]*"This is Jenna with WDS compliance\."/.test(t), "who's calling -> This is Jenna with WDS compliance");
   assert.ok(/audit review on HIPAA, ADA and patient privacy policy/.test(t), "gives the purpose");
 });
+
+test("Dec 10 2026: Rebecca is on-demand only -- automatic dialing is off and rachel-followups honors the switch", async () => {
+  const { REBECCA_AUTO_DIAL } = await import("../rebecca-auto.mjs");
+  assert.equal(REBECCA_AUTO_DIAL, false);
+  const f = read("../../functions/rachel-followups.mjs");
+  assert.ok(/async function autoDialRebecca\(store\) \{\s*if \(!REBECCA_AUTO_DIAL\) return;/.test(f), "autoDialRebecca returns first when the switch is off");
+});
