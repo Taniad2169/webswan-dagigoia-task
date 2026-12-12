@@ -8,7 +8,10 @@
 // Pure functions only (no network), so every rule is testable. The Netlify function (game-ping.mjs) wires them to storage.
 
 export const EVENTS = ["game_open", "game_win", "quiz_start", "quiz_done"];
-export const GAME_NAMES = { webswan: "WebSwan", swandesk: "SwanDesk AI", sentinel: "Sentinel DIY" };
+export const GAME_NAMES = { webswan: "WebSwan", swandesk: "SwanDesk AI", sentinel: "Sentinel DIY",
+  // Dec 12 2026: the three pages in the WebSwan-Games repo now ping too. An id missing from this map is not just
+  // unnamed -- cleanEvent DROPS a game_win for it entirely, so a new game is silent until it is listed here.
+  "sky-dream": "Sky Dream", "sliding-puzzle": "Retro Sliding Puzzle", "language-quest": "Language Quest" };
 export const DAILY_CAP = 300;          // pings counted per Pacific day; a bot cannot flood the counts or Dispatch's chat
 export const MERGE_WINDOW_MS = 10 * 60e3; // plays within 10 minutes share one note (it is updated, and the dot lights again)
 export const KEEP_DAYS = 60;
