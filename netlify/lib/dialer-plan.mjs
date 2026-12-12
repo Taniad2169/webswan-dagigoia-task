@@ -78,6 +78,22 @@ export const DIALER_PLAN = {
 export const DIALER_OFF = ["alek", "monica", "sebastien", "george", "rachelout"];
 export function dialerOff(agent) { return DIALER_OFF.includes(String(agent || "").toLowerCase().split("_")[0]); }
 
+// Tania, Dec 12 2026: "jenna is off for the season boo she shouldn't be on dialer love she is off until after
+// the 7th of january". Deliberately NOT DIALER_OFF: that list is permanent and unconditional, and somebody
+// would have to remember to take her back off it. This is dated and expires on its own, so she returns to the
+// dialer by herself on Jan 8 2027 with nothing to undo -- same reasoning as the Dec 9 note above, where
+// George's stop WAS permanent and so went on the list instead. The value is the LAST day off, inclusive,
+// read in her own time zone, exactly like agentSilencedToday's per-agent switch.
+// Checked in callerAllowed() below AND again inside voice-autodial.mjs's dialing loop, because that loop does
+// NOT route through callerAllowed() -- it reads planActive()/planWindow()/planCap() itself (see the note above
+// planActive). A gate added only here would read as correct and still let the campaign dialer call her.
+// `today` is injectable so this is testable on any date instead of only when the calendar agrees.
+export const SEASONAL_OFF = { tz: "America/Los_Angeles", until: { jenna: "2027-01-07" } };
+export function seasonalOff(agent, today) {
+  const until = SEASONAL_OFF.until[String(agent || "").toLowerCase().split("_")[0]];
+  return !!until && String(today || ymd(SEASONAL_OFF.tz)) <= String(until);
+}
+
 // Tania, Nov 12 / Dec 3-4 2026: moved here from voice-autodial.mjs so EVERY place a compliance call can be
 // placed shares the exact same allow-list -- not just the scheduled auto-dialer. Found Dec 4 2026: Jenna is
 // "floating" (not on the scheduled dialer at all unless a dated DIALER_PLAN names her, which isn't active right
@@ -237,6 +253,7 @@ function standingPlanAllowed(base) {
 // May this agent place any outbound call right now (callbacks, follow-ups, campaigns)?
 export function callerAllowed(agent, silencedAgents) {
   if (dialerOff(agent)) return false; // Tania, Dec 1: Alek, Monica and Rebecca are off the dialer permanently -- before every other rule, including PLAN_EXEMPT
+  if (seasonalOff(agent)) return false; // Tania, Dec 12: Jenna is on seasonal leave until Jan 7 2027 -- dated, expires on its own
   if (dialerBlackoutActive()) return false; // checked first, overrides everything else -- the whole dialer is off, no exceptions, Mariska included
   if (agentSilencedToday(agent, silencedAgents)) return false;
   const base = String(agent || "").toLowerCase().split("_")[0];

@@ -5,7 +5,7 @@
 // dialing behavior. What it adds is a clear, explicit, single mode label + plain-English reason per agent, so
 // nobody (Tania, Mariska's future report, a status page) has to mentally re-run the whole cascade to know why
 // an agent can or can't call right now. Read-only, no network calls, no writes.
-import { dialerOff, dialerBlackoutActive, agentSilencedToday, TRAINING_FOCUS, planActive, standingPlanDayActive, STANDING_PLAN_DAYS, callerAllowed } from "./dialer-plan.mjs";
+import { dialerOff, seasonalOff, SEASONAL_OFF, dialerBlackoutActive, agentSilencedToday, TRAINING_FOCUS, planActive, standingPlanDayActive, STANDING_PLAN_DAYS, callerAllowed } from "./dialer-plan.mjs";
 
 // Same event-triggered exemptions dialer-plan.mjs's own callerAllowed() uses -- not a campaign window, not a
 // CEO on-demand trigger, but fired by a specific prior event (a booked compliance review, a next-day follow-up).
@@ -22,6 +22,7 @@ export function dialerModeFor(agent, silencedAgents) {
   const allowedRightNow = callerAllowed(agent, silencedAgents);
 
   if (dialerOff(base)) return { agent: base, mode: "off", reason: "permanently off (DIALER_OFF)", allowedRightNow: false };
+  if (seasonalOff(base)) return { agent: base, mode: "off", reason: "on seasonal leave until " + SEASONAL_OFF.until[base] + " -- back on the dialer the next day, nothing to switch back on", allowedRightNow: false };
   if (dialerBlackoutActive()) return { agent: base, mode: "off", reason: "whole-dialer blackout is currently active", allowedRightNow: false };
   if (agentSilencedToday(base, silencedAgents)) return { agent: base, mode: "off", reason: "manually silenced today (Voice Studio per-agent switch)", allowedRightNow: false };
   if (trainingFocusActiveNow() && TRAINING_FOCUS.paused.includes(base)) return { agent: base, mode: "off", reason: "paused for training focus", allowedRightNow: false };

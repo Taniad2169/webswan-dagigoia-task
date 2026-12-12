@@ -8,7 +8,7 @@
 // The queue and settings are saved by Voice Studio through the voice-calls function (Netlify Blobs store "voice-studio").
 import { startWatch } from "../lib/call-watch.mjs";
 import { getLeadMemory, getIdentityMemory, isDuplicateContact, isRepeatColdCall, NO_MEMORY } from "../lib/lead-memory.mjs";
-import { jennaLeadFitsNow, DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
+import { jennaLeadFitsNow, DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, planCallerFor, planWindow, planCap, planTaskFor, agentSilencedToday, dialerBlackoutActive, dialerOff, seasonalOff, AUTHORIZED_INDUSTRY, PROHIBITED_INDUSTRY, COMPLIANCE_CALLERS, industryCheck } from "../lib/dialer-plan.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { getStore } from "@netlify/blobs";
@@ -246,6 +246,10 @@ export default async () => {
     // by them or by anyone else standing in for them. The lead is left queued and untouched, not skipped or
     // errored, so nothing is lost if she brings one of them back later.
     if (dialerOff(lead.agent) || (!lead.agent && dialerOff(s.agent))) continue;
+    // Tania, Dec 12 2026: Jenna is on seasonal leave until Jan 7 2027 (SEASONAL_OFF in dialer-plan.mjs). Same
+    // placement and same effect as the permanent list above -- the lead stays queued and untouched, nothing is
+    // skipped or errored, so her queue is still there when she comes back on Jan 8.
+    if (seasonalOff(lead.agent) || (!lead.agent && seasonalOff(s.agent))) continue;
     // This week's plan: only leads one of the plan's callers takes, and only in that caller's own window.
     const planName = PLAN ? planCallerFor(lead, ACTIVE_PLAN) : "";
     if (PLAN && (!planName || planWindow(planName, now.mins, ACTIVE_PLAN) < 0)) continue;
@@ -254,6 +258,9 @@ export default async () => {
     // Tania, Nov 21: manual per-agent silence switch from Voice Studio ("a box to tick on or off ... for a day or
     // week"), independent of the weekly plan above -- checked for whichever name would actually place this call.
     if (agentSilencedToday(PLAN ? planName : (lead.agent || s.agent || ""), q.silencedAgents)) continue;
+    // Checked on the resolved caller too, not just the lead's owner: with a plan active the caller is planName,
+    // so another agent's lead handed to Jenna by STANDING_PLAN would otherwise still be dialed BY her.
+    if (seasonalOff(PLAN ? planName : (lead.agent || s.agent || ""))) continue;
     if (COMPLIANCE_CALLERS.has(String(lead.agent || s.agent || "").toLowerCase())) {
       const chk = industryCheck(lead);
       if (!chk.ok) { lead.status = "skipped"; lead.note = chk.reason; logDecision(lead, lead.agent || s.agent, "skipped", chk.reason); continue; } // Tania, Nov 12 / Dec 3 2026
