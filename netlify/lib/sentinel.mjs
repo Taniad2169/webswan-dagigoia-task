@@ -493,6 +493,30 @@ export function formatSiteScan(r) {
   return lines.join("\n");
 }
 
+// Tania, Dec 11 2026: in Sentinel DIY chat a visitor hears only a HEADLINE of what is wrong with their site -- never URLs, counts,
+// quotes or fixes (the detail is the paid report). This builds that headline from an inspection result so the model never even
+// sees the detail. Pure function, unit-tested. Every flag is a plain observation from the static HTML, not a legal finding.
+export function headlineFlags(r) {
+  const flags = [];
+  if (!r || !Array.isArray(r.checks)) return flags;
+  const get = (t) => r.checks.find((c) => c.type === t);
+  const links = get("links");
+  if (links && links.results.some((x) => x.status >= 400 && x.status !== 401 && x.status !== 403 && x.status !== 429)) flags.push("some links on the page appear to be broken");
+  if (/^http:\/\//i.test(String(r.finalUrl || ""))) flags.push("the site loads over plain http, so it appears to have no SSL certificate");
+  const ck = get("cookies") || get("cookie_signals");
+  if (ck && !ck.consentLibraryDetected.length && !ck.bannerTextDetected) flags.push("no cookie consent banner was detected");
+  if (ck && !ck.privacyPolicyLinkDetected) flags.push("no link to a privacy policy was detected");
+  const alt = get("alt_text");
+  if (alt && alt.missingAlt.length) flags.push("some images have no alt text, which matters for accessibility");
+  const fm = get("form_labels");
+  if (fm && fm.unlabeled.length) flags.push("some form fields have no labels, which matters for accessibility");
+  const hd = get("headings");
+  if (hd && (!hd.title || hd.h1Count !== 1 || hd.emptyHeadings || hd.skippedLevel)) flags.push("the page title or heading structure has issues that can hold back search visibility");
+  const geo = get("geo_aeo");
+  if (geo && (!geo.metaDescription || !geo.hasOrgSchema)) flags.push("search and AI-search signals are missing, such as a meta description or business schema");
+  return flags;
+}
+
 export function formatUrlInspection(r) {
   const lines = ["URL checked: " + r.url, "Final URL after redirects: " + r.finalUrl, ""];
   for (const c of r.checks) {
