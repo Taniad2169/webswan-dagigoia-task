@@ -122,7 +122,7 @@ const FRONT_DESK_SHORT = "FRONT DESK: learn why they're calling first; qualify (
 // name -- keeps them unique against other AI callers people get calls from. Keep this in sync with the display
 // names agents are introduced with elsewhere (voice-studio agent cards, team.mjs).
 // Tania, Nov 27: George -> Dominguez, Jenna -> Lightborn (Mariska takes Verna instead, handled in fullAgentName below).
-const LAST_NAMES = { monica: "Lambert", george: "Dominguez", jenna: "Lightborn", rachel: "Bennett", rachelout: "Bennett", alek: "Reid", jonathan: "Peters", jonathanin: "Peters" };
+const LAST_NAMES = { monica: "Lambert", george: "Dominguez", jenna: "Lightborn", rachel: "Bennett", rachelout: "Bennett", alek: "Reid", jonathan: "Peters", jonathanin: "McIntosh" };
 function fullAgentName(agent) {
   // Tania/CSO, Dec 5 2026: reverted -- Rebecca is back to calling as herself (her original multi-product
   // outbound role), never as "Mariska Verna". Mariska is Tania's personal/executive assistant now and has no

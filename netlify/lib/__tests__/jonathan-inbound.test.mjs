@@ -28,8 +28,10 @@ test("he answers as Tania's private line: speaks first, greets Tania, introduces
   assert.match(full, /It was nice talking to you, Doctor \[name\], and a pleasure to help\./);
   assert.match(full, /Speak first, right away/i); // the inbound phone rules, not the outbound wait-for-them rules
   assert.ok(!/Jonathanin/.test(full), "he never introduces himself as 'Jonathanin'");
-  assert.match(full, /Jonathan Peters/);
-  assert.match(full, /IF THE PERSON IS NOT TANIA[^\n]*share nothing/);
+  assert.match(full, /Jonathan McIntosh/);
+  assert.match(full, /"Hello, this is Jonathan at WebSwan\."/); // Dec 11: the 229 line is public too -- one opening for both callers
+  assert.match(full, /IF THE PERSON IS NOT TANIA[^\n]*never quote a price/); // a prospect is welcomed as Jonathan McIntosh, never given a price
+  assert.match(full, /on her calls you are simply "Jonathan", no last name/);
 });
 
 test("both mandatory analogies, HIPAA with the BAA, and the penalty figures come from the real sourced data", () => {
