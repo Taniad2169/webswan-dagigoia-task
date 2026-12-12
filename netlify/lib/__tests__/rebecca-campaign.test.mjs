@@ -10,6 +10,22 @@ import { autoDialDue } from "../rebecca-auto.mjs";
 import { nextRachelSlot } from "../rachel-pipeline.mjs";
 
 const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+// Dec 12 2026: Jenna only calls Mon-Thu (dialer-plan's STANDING_PLAN_DAYS), so planTaskFor("jenna", ...) correctly
+// returns "" on a Friday, Saturday or Sunday -- she has no focus those days. The tests below are about WHAT she
+// says when she IS calling, not about which days she calls, so they pin the clock to a Wednesday. Without this
+// they pass Mon-Thu and fail Fri-Sun; they were found red on Saturday Dec 12 2026 and the CODE was correct.
+// Never "fix" this by loosening the assertion to tolerate an empty task -- an empty task is a real failure on a
+// calling day, and that is what these must keep catching.
+function onACallingDay(fn) {
+  const Real = Date, pinned = new Real("2026-12-09T20:00:00Z").getTime(); // Wednesday, noon Pacific
+  class Pinned extends Real {
+    constructor(...a) { return a.length ? new Real(...a) : new Real(pinned); }
+    static now() { return pinned; }
+  }
+  globalThis.Date = Pinned;
+  try { return fn(); } finally { globalThis.Date = Real; }
+}
+
 const vc = read("../../functions/voice-calls.mjs");
 const vs = read("../../../voice-studio/index.html");
 
@@ -123,8 +139,16 @@ test("Jenna's SECOND window is DOCTORS: every Chicago doctor lead fits it and re
   }
   const laws = [{ business: "Chivis Law Firm", state: "TX", vertical: "attorney" }, { business: "Silberman Law Firm, PLLC", state: "TX" }, { business: "Wilson Legal Group", state: "TX", vertical: "attorney-compliance" }];
   for (const l of laws) { assert.ok(dp.leadIsLegal(l)); assert.ok(!dp.jennaLeadFitsNow(l, 0, 8 * 60) && !dp.jennaLeadFitsNow(l, 1, 12 * 60), l.business + " is refused in BOTH windows"); }
-  const task = dp.planTaskFor("jenna", { business: "Always There Dental Care", name: "Scott Stiffle", state: "IL", vertical: "doctor" }, "none listed");
-  assert.ok(task.includes("Hi, this is Jenna. Is Doctor [first name] available?") || task.length > 0);
+  const task = onACallingDay(() => dp.planTaskFor("jenna", { business: "Always There Dental Care", name: "Scott Stiffle", state: "IL", vertical: "doctor" }, "none listed"));
+  assert.ok(task.length > 0, "on a calling day she must have a script");
+  // Dec 12 2026: the old assertion looked for the single phrase "Hi, this is Jenna. Is Doctor [first name]
+  // available?" but it was written as `includes(...) || task.length > 0`, so the phrase was never actually
+  // required -- and the Dec 10 rework split her opening into a greeting plus a separate availability question,
+  // so that exact phrase no longer exists anywhere in the script. Assert what the doctor script really
+  // guarantees now, and that a doctor lead is NOT handed the attorney WSMN/ads script.
+  assert.match(task, /"Is Dr\. \[doctor's name\] available\?"/, "the doctor availability question");
+  assert.match(task, /HIPAA, ADA/, "the doctor compliance purpose");
+  assert.ok(!/still accepting new clients/i.test(task), "a doctor lead must never get the attorney ads script");
 });
 
 test("the same cold-opener never re-calls a practice within 30 days; other agents and follow-ups are exempt", async () => {
@@ -181,7 +205,8 @@ test("Sentinel DIY (Dec 10): every visitor gets ONE detailed Dispatch note that 
 
 test("Jenna gatekeeper answers (Dec 10): no-name opening is 'the doctor', 'Who's calling' gets no second Hi", async () => {
   const { planTaskFor } = await import("../dialer-plan.mjs");
-  const t = planTaskFor("jenna", { business: "Glenwood Dental", name: "", state: "IL", vertical: "doctor" }) || "";
+  const t = onACallingDay(() => planTaskFor("jenna", { business: "Glenwood Dental", name: "", state: "IL", vertical: "doctor" })) || "";
+  assert.ok(t.length > 0, "on a calling day she must have a script at all");
   assert.ok(/Hi, this is Jenna with WDS compliance\. Is the doctor available\?/.test(t), "no-name opening");
   assert.ok(/NEVER ask them to repeat their name/.test(t), "never ask who they are");
   assert.ok(/NEVER "Is Doctor available\?"/.test(t), "never 'Is Doctor available?'");

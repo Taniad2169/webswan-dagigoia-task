@@ -5,6 +5,22 @@ import { buildSimPrompt, simMessages, SIM_AGENTS, SIM_FRAME } from "../practice-
 import { withPhoneRules } from "../phone-rules.mjs";
 import { CALL_BLOCKS } from "../call-scripts.mjs";
 import { liveBlocksFor } from "../../functions/rachel-after-call.mjs";
+// Dec 12 2026: Jenna only calls Mon-Thu (dialer-plan's STANDING_PLAN_DAYS), so planTaskFor("jenna", ...) correctly
+// returns "" on a Friday, Saturday or Sunday -- she has no focus those days. The tests below are about WHAT she
+// says when she IS calling, not about which days she calls, so they pin the clock to a Wednesday. Without this
+// they pass Mon-Thu and fail Fri-Sun; they were found red on Saturday Dec 12 2026 and the CODE was correct.
+// Never "fix" this by loosening the assertion to tolerate an empty task -- an empty task is a real failure on a
+// calling day, and that is what these must keep catching.
+function onACallingDay(fn) {
+  const Real = Date, pinned = new Real("2026-12-09T20:00:00Z").getTime(); // Wednesday, noon Pacific
+  class Pinned extends Real {
+    constructor(...a) { return a.length ? new Real(...a) : new Real(pinned); }
+    static now() { return pinned; }
+  }
+  globalThis.Date = Pinned;
+  try { return fn(); } finally { globalThis.Date = Real; }
+}
+
 
 for (const a of SIM_AGENTS) {
   test("practice sim prompt for " + a + " is the real prompt, fully filled", () => {
@@ -23,7 +39,7 @@ test("Jenna practice runs the real per-call doctor task and locked opening", () 
   assert.match(p, /Rebecca will be calling to set the 10-minute appointment with Jonathan/);
 });
 test("attorney practice uses the attorney ADS script", () => {
-  const p = buildSimPrompt("jenna", { kind: "attorney", leadName: "Ms. Lee", state: "GA" }, liveBlocksFor("jenna"));
+  const p = onACallingDay(() => buildSimPrompt("jenna", { kind: "attorney", leadName: "Ms. Lee", state: "GA" }, liveBlocksFor("jenna")));
   assert.match(p, /still accepting new clients/i);
 });
 test("history maps to chat roles and caps", () => {
