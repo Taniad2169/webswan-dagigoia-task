@@ -1190,6 +1190,7 @@ export default async (req) => {
     ["rachel", "Rachel Bennett", "Inbound receptionist"],
     ["rachelout", "Rachel Bennett", "Outbound callback appointment setting"],
     ["jonathan", "Jonathan Peters", "Compliance Intelligence Director"],
+    ["jonathanin", "Jonathan McIntosh (Inbound)", "Inbound line (Tania consults + public callers)"],
   ];
   if (b.action === "prompt_sync_status") {
     try {

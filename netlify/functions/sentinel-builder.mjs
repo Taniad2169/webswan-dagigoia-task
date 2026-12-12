@@ -123,11 +123,12 @@ export async function lookupBusiness(name, location, siteUrl) {
         headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.rating,places.userRatingCount,places.regularOpeningHours.weekdayDescriptions,places.websiteUri,places.businessStatus" },
         body: JSON.stringify({ textQuery: q, maxResultCount: 1 })
       });
+      if (!r.ok) { let m = ""; try { m = (await r.json()).error.message; } catch (e2) { /* no body */ } console.warn("sentinel places lookup failed: HTTP " + r.status + " " + String(m).slice(0, 200)); }
       const d = r.ok ? await r.json() : null;
       const pl = d && Array.isArray(d.places) && d.places[0];
       if (pl) Object.assign(out, { found: true, name: clean(pl.displayName && pl.displayName.text, 120), address: clean(pl.formattedAddress, 200), phone: clean(pl.nationalPhoneNumber, 40), rating: Number(pl.rating) || 0, reviews: Number(pl.userRatingCount) || 0, hours: ((pl.regularOpeningHours && pl.regularOpeningHours.weekdayDescriptions) || []).map((x) => clean(x, 80)).slice(0, 7), website: clean(pl.websiteUri, 200), status: clean(pl.businessStatus, 40) });
-    } catch (e) { /* no Google data -- Sentinel asks the visitor instead */ }
-  }
+    } catch (e) { console.warn("sentinel places lookup error: " + String(e && e.message).slice(0, 160)); /* no Google data -- Sentinel asks the visitor instead */ }
+  } else if (!key) console.warn("sentinel places lookup skipped: GOOGLE_PLACES_API_KEY is not set in this function's environment");
   try {
     const host = new URL(siteUrl || out.website || "").hostname.replace(/^www\./, "");
     if (host && /^[a-z0-9.-]+$/i.test(host)) {
@@ -165,7 +166,7 @@ export function extractSiteUrl(text) {
 }
 const SITE_REVIEW_BUDGET_MS = 6000; // the function has ~10s in total, and the AI reply still has to come after this
 async function reviewSite(url) {
-  const work = sentinelInspectUrl(url, "links,headings,alt,forms,cookies,geo", { maxLinks: 12, parallel: true });
+  const work = sentinelInspectUrl(url, "links,headings,alt,forms,cookies,geo", { maxLinks: 8, parallel: true });
   const cut = new Promise((r) => setTimeout(() => r({ timedOut: true }), SITE_REVIEW_BUDGET_MS));
   let r;
   try { r = await Promise.race([work, cut]); } catch (e) { return { ok: false, note: "the check hit an error" }; }
