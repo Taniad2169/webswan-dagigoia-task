@@ -260,6 +260,22 @@ async function checkLinkStatus(href, baseUrl) {
   } catch (e) { return { error: String(e.message || e).slice(0, 100) }; }
 }
 
+// Dec 11 2026 (Tania: Sentinel DIY must check "typo h1 h2 issues"): heading outline + title tag, and a short sample of the
+// visible text so a model can point out an obvious misspelling it can QUOTE. Pure functions, unit-tested.
+const stripTags = (h) => String(h).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+export function headingsCheck(html) {
+  const grab = (n) => [...String(html).matchAll(new RegExp("<h" + n + "\\b[^>]*>([\\s\\S]*?)</h" + n + ">", "gi"))].map((m) => stripTags(m[1]));
+  const h1 = grab(1), h2 = grab(2), h3 = grab(3);
+  const t = String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = t ? stripTags(t[1]) : "";
+  const empty = [...h1, ...h2, ...h3].filter((x) => !x).length;
+  return { type: "headings", title, titleLength: title.length, h1Count: h1.length, h1: h1.slice(0, 5).map((x) => x.slice(0, 120)), h2Count: h2.length, h2: h2.slice(0, 10).map((x) => x.slice(0, 120)), h3Count: h3.length, emptyHeadings: empty, skippedLevel: h3.length > 0 && h2.length === 0 };
+}
+export function textSample(html, max = 2500) {
+  const body = String(html).match(/<body[\s\S]*$/i);
+  return stripTags(body ? body[0] : html).slice(0, max);
+}
+
 function attrOf(tag, name) {
   const m = tag.match(new RegExp(name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", "i"));
   if (!m) return null;
@@ -268,7 +284,8 @@ function attrOf(tag, name) {
 
 function extractTags(html, re) { return [...html.matchAll(re)].map((m) => m[0]); }
 
-export async function sentinelInspectUrl(rawUrl, checksRaw) {
+// opts (optional, Dec 11 2026, used by Sentinel DIY chat): { maxLinks, parallel } -- defaults keep every existing caller exactly as before.
+export async function sentinelInspectUrl(rawUrl, checksRaw, opts = {}) {
   const parsed = parseUrlSafe(rawUrl);
   if (parsed.error) return { error: parsed.error };
   const fetched = await safeFetchPage(parsed.url);
@@ -290,12 +307,16 @@ export async function sentinelInspectUrl(rawUrl, checksRaw) {
   if (want("links")) {
     const hrefs = [];
     for (const a of extractTags(html, /<a\b[^>]*>/gi)) { const h = attrOf(a, "href"); if (h && !/^(javascript:|mailto:|tel:|#)/i.test(h.trim())) hrefs.push(h.trim()); }
-    const uniq = [...new Set(hrefs)].slice(0, MAX_LINKS_CHECKED);
-    const results = [];
-    for (const h of uniq) results.push({ href: h, ...(await checkLinkStatus(h, base)) });
+    const linkCap = Math.max(1, Math.min(MAX_LINKS_CHECKED, Number(opts.maxLinks) || MAX_LINKS_CHECKED));
+    const uniq = [...new Set(hrefs)].slice(0, linkCap);
+    let results = [];
+    if (opts.parallel) results = await Promise.all(uniq.map(async (h) => ({ href: h, ...(await checkLinkStatus(h, base)) })));
+    else for (const h of uniq) results.push({ href: h, ...(await checkLinkStatus(h, base)) });
     out.checks.push({ type: "links", totalFound: hrefs.length, checked: uniq.length, results });
-    if (hrefs.length > uniq.length) limitations.push("Only the first " + MAX_LINKS_CHECKED + " unique links on this page were checked (" + hrefs.length + " found in total).");
+    if (hrefs.length > uniq.length) limitations.push("Only the first " + linkCap + " unique links on this page were checked (" + hrefs.length + " found in total).");
   }
+  if (want("headings")) out.checks.push(headingsCheck(html));
+  if (wanted.has("text")) out.checks.push({ type: "text_sample", text: textSample(html) }); // opt-in only: never part of the default "all checks"
   if (want("alt")) {
     const missing = [], empty = [];
     const imgs = extractTags(html, /<img\b[^>]*>/gi);
@@ -482,6 +503,16 @@ export function formatUrlInspection(r) {
         else if (res.error) lines.push("  - " + res.href + " -> could not verify (" + res.error + ")");
         else lines.push("  - " + res.href + " -> HTTP " + res.status + (res.status >= 400 ? "  [BROKEN]" : ""));
       }
+    } else if (c.type === "headings") {
+      lines.push("PAGE TITLE & HEADINGS:");
+      lines.push("  <title>: " + (c.title ? JSON.stringify(c.title) + " (" + c.titleLength + " characters)" : "MISSING"));
+      lines.push("  H1 tags: " + c.h1Count + (c.h1Count === 0 ? "  [NONE -- every page should have exactly one]" : c.h1Count > 1 ? "  [MORE THAN ONE]" : "") + (c.h1.length ? " -> " + c.h1.map((x) => JSON.stringify(x)).join(" | ") : ""));
+      lines.push("  H2 tags: " + c.h2Count + (c.h2.length ? " -> " + c.h2.map((x) => JSON.stringify(x)).join(" | ") : ""));
+      lines.push("  H3 tags: " + c.h3Count + (c.skippedLevel ? "  [H3 used with no H2 above it -- skipped heading level]" : ""));
+      lines.push("  Empty headings: " + c.emptyHeadings);
+    } else if (c.type === "text_sample") {
+      lines.push("VISIBLE TEXT SAMPLE (first part of the page, for spelling review -- ONLY quote a misspelling that appears word-for-word here):");
+      lines.push("  " + JSON.stringify(c.text));
     } else if (c.type === "alt_text") {
       lines.push("ALT TEXT: " + c.totalImages + " <img> tags found.");
       lines.push("  Missing alt attribute entirely (" + c.missingAlt.length + "): " + (c.missingAlt.join(", ") || "none"));
