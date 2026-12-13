@@ -25,24 +25,29 @@ function legend(name) {
 
 test("both colour legends tell her the SAME story about her workflow colours", { skip: skipWp }, () => {
   const tc = legend("TC_COLORS"), ai = legend("AI_COLOR_LEGEND");
-  // These three carry her pipeline. Before today the AI view still described lightgrey as "Sebastien and Jonathan
-  // already wrote it" and lightgreen as "the draft is in Gmail" -- the pre-Dec-3 meanings -- so hovering the same
-  // swatch in two views told her two different things, and dark grey had no swatch in the AI view at all.
-  for (const k of ["lightgrey", "lightgreen", "darkgrey"]) {
+  // Her whole chain, Dec 12 2026: "sebastien gets the lavendar leads pushed to eva / eva add the email to my draft
+  // the lead turns light grey / rebecca set the appointment ... light green is his Q to check his calendar and
+  // proceed with the calls / orange jonathan spoke to prospects they want to talk to me / dark grey couldn't set
+  // appointment". Every one of these must be the same colour AND say the same thing in both views -- before today
+  // light grey and light green carried pre-Dec-3 meanings in the AI view, jonsky was cyan there and light green
+  // everywhere else, and dark grey had no swatch in that view at all.
+  for (const k of ["lavender", "lightgrey", "lightgreen", "jonsky", "orange", "darkgrey"]) {
     assert.ok(tc[k], k + " must be in TC_COLORS");
-    assert.ok(ai[k], k + " must be in AI_COLOR_LEGEND (dark grey was missing entirely)");
+    assert.ok(ai[k], k + " must be in AI_COLOR_LEGEND");
     assert.equal(tc[k].hex.toLowerCase(), ai[k].hex.toLowerCase(), k + " must be the same colour in both views");
+    assert.equal(tc[k].label, ai[k].label, k + " must mean the same thing in both views");
   }
-  // And each must say what SHE says it says.
+  // jonsky and lightgreen are ONE stage in her head, so they are one colour.
+  assert.equal(tc.jonsky.hex.toLowerCase(), tc.lightgreen.hex.toLowerCase(),
+    "an appointment with Jonathan is light green, however it was set");
+  // And each must say what she says it says.
+  assert.match(tc.lavender.label, /Sebastien's queue/);
   assert.match(tc.lightgrey.label, /Eva's draft is in Gmail/i);
-  assert.match(ai.lightgrey.label, /Eva's draft is in Gmail/i);
-  assert.match(tc.lightgreen.label, /appointment/i);
-  assert.match(ai.lightgreen.label, /appointment/i);
-  assert.match(tc.lightgreen.label, /Jonathan/);
-  assert.match(ai.lightgreen.label, /Jonathan/);
+  assert.match(tc.lightgreen.label, /Rebecca set the appointment/i);
+  assert.match(tc.lightgreen.label, /check his calendar/i);
+  assert.match(tc.orange.label, /want to talk to Tania/i);
   assert.match(tc.darkgrey.label, /could not set the appointment/i);
-  assert.match(ai.darkgrey.label, /could not set the appointment/i);
-  // Neither legend may still describe light green as the Gmail-draft colour.
+  // No legend may still describe light green as the Gmail-draft colour.
   for (const [n, L] of [["TC_COLORS", tc], ["AI_COLOR_LEGEND", ai]]) {
     assert.ok(!/draft is in Gmail/i.test(L.lightgreen.label), n + " still calls light green the Gmail-draft colour");
   }
