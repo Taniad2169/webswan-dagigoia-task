@@ -31,15 +31,17 @@ test("both colour legends tell her the SAME story about her workflow colours", {
   // appointment". Every one of these must be the same colour AND say the same thing in both views -- before today
   // light grey and light green carried pre-Dec-3 meanings in the AI view, jonsky was cyan there and light green
   // everywhere else, and dark grey had no swatch in that view at all.
-  for (const k of ["lavender", "lightgrey", "lightgreen", "jonsky", "orange", "darkgrey"]) {
+  for (const k of ["lavender", "lightgrey", "lightgreen", "orange", "darkgrey"]) {
     assert.ok(tc[k], k + " must be in TC_COLORS");
     assert.ok(ai[k], k + " must be in AI_COLOR_LEGEND");
     assert.equal(tc[k].hex.toLowerCase(), ai[k].hex.toLowerCase(), k + " must be the same colour in both views");
     assert.equal(tc[k].label, ai[k].label, k + " must mean the same thing in both views");
   }
-  // jonsky and lightgreen are ONE stage in her head, so they are one colour.
-  assert.equal(tc.jonsky.hex.toLowerCase(), tc.lightgreen.hex.toLowerCase(),
-    "an appointment with Jonathan is light green, however it was set");
+  // Dec 12 2026: "collapse to a single clickable" -- jonsky and lightgreen are ONE stage in her head, so there is
+  // now only ONE swatch (lightgreen) in each picker; jonsky is still a tag the system sets automatically (asserted
+  // elsewhere) but is no longer a second, visually-identical button for her to click.
+  assert.ok(!tc.jonsky, "jonsky must no longer be its own clickable swatch in TC_COLORS -- collapsed into lightgreen");
+  assert.ok(!ai.jonsky, "jonsky must no longer be its own clickable swatch in AI_COLOR_LEGEND -- collapsed into lightgreen");
   // And each must say what she says it says.
   assert.match(tc.lavender.label, /Sebastien's queue/);
   assert.match(tc.lightgrey.label, /Eva's draft is in Gmail/i);
@@ -96,6 +98,45 @@ test("a Jonathan appointment already shows light green, and says so everywhere",
   // The row the lead sits on must actually render light green.
   assert.match(wp, /jonsky: 'lightgreen'/, "a jonsky lead must render with the light-green row highlight");
   assert.match(wp, /\[data-highlight="lightgreen"\] \{ background: #bfe3c4/, "and that highlight must be light green");
+});
+
+// ---------------------------------------------------------------- her Dec 12 sequence + the swatch collapse
+test("her sequence is the real sort order: dark green, lavender, light grey, orange, yellow, light green, then the rest", { skip: skipWp }, () => {
+  // Tania, Dec 12 2026: "the sequence is dark green [...] lavendar [...] under the dark green light grey third
+  // orange if any fourth yellow spoke to someone no email fifth light green sixth the others at the bottom
+  // towards the footer". Dark green (the `green` key) is pulled into its own always-first group elsewhere in the
+  // file, so this test checks the ranking of the rest of the chain, which both TM_RANK (main list) and TC_RANK
+  // (Tania's Calls list) must share.
+  function rankOf(name) {
+    const re = new RegExp("const " + name + " = (\\{[^;]*?\\});");
+    const m = wp.match(re);
+    assert.ok(m, name + " must exist");
+    return eval("(" + m[1] + ")");
+  }
+  const chain = ["green", "lavender", "lightgrey", "orange", "yellow", "lightgreen"];
+  for (const rankName of ["TM_RANK", "TC_RANK"]) {
+    const rank = rankOf(rankName);
+    for (let i = 1; i < chain.length; i++) {
+      assert.ok(rank[chain[i - 1]] > rank[chain[i]],
+        rankName + ": " + chain[i - 1] + " must outrank " + chain[i] + " (her stated order)");
+    }
+    // jonsky is the same stage as lightgreen, so it must carry the identical rank.
+    assert.equal(rank.jonsky, rank.lightgreen, rankName + ": jonsky must rank exactly where lightgreen does");
+    // Everything not in her named chain belongs "at the bottom towards the footer" -- strictly below lightgreen.
+    for (const [k, v] of Object.entries(rank)) {
+      if (chain.includes(k) || k === "jonsky") continue;
+      assert.ok(v < rank.lightgreen, rankName + ": " + k + " is not in her chain, so it must rank below lightgreen");
+    }
+  }
+});
+
+test("the collapsed light-green swatch still lights up for an automatic jonsky-tagged lead", { skip: skipWp }, () => {
+  // Removing jonsky's own button (previous test) must not make the lead look un-coloured: clicking or viewing
+  // the single remaining lightgreen swatch has to show as "selected" for a lead that is actually tagged jonsky.
+  assert.match(wp, /tmColorOf\(lead\) === c \|\| \(c === 'lightgreen' && tmColorOf\(lead\) === 'jonsky'\)/,
+    "the main list's swatch ring must treat jonsky as lightgreen");
+  const vColorMatches = wp.match(/v\.color === c \|\| \(c === 'lightgreen' && v\.color === 'jonsky'\)/g) || [];
+  assert.ok(vColorMatches.length >= 4, "all four personal-list swatch pickers (Tania/Jenna/Rebecca/Alek) must treat jonsky as lightgreen, found " + vColorMatches.length);
 });
 
 test("Rebecca still files her calls in exactly one place", () => {
