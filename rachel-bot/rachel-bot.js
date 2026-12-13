@@ -34,6 +34,19 @@
   var synth = window.speechSynthesis, canSpeak = !!(synth && window.SpeechSynthesisUtterance);
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, canListen = !!SR;
   var root = document.documentElement;
+  /* ---------- Dispatch notification (Tania, Dec 12 2026) ----------
+     "nothing typed is sent anywhere" (see file header) stays true for plain chat: the "chat" ping below carries
+     only the site name and page URL, never a word the visitor typed. The booking form is different -- a visitor
+     who fills it out is already knowingly sending Tania their name/business/phone (it already emails her via
+     Formspree below); this just gives that same submission a WorkPilot/Dispatch trace too, so she isn't relying
+     on email alone to notice it. Both calls are fire-and-forget and never affect the visitor's experience. */
+  var RVID; try { RVID = localStorage.getItem('rbt_vid'); if (!RVID) { RVID = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); localStorage.setItem('rbt_vid', RVID); } } catch (e) { RVID = 'v' + Date.now().toString(36); }
+  function pingDispatch(extra) {
+    try {
+      var body = Object.assign({ sid: RVID, brand: BRAND, page: location.href }, extra || {});
+      fetch('https://webswan-billing.netlify.app/.netlify/functions/rachel-chat-ping', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }).catch(function () {});
+    } catch (e) {}
+  }
 
   /* ---------- styles ---------- */
   var css = [
@@ -345,15 +358,17 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
       var body = { name: v('name'), business: v('business'), phone: v('phone'), subject: v('subject'), comment: v('comment').slice(0, 400),
         source: 'Rachel chat · ' + (BK.brand || BRAND), page: location.href, _subject: 'Appointment request from Rachel chat (' + (BK.brand || BRAND) + '): ' + v('subject') };
       fetch(BK.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); submitted = true; f.remove(); add('Thank you, <b>' + esc(body.name) + '</b>! 🎉 Tania received your request and will reach out at <b>' + esc(body.phone) + '</b> to set your appointment.'); })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); submitted = true; f.remove(); add('Thank you, <b>' + esc(body.name) + '</b>! 🎉 Tania received your request and will reach out at <b>' + esc(body.phone) + '</b> to set your appointment.'); pingDispatch({ kind: 'booking', brand: body.source, name: body.name, business: body.business, phone: body.phone, subject: body.subject }); })
         .catch(function () { btn.disabled = false; btn.textContent = 'Send to Tania'; err.innerHTML = 'Sorry, that didn’t go through. Please try again, or call ' + (BK.phoneHtml || '<a href="tel:+13162486839">(316) 248-6839</a>') + '.'; });
     });
     log.appendChild(f); log.scrollTop = log.scrollHeight;
     setTimeout(function () { f.elements.name.focus(); }, 80);
   }
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var chatPinged = false;
   function ask(text) {
     text = String(text || '').trim(); if (!text) return;
+    if (!chatPinged) { chatPinged = true; pingDispatch({ kind: 'chat' }); } // once per visit -- never their question
     if (BK && pending && /^(y|yes|yeah|yep|sure|ok|okay|please|yes please|si|sí|sim)\b/i.test(text)) { var r0 = log.querySelector('.rbt-yn'); if (r0) r0.remove(); pending = false; add(text, true); setTimeout(bookForm, 300); return; }
     if (BK && pending && /^(n|no|nope|not now|no thanks|no thank you|nao|não)\b/i.test(text)) { reply(false); return; }
     add(text, true);

@@ -125,3 +125,36 @@ export function upsertAuditNote(chat, snap, now, newId) {
   h.push(entry);
   return h.slice(-500);
 }
+
+// Tania, Dec 12 2026: "when someone interact with rachel on all 3 websites and ads.webswanmedia ... dispatch notifies
+// me". RachelBot (rachel-bot.js) is explicitly documented as sending nothing a visitor types anywhere -- so a plain
+// chat ("kind: 'chat'") note only ever says a visitor opened up Rachel on a given site; it never carries their
+// question. A booking-form submission ("kind: 'booking'") is a visitor knowingly sending Tania their name/business/
+// phone already (it already goes to her by email via Formspree) -- that one note does carry what they typed, same
+// as any other lead-capture form on her sites. Same WATCH_KIND, so Dispatch's dot lights the same way.
+export function rachelNoteBody(snap) {
+  const isBooking = snap.kind === "booking";
+  const lines = [
+    "Site: " + clip(snap.brand || snap.page || "a WebSwan site", 90),
+    isBooking ? "They asked Rachel to book an appointment with Tania" : "Opened Rachel and started chatting",
+    isBooking && snap.who ? "Who: " + clip(snap.who, 140) : "",
+    isBooking && snap.phone ? "Phone: " + clip(snap.phone, 40) : "",
+    isBooking && snap.subject ? "Subject: " + clip(snap.subject, 100) : "",
+    snap.page ? "Page: " + clip(snap.page, 200) : "",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function upsertRachelNote(chat, snap, now, newId) {
+  if (!snap || !snap.sid) return Array.isArray(chat) ? chat : [];
+  const body = rachelNoteBody(snap);
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  let at = -1;
+  for (let i = h.length - 1; i >= 0 && i >= h.length - 150; i--) if (h[i] && h[i].kind === WATCH_KIND && h[i].sid === snap.sid) { at = i; break; }
+  if (at >= 0 && h[at].sig === body) return chat;
+  const head = (snap.kind === "booking" ? "📅" : "💬") + " Rachel chat (" + timeLabel(now) + ")";
+  const entry = { id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "rachel", ev: "rachel", sid: snap.sid, sig: body, text: head + "\n" + body };
+  if (at >= 0) h.splice(at, 1);
+  h.push(entry);
+  return h.slice(-500);
+}
