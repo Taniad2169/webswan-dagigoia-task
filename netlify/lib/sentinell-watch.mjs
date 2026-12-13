@@ -79,3 +79,49 @@ export function upsertSessionNote(chat, snap, now, newId) {
   h.push(entry);
   return h.slice(-500);
 }
+
+// Tania, Dec 12 2026: "sentinel should give notification on everyone that spoke to Sentinel or tried to create a
+// landing page or do a compliance audit web analysis etc".
+// The DIY design chat already had its per-visitor note (upsertSessionNote above). The self-serve compliance-check
+// and website-analysis tool had NOTHING: it emailed her only once a Stripe payment had cleared, so a free Quick
+// Test left no trace at all, and a paid tier that got a payment link and was then abandoned left no trace either.
+// Those are exactly the people she wants to see -- someone who checked their site and walked away is a lead.
+// Same WATCH_KIND as the rest, so it lights Dispatch's green dot alongside them (the dot counts this kind as of
+// Dec 12 2026; before that it only counted game-tracker and these notes were written but never shown).
+export function auditNoteBody(snap) {
+  const s = (snap && snap.scores) || {};
+  const score = (label, v) => (typeof v === "number" ? label + " " + v : "");
+  const scores = [score("ADA", s.ada), score("cookie/privacy", s.cookie), score("SEO", s.seo)].filter(Boolean).join(" · ");
+  const status = snap.paid ? "PAID" + (snap.amount ? " $" + snap.amount : "")
+    : snap.payLinkMade ? "Got a payment link -- NOT paid yet"
+    : "Free check only -- nothing to pay";
+  const contact = [snap.phone ? clip(snap.phone, 40) : "", snap.email ? clip(snap.email, 120) : ""].filter(Boolean).join(" · ");
+  const lines = [
+    "Status: " + status,
+    snap.who ? "Who: " + clip(snap.who, 140) : "",
+    "Site checked: " + clip(snap.url, 160),
+    "What they picked: " + clip(snap.tierLabel || snap.tier || "Quick Test", 90) + (snap.addAnalysis ? " + Full Website Analysis" : ""),
+    scores ? "Scores: " + scores : "",
+    snap.state ? "Business state: " + clip(snap.state, 60) : "",
+    snap.interest ? "Interested in: " + clip(snap.interest, 90) : "",
+    "Contact: " + (contact || "not given"),
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+// Same self-updating behaviour as upsertSessionNote: one note per `sid`, refreshed in place and moved to the
+// bottom so the dot lights again when something actually changed. An identical snapshot returns the SAME array,
+// so re-polling payment status does not light the dot over and over.
+export function upsertAuditNote(chat, snap, now, newId) {
+  if (!snap || !snap.sid) return Array.isArray(chat) ? chat : [];
+  const body = auditNoteBody(snap);
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  let at = -1;
+  for (let i = h.length - 1; i >= 0 && i >= h.length - 150; i--) if (h[i] && h[i].kind === WATCH_KIND && h[i].sid === snap.sid) { at = i; break; }
+  if (at >= 0 && h[at].sig === body) return chat;
+  const head = (snap.paid ? "💳" : snap.payLinkMade ? "🟡" : "🔎") + " Sentinel compliance check (" + timeLabel(now) + ")";
+  const entry = { id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "sentinell", ev: "audit", sid: snap.sid, sig: body, text: head + "\n" + body };
+  if (at >= 0) h.splice(at, 1);
+  h.push(entry);
+  return h.slice(-500);
+}

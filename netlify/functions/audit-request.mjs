@@ -5,6 +5,7 @@ import { getStore } from "@netlify/blobs";
 import { verifyOwner } from "../lib/auth.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
+import { upsertAuditNote } from "../lib/sentinell-watch.mjs";
 
 const ORIGINS = ["https://taniad2169.github.io", "https://webswandigitalsolutions.com", "https://www.webswandigitalsolutions.com"];
 const TO = "thewebswann@gmail.com";
@@ -61,5 +62,19 @@ export default async (req) => {
   list.unshift(rec);
   await s.setJSON("requests", list.slice(0, 2000));
   const emailed = await emailTania(rec);
+  // Tania, Dec 12 2026: "sentinel should give notification on everyone that ... tried to ... do a compliance audit
+  // web analysis etc". This form only ever emailed her, so a free audit request never lit Dispatch's green dot --
+  // and it is the most complete lead of the lot (name, business, site, phone and email are all required above).
+  // Never throws: a missed note must not fail the visitor's request, which is already saved by this point.
+  try {
+    const ts = getStore({ name: "team", consistency: "strong" });
+    const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
+    const next = upsertAuditNote(chat, {
+      sid: rec.id, who: [rec.name, rec.business].filter(Boolean).join(" -- "), url: rec.website,
+      tier: "audit-request", tierLabel: "Free website audit request" + (rec.industry ? " (" + rec.industry + ")" : ""),
+      interest: rec.interest, phone: rec.phone, email: rec.email, payLinkMade: false, paid: false
+    }, Date.now(), crypto.randomUUID().slice(0, 12));
+    if (next !== chat && next.length) await ts.setJSON("chat-dispatch", next);
+  } catch (e) { /* a missed note must never fail the request */ }
   return reply(200, { ok: true, emailed }, o);
 };

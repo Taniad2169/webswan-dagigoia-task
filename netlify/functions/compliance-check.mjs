@@ -23,6 +23,7 @@ import { analyze, analyzeSeo, sampleInternalLinks } from "../../audit-lab/analyz
 import { stateComplianceFacts } from "../lib/state-compliance-facts.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
+import { upsertAuditNote } from "../lib/sentinell-watch.mjs";
 
 const ccStore = () => getStore({ name: "compliance-check", consistency: "strong" });
 const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
@@ -229,6 +230,21 @@ async function checkPaid(payLink) {
 
 // Lets Tania know the moment a paid compliance check clears -- same best-effort mail pattern used by
 // sentinel-builder.mjs and package-lead.mjs, through her own Calendar Bridge script.
+// Tania, Dec 12 2026: "sentinel should give notification on everyone that ... do a compliance audit web
+// analysis etc". Until now this function emailed her ONLY when a Stripe payment cleared, so a free Quick Test
+// left no trace at all and a paid tier that got a link and was abandoned left no trace either -- both of those
+// are leads. This drops a self-updating note into Dispatch's chat for EVERY check, the same way the DIY design
+// chat already does, and the same note is refreshed (not duplicated) when the same visitor later pays.
+// Never throws and never blocks the visitor: a missed note must not break their check.
+async function noteAudit(snap) {
+  try {
+    const ts = getStore({ name: "team", consistency: "strong" });
+    const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
+    const next = upsertAuditNote(chat, snap, Date.now(), Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
+    if (next !== chat && next.length) await ts.setJSON("chat-dispatch", next);
+  } catch (e) { /* a missed note must never fail the visitor's check */ }
+}
+
 async function emailTania(session, sessionId) {
   try {
     const vs = vsStore();
@@ -262,6 +278,14 @@ export default async (req, context) => {
     let paidNow = false;
     try { paidNow = await checkPaid(session.payLink); } catch (e) { console.error("checkPaid failed:", e && e.stack || e); }
     if (paidNow && !session.emailed) { try { await emailTania(session, sessionId); session.emailed = true; } catch (e) {} }
+    if (paidNow) {
+      const t = TIERS[session.tier] || {};
+      await noteAudit({ sid: sessionId, url: session.url, tier: session.tier, tierLabel: t.label, addAnalysis: !!session.addAnalysis,
+        scores: session.report && session.report.scores ? { ada: session.report.scores.ada, cookie: session.report.scores.privacy, seo: session.addAnalysis || session.tier === "analysis" ? (session.report.webAnalysis && session.report.webAnalysis.seo && session.report.webAnalysis.seo.score) : undefined } : {},
+        state: session.report && session.report.stateCompliance && session.report.stateCompliance.label,
+        email: session.email || (session.payLink && session.payLink.payerEmail), amount: session.payLink && session.payLink.amount,
+        payLinkMade: true, paid: true });
+    }
     session.updatedAt = new Date().toISOString();
     await store.setJSON("sess/" + sessionId, session);
     const tier = TIERS[session.tier] || {};
@@ -309,6 +333,10 @@ export default async (req, context) => {
       try { session.payLink = await makePayLink(tierKey, "(new landing page build)", email, sessionId); }
       catch (e) { console.error("makePayLink failed:", e && e.stack || e); return reply(502, { error: "Couldn't set up payment just now -- please try again in a moment." }, origin); }
       await store.setJSON("sess/" + sessionId, session);
+      // No scan runs on this tier, but someone buying the $399 compliance add-on for a new page is still a lead
+      // she wants to see -- and until Dec 12 2026 this path notified her only if the payment cleared.
+      await noteAudit({ sid: sessionId, url: "(no site -- add-on for a new WebSwan page)", tier: tierKey,
+        tierLabel: tier.label, email, amount: session.payLink && session.payLink.amount, payLinkMade: true, paid: false });
       return reply(200, { tier: tierKey, sessionId, report: null, payLink: { url: session.payLink.url, amount: session.payLink.amount } }, origin);
     }
 
@@ -359,6 +387,12 @@ export default async (req, context) => {
     // on what needs installing, but the visitor never sees it. True free (no analysis add-on) is
     // the only path that needs no payment at all.
     if (tierKey === "free" && !addAnalysis) {
+      // Keyed on the site + the day, not a fresh id: someone re-checking the same site this afternoon refreshes
+      // one note rather than filling Dispatch's chat with twelve of them (the rate limiter allows 12 an hour).
+      const sid = "ccfree-" + crypto.createHash("sha256").update(String(report.url) + "|" + new Date().toISOString().slice(0, 10)).digest("hex").slice(0, 14);
+      await noteAudit({ sid, url: report.url, tier: "free", tierLabel: TIERS.free.label,
+        scores: { ada: report.scores.ada, cookie: report.scores.privacy },
+        state: report.stateCompliance && report.stateCompliance.label, email, payLinkMade: false, paid: false });
       return reply(200, { tier: tierKey, report: freeSlice(report) }, origin);
     }
 
@@ -371,6 +405,11 @@ export default async (req, context) => {
       return reply(502, { error: "Couldn't set up payment just now -- please try again in a moment." }, origin);
     }
     await store.setJSON("sess/" + sessionId, session);
+    await noteAudit({ sid: sessionId, url: report.url, tier: tierKey, tierLabel: tier.label, addAnalysis,
+      scores: { ada: report.scores && report.scores.ada, cookie: report.scores && report.scores.privacy,
+                seo: (addAnalysis || tierKey === "analysis") && report.webAnalysis && report.webAnalysis.seo ? report.webAnalysis.seo.score : undefined },
+      state: report.stateCompliance && report.stateCompliance.label, email,
+      amount: session.payLink && session.payLink.amount, payLinkMade: true, paid: false });
     const previewReport = tierKey === "analysis"
       ? { url: report.url, testedAt: report.testedAt, scores: { seo: report.webAnalysis.seo.score } }
       : addAnalysis
