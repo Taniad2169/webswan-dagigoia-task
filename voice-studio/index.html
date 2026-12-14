@@ -284,7 +284,7 @@ function leadsTable() {
     <td>${t.known ? `<span class="chip ${t.ok ? 'ok' : 'warn'}">${t.ok ? 'OK now' : 'Outside hours'}</span><br><small class="muted">${esc(t.label)}</small>` : '<span class="chip warn">Add state</span>'}</td>
     <td><span class="chip ${e.ok ? 'ok' : 'bad'}">${e.ok ? 'Eligible' : 'Not eligible'}</span><br><small class="muted">${esc(e.why)}</small></td>
     <td>${esc(x.status || 'New')}</td>
-    <td style="white-space:nowrap"><button class="btn small" onclick="sdrOpen('${x.id}')" title="SDR AI brief: score, best offer, memory">✦ Brief</button><button class="btn green small" onclick="liveCall('${x.id}')" ${e.ok && !(state.sdr && state.sdr.paused) ? '' : 'disabled'} title="${e.ok ? 'Live AI call through Cartesia' : 'Not eligible: ' + esc(e.why)}">📞 Call</button><button class="btn secondary small" onclick="practiceWith('${x.id}')" title="Practice a call with this lead">🎙 Practice</button><button class="btn outline small" onclick="logCall('${x.id}')" title="Log a call you made">☎ Log</button><button class="btn outline small" onclick="leadForm('${x.id}')">Edit</button><button class="btn danger small" onclick="delItem('leads','${x.id}')" aria-label="Delete ${esc(x.name)}">🗑</button></td></tr>`;
+    <td style="white-space:nowrap"><button class="btn small" onclick="sdrOpen('${x.id}')" title="SDR AI brief: score, best offer, memory">✦ Brief</button><button class="btn green small" onclick="liveCall('${x.id}')" ${e.ok && !(state.sdr && state.sdr.paused) ? '' : 'disabled'} title="${e.ok ? 'Live AI call through Cartesia' : 'Not eligible: ' + esc(e.why)}">📞 Call</button><button class="btn secondary small" onclick="practiceWith('${x.id}')" title="Practice a call with this lead">🎙 Practice</button><button class="btn outline small" onclick="logCall('${x.id}')" title="Log a call you made">☎ Log</button><button class="btn outline small" onclick="sendToMitsouko('${x.id}')" title="Open SwanDesk Mitsouko with this lead's name and phone already filled in">🎯 Ad</button><button class="btn outline small" onclick="leadForm('${x.id}')">Edit</button><button class="btn danger small" onclick="delItem('leads','${x.id}')" aria-label="Delete ${esc(x.name)}">🗑</button></td></tr>`;
   }).join('')}</tbody></table></div>` : '<div class="empty">No leads to display. Add one or import a CSV file.</div>';
 }
 
@@ -312,6 +312,18 @@ function leadForm(id) {
     if (id) Object.assign(x, v); else state.leads.push({ id: uid(), created: Date.now(), ...v });
     toast(id ? 'Lead updated.' : 'Lead added.');
   });
+}
+// Tania, Dec 13: "🎯 Ad" on a lead opens SwanDesk Mitsouko (her ad-generator app) with the lead's business name
+// and phone pre-filled, so she can ask Mitsouko to pull that lead and build an ad without retyping it. Nothing
+// submits on its own -- it just opens Mitsouko's "Add a client business" form with those two fields already
+// filled in; she still reviews and fills in the rest (industry, website, logo) before creating the brand.
+function sendToMitsouko(id) {
+  const l = byId('leads', id); if (!l) return;
+  const p = new URLSearchParams();
+  if (l.business) p.set('name', l.business);
+  else if (l.name) p.set('name', l.name);
+  if (l.phone) p.set('phone', l.phone);
+  window.open('https://swandesk-mitsouko.onrender.com/?' + p.toString(), '_blank', 'noopener');
 }
 function delItem(list, id) {
   const item = byId(list, id); if (!item) return;
