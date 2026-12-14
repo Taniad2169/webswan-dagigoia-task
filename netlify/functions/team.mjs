@@ -860,6 +860,19 @@ Never invent a source that is not in the research above. If the research above c
             : "\n\n(WorkPilot hasn't sent its lead list yet: Tania just needs to open WorkPilot once, signed in, and it sends automatically. Say that in one line.)";
         } catch (e) { extra += "\n\n(Could not load the WorkPilot leads right now: " + String(e.message || e).slice(0, 100) + ".)"; }
       }
+      // Mitsouko (Tania, Dec 13 2026, "she needs to have full access to work boo sometimes i might ask her to
+      // pull a lead from the bunch to create an ad"): same real, live, read-only lead brief as Eva just above --
+      // every source, every note -- so she can work out the ad angle and brief for a named lead. She has no
+      // write tag of her own: she can't create or save the actual ad in the separate SwanDesk Mitsouko app from
+      // here (different database entirely), so her own system prompt tells her to hand Tania the finished brief
+      // instead of claiming she built anything.
+      if (agent === "mitsouko" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(lead|leads|workpilot|work pilot|prospect|pipeline|client|clients|customer|who is|find|lookup|look up|ad|ads|business|campaign)\b/i.test(text)) {
+        try {
+          const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");
+          extra += lb ? "\n\n" + lb + "\nThis IS your WorkPilot access: the leads and Tania's notes above are live, every source. Never say you can't see her leads. Work out the ad angle, a custom call-to-action, and a short content brief from what's here (and the lead's own website text if it's included) -- you don't create or save the actual ad; hand her the finished brief instead."
+            : "\n\n(WorkPilot hasn't sent its lead list yet: Tania just needs to open WorkPilot once, signed in, and it sends automatically. Say that in one line.)";
+        } catch (e) { extra += "\n\n(Could not load the WorkPilot leads right now: " + String(e.message || e).slice(0, 100) + ".)"; }
+      }
       // SDR AI listens to everyone's calls: recent transcripts for each phone agent.
       if ((agent === "sdr" || (agent === "sebastien" && (/\[(JENNA REVIEW|PRE-CALL HUDDLE)\]/.test(text) || !/\b(me|my|i|myself)\b.*\b(coach|check|test|assess|week|priorit|stress|doubt)/i.test(text)))) && !b.roleplay && /\b(calls?|called|transcripts?|hang|hung|voicemail|listen|review|today|yesterday|this morning|monica|george|rebecca|alek|rachel|jenna|agent|agents|team|script|line|answer(ed)?|appointment|booked|email|personality|tone|mindset|confidence)\b/i.test(text)) {
         const parts = [];
