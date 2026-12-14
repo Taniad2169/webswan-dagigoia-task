@@ -23,8 +23,12 @@ import { ZEELY_DIY_BRIEF } from "../lib/zeely-ad-intelligence.mjs";
 import { sentinelInspectUrl, headlineFlags } from "../lib/sentinel.mjs";
 import { upsertWatch, upsertSessionNote } from "../lib/sentinell-watch.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
-// Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel runs on DeepSeek until she says otherwise.
-// Flip this back to "claude-only" to return to Claude-only strict mode. DeepSeek keeps askAI's normal fallback to her other brains.
+// Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel ran on DeepSeek until she said otherwise.
+// Tania, Dec 13 2026 (first message that day): "deepseek for all my agents except sentinel studio and sentinel diy
+// and sebastien" -- briefly flipped to "claude-only" on that instruction, then reverted the same day once she
+// confirmed (her exact words): "we are keeping sentinel with deepseek for now boo no do not flip we are keeping
+// deepseek for now" -- Anthropic still has no funded credit, so claude-only strict mode would have shown visitors
+// a flat "couldn't answer just now." Stays on DeepSeek until she says to flip it.
 const SENTINELL_PROVIDER = "deepseek";
 // Supervision: a one-line note in Dispatch's chat (green dot) -- never the visitor's words, name or contact. Best effort, never blocks the chat.
 async function watch(ev, isFounder) {
