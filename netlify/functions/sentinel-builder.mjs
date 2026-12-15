@@ -21,7 +21,7 @@ import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { sessionProgress } from "../lib/diy-session.mjs";
 import { ZEELY_DIY_BRIEF } from "../lib/zeely-ad-intelligence.mjs";
 import { sentinelInspectUrl, headlineFlags } from "../lib/sentinel.mjs";
-import { upsertWatch, upsertSessionNote } from "../lib/sentinell-watch.mjs";
+import { upsertWatch, upsertSessionNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 // Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel ran on DeepSeek until she said otherwise.
 // Tania, Dec 13 2026 (first message that day): "deepseek for all my agents except sentinel studio and sentinel diy
@@ -594,7 +594,7 @@ export default async (req, context) => {
   const complianceOnFile = session.complianceAddon && session.complianceAddon.chosen ? "yes" : (session.complianceWaiver && session.complianceWaiver.agreed ? "no" : "unknown");
   let aiText;
   try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang, siteReview, complianceOnFile, bizProfile), history, 600); aiText = r.text || ""; }
-  catch (e) { console.log("Sentinel AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); return reply(502, { error: "Sentinel couldn't answer just now -- please try again in a moment." }, origin); }
+  catch (e) { console.log("Sentinel AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); await notifyMariskaOfHiccup("sentinell", "Sentinel DIY", e && e.message); return reply(502, { error: "Sentinel couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);
   session.messages.push({ role: "assistant", content: aiText });

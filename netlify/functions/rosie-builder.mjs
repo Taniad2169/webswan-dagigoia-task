@@ -17,7 +17,7 @@ import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
-import { upsertRosieNote } from "../lib/sentinell-watch.mjs";
+import { upsertRosieNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
 
 // Real site/YouTube reading and live research (Tania, Dec 15 2026: "can she thoroughly search
 // their website can she search youtube can she go online and search") -- same functions Mariska,
@@ -186,6 +186,7 @@ export default async (req) => {
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
   } catch (e) {
     text = "I couldn't answer just now -- please try again in a moment.";
+    await notifyMariskaOfHiccup("rosie", "Rosie", e && e.message);
   }
 
   session.messages.push({ role: "assistant", content: text });

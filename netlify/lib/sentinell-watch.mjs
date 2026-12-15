@@ -187,3 +187,17 @@ export function upsertRosieNote(chat, snap, now, newId) {
   h.push(entry);
   return h.slice(-500);
 }
+
+// Tania, Dec 15 2026: "if they come across hiccups or issues i want them to tell mariska so mariska
+// can notify sentinel in studio" -- when a public bot's AI call fails, drop a handoff into Mariska's
+// own WorkPilot chat (same shape every other agent-to-agent handoff already uses) so she can loop in
+// Sentinel to diagnose. Fires every time, including Tania's own testing -- a real AI failure is
+// exactly the kind of thing worth catching during a test, not noise to suppress.
+import { addMessages } from "./team.mjs";
+export async function notifyMariskaOfHiccup(botKey, botLabel, detail) {
+  try {
+    const t = new Date().toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) + " PT";
+    const why = String(detail || "the AI did not respond").slice(0, 200);
+    await addMessages("mariska", [{ role: "user", kind: "handoff", from: botKey, text: "⚠️ " + botLabel + " couldn't answer a visitor just now (" + t + "): " + why + ". Please let Sentinel know in Studio so he can diagnose it." }]);
+  } catch (e) { /* a missed escalation must never break the visitor's chat */ }
+}
