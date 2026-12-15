@@ -152,7 +152,7 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
         <div class="svc-grid" id="svcGrid"></div>
         <div class="f" style="margin-top:16px;max-width:320px">
           <label for="state">State where the business is (or will be) registered</label>
-          <select id="state" required><option value="">Choose a state</option><option value="NY">New York</option><option value="FL">Florida</option><option value="WA">Washington</option><option value="TX">Texas</option><option value="US">Another U.S. state (Google Business Profile only)</option></select>
+          <select id="state" required><option value="">Choose a state</option><option value="NY">New York</option><option value="FL">Florida</option><option value="WA">Washington</option><option value="TX">Texas</option><option value="US">Another U.S. state (Google Business Profile / Search Console indexing only)</option></select>
         </div>
         <p class="err" id="err1" role="alert"></p>
       </fieldset>
@@ -228,6 +228,11 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
             <div class="f"><label for="gProof">What can you show Google to prove the business? <span class="opt">(for verification)</span></label><input id="gProof" type="text" placeholder="e.g. storefront sign, branded vehicle, tools, business license"></div>
             <div class="f"><label for="gTopics">Monthly content: promotions, events or topics you want featured</label><input id="gTopics" type="text" placeholder="e.g. holiday specials, new services, tips"></div>
           </div>
+        </div>
+        <div id="gscFields">
+          <h3>Search Console indexing details</h3>
+          <div class="f"><label for="gscUrl">Exact page URL to submit for indexing</label><input id="gscUrl" type="url" placeholder="https://yourdomain.com/your-page"></div>
+          <div class="f"><label for="gscNotes">Anything about this page Google should know? <span class="opt">(optional, e.g. it's brand new, just redesigned)</span></label><input id="gscNotes" type="text"></div>
         </div>
         <div id="licFields">
           <h3>Business license details</h3>
@@ -377,8 +382,8 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
     document.querySelectorAll(".steps li").forEach(function(li){ var s=+li.dataset.s; li.className = s<n?"done":s===n?"on":""; if(s===n) li.setAttribute("aria-current","step"); else li.removeAttribute("aria-current"); });
     $("backBtn").hidden = n===1 || n===5; $("navBar").hidden = n===5;
     $("nextBtn").textContent = n===4 ? "Sign and submit" : "Continue";
-    if (n===2){ var id=svc().id; $("llcFields").hidden = !(id==="llc"||id==="package"); $("einFields").hidden = !(id==="ein"||id==="package"); $("licFields").hidden = !(id.indexOf("license")===0||id==="package"); $("gbpFields").hidden = id!=="gbp";
-      $("purposeText").textContent = "I agree to submit this information to WebSwan Business Service for the purpose of "+(id==="gbp"?"setting up and managing my Google Business Profile":"helping me apply for my "+({ein:"EIN",llc:"LLC","license-existing":"business license","license-new":"business license",package:"LLC, EIN and business license"})[id]+" in "+C.states[$("state").value].name)+". I confirm it is true and accurate to the best of my knowledge, that WebSwan will use it only to help with this request, and that I will provide any sensitive numbers only through a secure method or directly on the official government website."; }
+    if (n===2){ var id=svc().id; $("llcFields").hidden = !(id==="llc"||id==="package"); $("einFields").hidden = !(id==="ein"||id==="package"); $("licFields").hidden = !(id.indexOf("license")===0||id==="package"); $("gbpFields").hidden = id!=="gbp"; $("gscFields").hidden = id!=="gsc"; $("entityRow").hidden = id==="gsc";
+      $("purposeText").textContent = "I agree to submit this information to WebSwan Business Service for the purpose of "+(id==="gbp"?"setting up and managing my Google Business Profile":id==="gsc"?"requesting Google Search Console indexing for my page":"helping me apply for my "+({ein:"EIN",llc:"LLC","license-existing":"business license","license-new":"business license",package:"LLC, EIN and business license"})[id]+" in "+C.states[$("state").value].name)+". I confirm it is true and accurate to the best of my knowledge, that WebSwan will use it only to help with this request, and that I will provide any sensitive numbers only through a secure method or directly on the official government website."; }
     if (n===3) buildFees();
     if (quiet) return;
     $("intake").scrollIntoView({behavior:"smooth",block:"start"});
@@ -394,6 +399,11 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
       rows.push(['WebSwan setup fee (one time)', '<span class="big">$'+s.fee+'</span><br><span class="help">Create or claim your profile, verification help, full profile setup.</span>']);
       rows.push(['WebSwan monthly management', '<span class="big">$'+s.monthly+'/month</span><br><span class="help">Fresh posts, photos and updates every month. Starts today with your setup payment and renews monthly until you cancel.</span>']);
       rows.push(['Google fee', '$0. Google does not charge for a Business Profile. Google Ads are optional and separate.']);
+      $("feeTable").innerHTML = rows.map(function(r){ return "<tr><th scope=\"row\">"+r[0]+"</th><td>"+r[1]+"</td></tr>"; }).join(""); return;
+    }
+    if (s.id==="gsc"){
+      rows.push(['WebSwan service fee', '<span class="big">$'+s.fee+'</span><br><span class="help">Submitting your page URL to Google Search Console for indexing.</span>']);
+      rows.push(['Google fee', '$0. Google does not charge to crawl or index a page.']);
       $("feeTable").innerHTML = rows.map(function(r){ return "<tr><th scope=\"row\">"+r[0]+"</th><td>"+r[1]+"</td></tr>"; }).join(""); return;
     }
     rows.push(['WebSwan service fee', '<span class="big">'+esc(s.feeText)+'</span><br><span class="help">Paid to WebSwan for '+esc(s.name.toLowerCase())+'.</span>']);
@@ -428,14 +438,15 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
 
   $("backBtn").onclick=function(){ go(step-1); };
   $("nextBtn").onclick=async function(){
-    if(step===1){ if(!svc()){ $("err1").textContent="Choose a service."; return; } if(!$("state").value){ $("err1").textContent="Choose your state."; $("state").focus(); return; } if($("state").value==="US" && svc().id!=="gbp"){ $("err1").textContent="LLC, EIN and business license help is available for New York, Florida, Washington and Texas only."; $("state").focus(); return; } $("err1").textContent=""; return go(2); }
+    if(step===1){ if(!svc()){ $("err1").textContent="Choose a service."; return; } if(!$("state").value){ $("err1").textContent="Choose your state."; $("state").focus(); return; } if($("state").value==="US" && svc().id!=="gbp" && svc().id!=="gsc"){ $("err1").textContent="LLC, EIN and business license help is available for New York, Florida, Washington and Texas only."; $("state").focus(); return; } $("err1").textContent=""; return go(2); }
     if(step===2){
       if(!need(["fullName","email","phone","bizName","activity","cityCounty"],"err2")) return;
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim())){ $("err2").textContent="Please check your email address."; $("email").focus(); return; }
       var id=svc().id;
       if((id==="ein"||id==="package") && !need(["rpName","rpTitle"],"err2")) return;
       if(id==="gbp"){ if(!need(["gEmail","gCategory","gPhone","gHours"],"err2")) return; }
-      if(!$("entityType").value){ $("err2").textContent="Please choose your business type."; $("entityType").focus(); return; }
+      if(id==="gsc"){ if(!need(["gscUrl"],"err2")) return; }
+      if(id!=="gsc" && !$("entityType").value){ $("err2").textContent="Please choose your business type."; $("entityType").focus(); return; }
       var all=[].map.call(document.querySelectorAll('#intake input[type=text], #intake textarea'),function(x){return x.value;}).join(" ");
       if(/\b\d{3}[- ]?\d{2}[- ]?\d{4}\b/.test(all)){ $("err2").textContent="It looks like you typed a Social Security or tax ID number. Please remove it. Tania will arrange a secure way if it's needed."; return; }
       if(!$("purposeAck").checked){ $("err2").textContent="Please check the box to agree to submit your information for this purpose."; $("purposeAck").focus(); return; }
@@ -458,6 +469,7 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
       business:{ name:$("bizName").value.trim(), altNames:$("altNames").value.trim(), activity:$("activity").value.trim(), cityCounty:$("cityCounty").value.trim(), address:$("bizAddress").value.trim(), mailing:$("mailAddress").value.trim(), entityType:$("entityType").value, location:$("ownership").value },
       llc: ($("llcFields").hidden?null:{ members:$("members").value, managed:$("managed").value, agent:$("agent").value, ownerNames:$("ownerNames").value.trim() }),
       ein: ($("einFields").hidden?null:{ responsibleParty:$("rpName").value.trim(), title:$("rpTitle").value.trim(), employees:$("employees").value, startDate:$("startDate").value.trim(), reason:$("einReason").value, employeesNext12Months:$("empCount").value }),
+      gsc: ($("gscFields").hidden?null:{ url:$("gscUrl").value.trim(), notes:$("gscNotes").value.trim() }),
       gbp: ($("gbpFields").hidden?null:{ existingProfile:$("gHave").value, ownerGoogleEmail:$("gEmail").value.trim(), mainCategory:$("gCategory").value.trim(), otherCategories:$("gCats").value.trim(), customersVisit:$("gCustomers").value, serviceAreas:$("gAreas").value.trim(), phone:$("gPhone").value.trim(), website:$("gWebsite").value.trim(), booking:$("gBooking").value.trim(), yearOpened:$("gOpened").value.trim(), hours:$("gHours").value.trim(), description:$("gDesc").value.trim(), services:$("gServices").value.trim(), highlights:$("gAttr").value.trim(), social:$("gSocial").value.trim(), photosLink:$("gPhotos").value.trim(), verification:$("gVerify").value, proof:$("gProof").value.trim(), monthlyTopics:$("gTopics").value.trim() }),
       license: ($("licFields").hidden?null:{ licenseNeeded:$("licKnown").value.trim(), purpose:$("licReason").value, sellsTaxable:$("licSales").value, food:$("licFood").value, professionalLicense:$("licPro").value, employees:$("licEmp").value, currentNumber:$("licCurrent").value.trim(), openOrRenew:$("licOpen").value.trim() }),
       notes:$("notes").value.trim(),

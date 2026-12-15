@@ -17,7 +17,9 @@ window.WSBS_CONFIG = {
     { id: "package", name: "Business startup package", fee: 299, feeText: "$299 to $399",
       desc: "LLC formation + EIN + general business license assistance in one package. You pay the $299 starting fee when you submit. If your filing needs more work (up to $399), Tania confirms it with you before any extra charge." },
     { id: "gbp", name: "Google Business Profile setup & monthly management", fee: 350, monthly: 180, feeText: "$350 setup + $180/month",
-      desc: "We create or claim your Google Business Profile, help you through Google's verification, then keep it fresh every month with posts, photos and updates. Google does not charge for a Business Profile. Cancel the monthly plan anytime." }
+      desc: "We create or claim your Google Business Profile, help you through Google's verification, then keep it fresh every month with posts, photos and updates. Google does not charge for a Business Profile. Cancel the monthly plan anytime." },
+    { id: "gsc", name: "Google Search Console indexing request", fee: 59, feeText: "$59",
+      desc: "Google Search Console is Google's own free tool for website owners. We submit your page's exact URL straight to Google and ask it to crawl and index that page, instead of waiting for Google to find it on its own. Good for a brand-new page, a redesign, or any page missing from search results. Google does not charge for this; one URL per $59 request." }
   ],
   states: {
     US: { name: "your state", llc: "", license: "", ein: "", ongoing: "" },
