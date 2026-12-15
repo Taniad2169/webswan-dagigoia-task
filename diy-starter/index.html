@@ -1425,5 +1425,219 @@
   if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();
 </script>
+<style>
+  /* Rosie widget -- bottom-left, mirrors Sentinel's bottom-right launcher/panel visual language */
+  #rosie-launch { position:fixed; left:18px; bottom:18px; z-index:60; display:flex; align-items:center; gap:10px; background:var(--navy); color:#fff; border:0; border-radius:999px; padding:10px 18px 10px 10px; cursor:pointer; box-shadow:0 8px 24px rgba(10,30,55,.35); font:inherit; font-weight:800; }
+  #rosie-launch .rpic { width:42px; height:42px; }
+  #rosie-panel { position:fixed; left:18px; bottom:18px; z-index:61; width:360px; max-width:calc(100vw - 24px); max-height:calc(100vh - 36px); background:#fff; border-radius:18px; box-shadow:0 16px 48px rgba(10,30,55,.35); display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+  #rosie-panel[hidden] { display:none; }
+  .rz-head-fixed { position:sticky; top:0; z-index:5; background:#fff; flex:none; }
+  .rz-top { display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(120deg,var(--navy),#1763a8); color:#fff; }
+  .rz-top .rpic { width:36px; height:36px; flex:none; }
+  .rz-top b { font-size:14.5px; display:block; } .rz-top small { opacity:.85; font-size:11.5px; }
+  #rz-close { margin-left:auto; background:none; border:0; color:#fff; font-size:20px; cursor:pointer; line-height:1; }
+  #rz-bar { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); background:#f8fafc; }
+  #rz-voice { font:inherit; font-size:12.5px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; cursor:pointer; }
+  #rz-voice[aria-pressed="true"] { background:#eafaf0; border-color:#16a34a; color:#116b2e; }
+  .rz-lang-wrap { margin-left:auto; font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:5px; }
+  .rz-lang-wrap select { font:inherit; font-size:12px; border:1px solid var(--line); border-radius:7px; padding:3px 5px; }
+  #rz-log { padding:12px 14px; display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; }
+  #rz-log .ln { max-width:86%; padding:9px 12px; border-radius:14px; font-size:13.5px; line-height:1.4; }
+  #rz-log .ln.rz { align-self:flex-start; background:#f1f5f9; color:var(--ink); border-bottom-left-radius:4px; }
+  #rz-log .ln.me { align-self:flex-end; background:linear-gradient(120deg,var(--navy),var(--blue)); color:#fff; border-bottom-right-radius:4px; }
+  #rz-chips { display:flex; flex-wrap:wrap; gap:7px; padding:0 14px 10px; }
+  #rz-chips button { font:inherit; font-size:12px; font-weight:600; border:1.5px solid var(--line); background:#fff; color:var(--navy); border-radius:999px; padding:6px 11px; cursor:pointer; }
+  #rz-chips button:hover { background:#f8fafc; }
+  #rz-lead { padding:12px 14px; border-top:1px solid var(--line); background:#fbfdff; display:none; flex-direction:column; gap:8px; }
+  #rz-lead p { margin:0 0 2px; font-size:12.5px; color:var(--muted); line-height:1.4; }
+  #rz-lead input, #rz-lead textarea { width:100%; font:inherit; font-size:13px; padding:8px 10px; border:1.5px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); box-sizing:border-box; }
+  #rz-lead textarea { min-height:44px; resize:vertical; }
+  .rz-consent { display:flex; align-items:flex-start; gap:7px; font-size:11.5px; color:var(--ink); }
+  .rz-consent input { margin-top:2px; }
+  #rz-lead-send { font:inherit; font-weight:700; color:#fff; background:linear-gradient(120deg,var(--navy),var(--blue)); border:none; border-radius:10px; padding:11px; font-size:14px; cursor:pointer; }
+  #rz-lead-status { font-size:12.5px; font-weight:600; color:var(--navy); text-align:center; min-height:16px; }
+  #rz-form { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
+  #rz-input { flex:1; font:inherit; font-size:13.5px; padding:10px 12px; border:1.5px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); }
+  #rz-form button { font:inherit; font-weight:700; color:#fff; background:var(--navy); border:none; border-radius:999px; padding:0 16px; cursor:pointer; }
+  .rz-foot { padding:8px 14px 12px; font-size:10.5px; color:var(--muted); text-align:center; }
+  @media (max-width:760px) { #rosie-launch { left:10px; bottom:10px; } #rosie-panel { left:10px; bottom:10px; } }
+</style>
+
+<!-- ===== Rosie (video / ad / blog / slide content -- demo, no price shown yet) ===== -->
+<button id="rosie-launch" type="button" aria-expanded="false" aria-controls="rosie-panel">
+  <span class="rpic" aria-hidden="true"><img src="img/rosie.svg" alt=""></span>
+  <span>Chat with Rosie</span>
+</button>
+<div id="rosie-panel" role="dialog" aria-label="Chat with Rosie" hidden>
+  <div class="rz-head-fixed">
+    <div class="rz-top">
+      <span class="rpic" aria-hidden="true"><img src="img/rosie.svg" alt=""></span>
+      <div><b>Rosie</b><small>WebSwan video, ad &amp; content ideas</small></div>
+      <button type="button" id="rz-close" aria-label="Close">&times;</button>
+    </div>
+    <div id="rz-bar">
+      <button type="button" id="rz-voice" aria-pressed="true">&#128266; Voice on</button>
+      <label class="rz-lang-wrap">Language <select id="rz-lang" aria-label="Rosie's language">
+        <option value="en">English</option>
+        <option value="es">Espa&ntilde;ol</option>
+        <option value="ht">Krey&ograve;l</option>
+        <option value="pt">Portugu&ecirc;s</option>
+      </select></label>
+    </div>
+  </div>
+  <div id="rz-log" role="log" aria-live="polite"></div>
+  <div id="rz-chips"></div>
+  <div id="rz-lead">
+    <p>Love what Rosie made? Leave your info and Tania will follow up with pricing and a secure payment link.</p>
+    <input id="rz-name" placeholder="Your name" maxlength="80">
+    <input id="rz-business" placeholder="Business name">
+    <input id="rz-phone" placeholder="Phone (optional if you give an email)">
+    <input id="rz-email" placeholder="Email (optional if you give a phone)">
+    <textarea id="rz-note" placeholder="Anything else Tania should know? (optional)" maxlength="600"></textarea>
+    <label class="rz-consent"><input type="checkbox" id="rz-consent"><span>I agree WebSwan may contact me by email and phone about this.</span></label>
+    <button type="button" id="rz-lead-send">Send to Tania</button>
+    <p id="rz-lead-status"></p>
+  </div>
+  <form id="rz-form" autocomplete="off">
+    <label for="rz-input" style="position:absolute;left:-9999px">Message Rosie</label>
+    <input id="rz-input" placeholder="Tell Rosie about your business...">
+    <button type="submit">Send</button>
+  </form>
+  <div class="rz-foot">Ad, video, blog &amp; slide content ideas -- pricing coming soon</div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const launch = $('rosie-launch'), panel = $('rosie-panel'), log = $('rz-log'), chips = $('rz-chips');
+  const leadBox = $('rz-lead'), leadStatus = $('rz-lead-status');
+  const API = 'https://webswan-billing.netlify.app/.netlify/functions/rosie-builder';
+
+  const GREETING = {
+    en: "Hi, I'm Rosie! Tell me about your business and I'll write you a real ad idea, a video script, or a blog post right now -- what would you like to see?",
+    es: "¡Hola, soy Rosie! Cuéntame de tu negocio y te escribo una idea de anuncio, un guión de video o un blog ahora mismo -- ¿qué te gustaría ver?",
+    ht: "Bonjou, mwen se Rosie! Pale m sou biznis ou a epi m ap ekri yon lide piblisite, yon script videyo, oswa yon blog kounye a -- kisa ou ta renmen wè?",
+    pt: "Oi, eu sou a Rosie! Me conte sobre o seu negócio e eu escrevo uma ideia de anúncio, um roteiro de vídeo ou um post agora mesmo -- o que você gostaria de ver?"
+  };
+  const CHIPS = {
+    en: ["Write me an ad idea", "Write me a video script", "Write me a blog post", "I'm ready for pricing"],
+    es: ["Escríbeme una idea de anuncio", "Escríbeme un guión de video", "Escríbeme un blog", "Estoy listo para el precio"],
+    ht: ["Ekri m yon lide piblisite", "Ekri m yon script videyo", "Ekri m yon blog", "Mwen pare pou pri a"],
+    pt: ["Escreva uma ideia de anúncio", "Escreva um roteiro de vídeo", "Escreva um post", "Estou pronto para o preço"]
+  };
+
+  let voiceOn = true, lang = 'en', sessionId = '', started = false;
+
+  function drawChips() {
+    chips.innerHTML = '';
+    (CHIPS[lang] || CHIPS.en).forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = c;
+      b.onclick = () => sendMsg(c);
+      chips.appendChild(b);
+    });
+  }
+
+  const LOCALES = { en: ['en-US'], es: ['es-MX','es-US','es-419'], pt: ['pt-BR'], ht: ['ht-HT','ht'] };
+  const FEMALE = /\b(samantha|victoria|karen|moira|tessa|veena|fiona|allison|ava|susan|zira|female|femme|mujer|mulher)\b/i;
+  function pickVoice(l) {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = speechSynthesis.getVoices().filter(v => FEMALE.test(v.name));
+    for (const loc of (LOCALES[l] || LOCALES.en)) {
+      const hit = vs.find(v => v.lang && v.lang.toLowerCase().replace('_','-') === loc.toLowerCase());
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function say(text) {
+    if (!voiceOn) return;
+    const v = pickVoice(lang);
+    if (!v) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = v.lang; u.rate = 1.0;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function addLine(who, text) {
+    const d = document.createElement('div');
+    d.className = 'ln ' + (who === 'me' ? 'me' : 'rz');
+    d.textContent = text;
+    log.appendChild(d);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function sendMsg(text) {
+    if (!text) return;
+    addLine('me', text);
+    $('rz-input').value = '';
+    chips.innerHTML = '';
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, sessionId, lang }) });
+      const d = await r.json().catch(() => ({}));
+      sessionId = d.sessionId || sessionId;
+      const out = d.reply || d.error || "Sorry, I couldn't answer just now.";
+      addLine('rz', out);
+      say(out);
+      if (/ready|price|pricing|payment|next step|phone|email|contact/i.test(text) || /follow up|contact you|pass this along|send your/i.test(out)) {
+        leadBox.style.display = 'flex';
+      }
+    } catch (e) {
+      addLine('rz', "I couldn't answer just now -- please try again in a moment.");
+    }
+  }
+
+  $('rz-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('rz-input').value.trim();
+    if (v) sendMsg(v);
+  });
+
+  launch.addEventListener('click', () => {
+    const open = panel.hidden;
+    panel.hidden = !open;
+    launch.setAttribute('aria-expanded', String(open));
+    if (open && !started) {
+      started = true;
+      const g = GREETING[lang] || GREETING.en;
+      addLine('rz', g); say(g);
+      drawChips();
+    }
+  });
+  $('rz-close').addEventListener('click', () => { panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); });
+
+  $('rz-voice').addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    $('rz-voice').setAttribute('aria-pressed', String(voiceOn));
+    $('rz-voice').textContent = voiceOn ? '\u{1F50A} Voice on' : '\u{1F507} Voice off';
+    if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {}
+  });
+  $('rz-lang').addEventListener('change', (e) => { lang = e.target.value; drawChips(); });
+
+  $('rz-lead-send').addEventListener('click', async () => {
+    const name = $('rz-name').value.trim(), business = $('rz-business').value.trim(), phone = $('rz-phone').value.trim(),
+      email = $('rz-email').value.trim(), note = $('rz-note').value.trim(), consent = $('rz-consent').checked;
+    if (!name) { leadStatus.textContent = 'Please add your name.'; return; }
+    if (!consent) { leadStatus.textContent = 'Please check the box so Tania can reach you.'; return; }
+    if (!phone && !email) { leadStatus.textContent = 'Please add a phone or email.'; return; }
+    leadStatus.textContent = 'Sending...';
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'lead', sessionId, name, business, phone, email, note, consent, wants: 'video/ad/blog/slide content', lang }) });
+      const d = await r.json().catch(() => ({}));
+      if (d && d.ok) {
+        leadStatus.textContent = "Thanks! Tania will follow up with pricing and a secure payment link.";
+        ['rz-name','rz-business','rz-phone','rz-email','rz-note'].forEach(id => $(id).value = '');
+        $('rz-consent').checked = false;
+      } else {
+        leadStatus.textContent = (d && d.error) || "Something went wrong -- please try again.";
+      }
+    } catch (e) { leadStatus.textContent = "Something went wrong -- please try again."; }
+  });
+})();
+</script>
+
 </body>
 </html>
