@@ -158,3 +158,32 @@ export function upsertRachelNote(chat, snap, now, newId) {
   h.push(entry);
   return h.slice(-500);
 }
+
+// Tania, Dec 15 2026: "add her also on sentinel to find out people that interact with her" -- Rosie
+// (video/ad/blog/slide content demo, diy-starter/index.html) gets the same Dispatch-chat visibility
+// Sentinel, the compliance checker and Rachel already have, so Tania can see real visitor activity
+// even while Rosie has no price and isn't announced to the public yet.
+export function rosieNoteBody(snap) {
+  const lines = [
+    "Status: " + (snap.leadQueued ? "FINISHED -- lead queued in WorkPilot" : (snap.messages || 0) >= 1 ? "Chatting" : "Just opened"),
+    "Language: " + (LANGS[snap.lang] || "English") + " · " + (snap.messages || 0) + " message" + (snap.messages === 1 ? "" : "s") + " so far",
+    snap.business ? "Business mentioned: " + clip(snap.business, 120) : "",
+    snap.firstMessage ? "First thing they said: \"" + clip(snap.firstMessage, 140) + "\"" : "",
+    snap.leadQueued && (snap.phone || snap.email) ? "Contact: " + [clip(snap.phone, 40), clip(snap.email, 120)].filter(Boolean).join(" · ") : ""
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function upsertRosieNote(chat, snap, now, newId) {
+  if (!snap || !snap.sid) return Array.isArray(chat) ? chat : [];
+  const body = rosieNoteBody(snap);
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  let at = -1;
+  for (let i = h.length - 1; i >= 0 && i >= h.length - 150; i--) if (h[i] && h[i].kind === WATCH_KIND && h[i].sid === snap.sid && h[i].from === "rosie") { at = i; break; }
+  if (at >= 0 && h[at].sig === body) return chat;
+  const head = (snap.leadQueued ? "✅" : "🟢") + " Rosie visitor (" + timeLabel(now) + ")";
+  const entry = { id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "rosie", ev: "session", sid: snap.sid, sig: body, text: head + "\n" + body };
+  if (at >= 0) h.splice(at, 1);
+  h.push(entry);
+  return h.slice(-500);
+}

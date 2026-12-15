@@ -1464,7 +1464,7 @@
 </style>
 
 <!-- ===== Rosie (video / ad / blog / slide content -- demo, no price shown yet) ===== -->
-<button id="rosie-launch" type="button" aria-expanded="false" aria-controls="rosie-panel">
+<button id="rosie-launch" type="button" aria-expanded="false" aria-controls="rosie-panel" hidden>
   <span class="rpic" aria-hidden="true"><img src="img/rosie.svg" alt=""></span>
   <span>Chat with Rosie</span>
 </button>
@@ -1594,6 +1594,19 @@
     const v = $('rz-input').value.trim();
     if (v) sendMsg(v);
   });
+
+  // Tania, Dec 15 2026: "we are not ready to have her to the public yet with no price" --
+  // Rosie stays hidden from ordinary visitors. She shows only for Tania herself (the same
+  // founder sign-in already on this page for Sentinel) or anyone she sends a private preview
+  // link to (?rosiepreview=1), so she, Clara and Gips can test her before tomorrow's pricing call.
+  function maybeRevealRosie() {
+    try {
+      const preview = new URLSearchParams(location.search).get('rosiepreview') === '1';
+      if (preview || window.__isFounder) launch.hidden = false;
+    } catch (e) {}
+  }
+  maybeRevealRosie();
+  window.addEventListener('founderauth', maybeRevealRosie);
 
   launch.addEventListener('click', () => {
     const open = panel.hidden;
