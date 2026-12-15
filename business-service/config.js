@@ -19,7 +19,7 @@ window.WSBS_CONFIG = {
     { id: "gbp", name: "Google Business Profile setup & monthly management", fee: 350, monthly: 180, feeText: "$350 setup + $180/month",
       desc: "We create or claim your Google Business Profile, help you through Google's verification, then keep it fresh every month with posts, photos and updates. Google does not charge for a Business Profile. Cancel the monthly plan anytime." },
     { id: "gsc", name: "Google Search Console indexing request", fee: 59, feeText: "$59",
-      desc: "Google Search Console is Google's own free tool for website owners. We submit your page's exact URL straight to Google and ask it to crawl and index that page, instead of waiting for Google to find it on its own. Good for a brand-new page, a redesign, or any page missing from search results. Google does not charge for this; one URL per $59 request." }
+      desc: "We submit your page's exact URL straight to Google Search Console and ask it to crawl and index that page, instead of waiting for Google to find it on its own. Good for a brand-new page, a redesign, or any page missing from search results. One URL per $59 request." }
   ],
   states: {
     US: { name: "your state", llc: "", license: "", ein: "", ongoing: "" },

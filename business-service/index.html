@@ -403,7 +403,6 @@ a.paybtn{display:inline-flex;align-items:center;justify-content:center;text-deco
     }
     if (s.id==="gsc"){
       rows.push(['WebSwan service fee', '<span class="big">$'+s.fee+'</span><br><span class="help">Submitting your page URL to Google Search Console for indexing.</span>']);
-      rows.push(['Google fee', '$0. Google does not charge to crawl or index a page.']);
       $("feeTable").innerHTML = rows.map(function(r){ return "<tr><th scope=\"row\">"+r[0]+"</th><td>"+r[1]+"</td></tr>"; }).join(""); return;
     }
     rows.push(['WebSwan service fee', '<span class="big">'+esc(s.feeText)+'</span><br><span class="help">Paid to WebSwan for '+esc(s.name.toLowerCase())+'.</span>']);
