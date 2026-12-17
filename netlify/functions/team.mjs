@@ -848,12 +848,16 @@ Never invent a source that is not in the research above. If the research above c
       // Mariska (Tania, Nov 25 -- "give her full access too on lead prospector to search leads for me cherry
       // pick the best, use lead spotter as well"): same real lead brief as Dispatch/Sebastien just above, every
       // source including the Lead Prospector, PLUS her own queued ((LEAD PUSH: ...)) (see the LEAD tag block
-      // further down) so she can actually pull the ones she cherry-picks into WorkPilot herself. Everything else
-      // about a lead once it's in WorkPilot -- ongoing notes, profiling, assignment -- still stays Sebastien's job.
-      if (agent === "mariska" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospector|prospects?|pipeline|cherry[- ]?pick|spotter|client|clients|customer|who is|find|lookup|look up)\b/i.test(text)) {
+      // further down) so she can actually pull the ones she cherry-picks into WorkPilot herself. Dec 17 2026,
+      // her bug report ("i have a manual lead i just entered for her to send to sebastien she couldn't locate
+      // it"): she could already see a manual lead here, but had no action that actually got it to Sebastien --
+      // added ((LEAD COMMENT: ...|tag=lightgrey)), restricted to that one tag, so she can hand an existing lead
+      // she can already see (any source) to him. Everything else about a lead once it's in WorkPilot -- ongoing
+      // notes, profiling, assignment -- still stays Sebastien's job.
+      if (agent === "mariska" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospector|prospects?|pipeline|cherry[- ]?pick|spotter|client|clients|customer|who is|find|lookup|look up|sebastien|locate)\b/i.test(text)) {
         try {
           const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");
-          extra += lb ? "\n\n" + lb + "\nThis IS your WorkPilot access, every source including the Lead Prospector. Never say you can't see her leads. When she wants you to search and cherry-pick the best, go through what's here, name the strongest handful and why (how bad/outdated/non-compliant the site is, how good a fit, what the notes already say), and queue the ones she wants pulled into WorkPilot with ((LEAD PUSH: leadId=...|agent=...|comment=...)) using an id you can actually see above -- never invent one, and never push one that's already in WorkPilot. You don't hold Lead Spotter's own live search yourself: tell her to run WorkPilot's own 🔭 Lead Spotter button for that, or, when she pastes or attaches its results here, read them and tell her plainly which are worth a push."
+          extra += lb ? "\n\n" + lb + "\nThis IS your WorkPilot access, every source including the Lead Prospector and anything Tania typed in by hand (the MANUAL LEADS group above) -- never say you can't see or can't find a lead that's listed above; read its real ID from there, never invent one. When she wants you to search and cherry-pick the best, go through what's here, name the strongest handful and why (how bad/outdated/non-compliant the site is, how good a fit, what the notes already say), and queue the ones she wants pulled into WorkPilot with ((LEAD PUSH: leadId=...|agent=...|comment=...)) -- never push one that's already in WorkPilot. You don't hold Lead Spotter's own live search yourself: tell her to run WorkPilot's own 🔭 Lead Spotter button for that, or, when she pastes or attaches its results here, read them and tell her plainly which are worth a push.\nWhen Tania asks you to send an EXISTING lead you can already see above (manual or any other source) to Sebastien -- for him to profile/inspect -- use ((LEAD COMMENT: leadId=...|text=...|tag=lightgrey)); the text should say briefly why she wants him on it. That's the only way a lead actually reaches Sebastien's queue, so always use it rather than just telling her you've sent it. You can't push, assign or create for any other purpose -- ongoing notes, profiling and reassignment past that one hand-off stay his job."
             : "\n\n(WorkPilot hasn't sent its lead list yet: Tania just needs to open WorkPilot once, signed in, and it sends automatically. Say that in one line.)";
         } catch (e) { extra += "\n\n(Could not load the WorkPilot leads right now: " + String(e.message || e).slice(0, 100) + ".)"; }
       }
@@ -1090,13 +1094,17 @@ Never invent a source that is not in the research above. If the research above c
         (agent === "sebastien" && /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:/i.test(outText)) ||
         (agent === "eva" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
         (agent === "linda" && /\(\(\s*LEAD\s+COMMENT\s*:/i.test(outText)) ||
-        (agent === "mariska" && /\(\(\s*LEAD\s+PUSH\s*:/i.test(outText)) ||
+        // Tania, Dec 17 2026, her bug report ("i have a manual lead i just entered for her to send to sebastien
+        // she couldn't locate it"): Mariska could already SEE any lead (leadsBrief lists every source, manual
+        // included) but had no way to hand one to Sebastien -- added COMMENT, restricted to the lightgrey tag
+        // only (queueSebastienAction enforces that), which is the real "send to Sebastien" action.
+        (agent === "mariska" && /\(\(\s*LEAD\s+(PUSH|COMMENT)\s*:/i.test(outText)) ||
         // Tania/CSO, Dec 5 2026: dispatch gets push (already had, see item 2 of his brain) + assign (new --
         // organizing/scheduling who calls an already-queued lead), never create/comment -- zero telephone
         // responsibilities of his own either way.
         (agent === "dispatch" && /\(\(\s*LEAD\s+(CREATE|COMMENT|PUSH|ASSIGN)\s*:/i.test(outText))
       ) {
-        const tagPattern = (agent === "eva" || agent === "linda") ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH)\s*:\s*([\s\S]*?)\)\)/gi : agent === "dispatch" ? /\(\(\s*LEAD\s+(CREATE|COMMENT|PUSH|ASSIGN)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
+        const tagPattern = (agent === "eva" || agent === "linda") ? /\(\(\s*LEAD\s+(COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "mariska" ? /\(\(\s*LEAD\s+(PUSH|COMMENT)\s*:\s*([\s\S]*?)\)\)/gi : agent === "dispatch" ? /\(\(\s*LEAD\s+(CREATE|COMMENT|PUSH|ASSIGN)\s*:\s*([\s\S]*?)\)\)/gi : /\(\(\s*LEAD\s+(CREATE|COMMENT|ASSIGN|PUSH)\s*:\s*([\s\S]*?)\)\)/gi; // Nov 18 fix: a comment/text field containing a literal ")" (e.g. a parenthetical date) used to truncate the match early and silently drop the directive; now it matches up to the real "))" terminator.
         const matches = [...outText.matchAll(tagPattern)];
         for (const m of matches.slice(0, 5)) {
           const kind = m[1].toLowerCase();
@@ -1111,6 +1119,7 @@ Never invent a source that is not in the research above. If the research above c
             const r = await queueSebastienAction(kind, f);
             if (r.error) note = "\n\n❌ " + r.error;
             else if (kind === "create") note = "\n\n📝 Queued: new WorkPilot lead \"" + (f.name || f.phone || f.email) + "\" (applies the next time WorkPilot is open).";
+            else if (kind === "comment" && r.item.tag === "lightgrey") note = "\n\n📝 Queued: handed " + (r.item.leadName || "lead " + f.leadid) + " to Sebastien (turns it light grey the next time WorkPilot is open, so he picks it up to profile).";
             else if (kind === "comment") note = "\n\n📝 Queued: note on " + (r.item.leadName || "lead " + f.leadid) + " (applies the next time WorkPilot is open; your note is appended, nothing is overwritten).";
             else if (kind === "push") note = "\n\n📝 Queued: push Lead Prospector lead \"" + (r.item.name || f.leadid) + "\" into WorkPilot" + (f.agent ? " and assign to " + f.agent : "") + " (applies the next time WorkPilot is open).";
             else note = "\n\n📝 Queued: assign " + (r.item.leadName || "lead " + f.leadid) + " to " + f.agent + " (applies the next time WorkPilot is open).";
