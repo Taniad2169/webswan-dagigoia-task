@@ -160,10 +160,34 @@ export default async () => {
     await store.set(flagKey, "0");
   }
 
-  // Part 3 (consolidated weekly report, added earlier the same day) removed, Tania, Dec 6 2026, her exact
-  // words: "i don't want one by one notification the full task all prospect ... so will jonathan" -- a
-  // per-week report is still more granular than she wants; Part 2 above (whole-queue-done, already existed
-  // before today) is the one notification pattern she's asking for, for every agent.
+  // ---------- Part 3: consolidated weekly report, restored Dec 17 2026 per Tania's own decision ----------
+  // Her exact want (this window): "at the end of the week he gives the week call report to mariska not every
+  // day ... fridays he tells mariska from monday to friday after the last call this is what happened." This
+  // was removed Dec 6 2026 alongside the per-call pings (she only wanted per-call batching gone, not this) --
+  // she's asked for it back, Part 2 above stays exactly as is. Fires after his FINAL scheduled consultation of
+  // the CURRENT week (Mon-Sun PT) -- whichever weekday that lands on -- never waits on a booking that's
+  // actually in a future week, and never duplicates. Different from Part 2 on purpose: Part 2 waits for his
+  // ENTIRE queue (which can span 3-5 days and any future week) to empty; this only looks at THIS week's calls,
+  // so a lead already booked for next week can never hold up this week's summary.
+  try {
+    const weekKey = mondayKeyPT(new Date());
+    const inThisWeek = (c) => { const t = Date.parse(c.callAt || c.calledAt || 0); return t && mondayKeyPT(new Date(t)) === weekKey; };
+    const thisWeeksJon = list.filter((c) => c.agent === "jonathan" && inThisWeek(c));
+    const stillScheduled = thisWeeksJon.filter((c) => c.status === "scheduled").length;
+    const flagKey2 = "jon-weekly-report-" + weekKey;
+    const already2 = (await store.get(flagKey2)) === "1";
+    if (thisWeeksJon.length && stillScheduled === 0 && !already2) {
+      const done = thisWeeksJon.filter((c) => c.status === "called");
+      const orangeCount = done.filter((c) => c.jhot && c.jnote).length; // best-effort tally from what Part 1 already recorded
+      const lines = done.map((c) => "- " + (c.business || c.name || pretty(c.phone)) + " · " + pretty(c.phone) + (c.jnote ? " -- " + c.jnote.slice(0, 120) : ""));
+      try {
+        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "jonathan", text: "📨 From Jonathan (automatic -- weekly report): I've now completed every compliance consultation booked for this week (" + thisWeeksJon.length + " total" + (orangeCount ? ", " + orangeCount + " asked for an appointment with Tania directly" : "") + ").\n\n" + (lines.join("\n") || "(no detail on file)") }]);
+      } catch (e) {}
+      await store.set(flagKey2, "1");
+    } else if (stillScheduled > 0 && already2) {
+      await store.set(flagKey2, "0");
+    }
+  } catch (e) {}
 
   // Dec 7 2026: never overwrite the whole callbacks array with the copy read at the top (alek-callbacks.mjs and workpilot_call write it
   // too, and a stale whole-array write could resurrect a "scheduled" entry that was just dialed). Re-read and merge ONLY the fields
@@ -176,5 +200,12 @@ export default async () => {
   }
   return new Response("ok");
 };
-// mondayKeyPT() (the weekly-report date bucketing) removed along with Part 3 above, Dec 6 2026 -- it had no
-// other caller.
+// mondayKeyPT() -- the weekly-report date bucketing Part 3 above uses; removed Dec 6 2026 along with Part 3,
+// restored Dec 17 2026 with it.
+export function mondayKeyPT(d) {
+  const pt = new Date(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const day = pt.getDay(); // 0=Sun..6=Sat
+  const back = day === 0 ? 6 : day - 1;
+  pt.setDate(pt.getDate() - back);
+  return pt.getFullYear() + "-" + String(pt.getMonth() + 1).padStart(2, "0") + "-" + String(pt.getDate()).padStart(2, "0");
+}
