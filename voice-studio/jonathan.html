@@ -108,7 +108,7 @@ function draw(note) {
     const other = c.dir === 'in' ? c.from : c.to;
     const when = st ? st.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' Pacific' : 'Time unknown';
     return `<article class="card" data-id="${esc(c.id)}">
-      <div class="top"><b>${esc(phone(other))}</b><span class="pill ${c.dir === 'out' ? 'out' : ''}">${c.dir === 'in' ? 'Jonathan answered' : 'Jonathan called'}</span><span class="meta">${esc(when)}${len ? ' · ' + len : ''}${c.endReason ? ' · ended: ' + esc(String(c.endReason).replace(/_/g, ' ')) : ''}</span></div>
+      <div class="top"><b>${esc(phone(other))}</b><span class="pill ${c.dir === 'out' ? 'out' : ''}">${c.dir === 'in' ? 'Jonathan answered' : 'Jonathan called'}</span>${c.orange ? '<span class="pill" style="background:#fdeede;color:#b5570a">🟠 Orange — appointment with Tania confirmed</span>' : ''}<span class="meta">${esc(when)}${len ? ' · ' + len : ''}${c.endReason ? ' · ended: ' + esc(String(c.endReason).replace(/_/g, ' ')) : ''}</span></div>
       ${c.summary ? `<p class="sum">${esc(c.summary)}</p>` : '<p class="sum meta">No summary for this call.</p>'}
       <div class="acts">
         <button class="btn small" data-play="${esc(c.id)}">▶ Play recording</button>
