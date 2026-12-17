@@ -1974,9 +1974,16 @@ export async function queueSebastienAction(kind, f) {
   // never create/assign/push. The regex gate below already keeps her out of those, this is the second check.
   if (by === "eva" && kind !== "comment") return { error: "Eva can only flag a note on an existing lead, not " + kind + " one." };
   // Tania, Nov 25: "give her full access too on lead prospector to search leads for me cherry pick the best."
-  // Mariska's slice is the mirror image of Eva's: PUSH only (pull a Prospector lead she cherry-picked into
-  // WorkPilot), never create/comment/assign -- ongoing lead notes and profiling stay Sebastien's job.
-  if (by === "mariska" && kind !== "push") return { error: "Mariska can only push a Lead Prospector lead she can already see into WorkPilot, not " + kind + " one." };
+  // Mariska's original slice was the mirror image of Eva's: PUSH only (pull a Prospector lead she cherry-picked
+  // into WorkPilot). Dec 17 2026, her bug report, her exact words: "i have a manual lead i just entered for her
+  // to send to sebastien she couldn't locate it" -- Mariska COULD see the manual lead (leadsBrief already lists
+  // every source, manual included, with its real id), but had no way to actually hand it to Sebastien: push only
+  // ever looks in Lead Prospector's own list (snap.leads below), never snap.manual, and every other kind was
+  // flatly refused to her. The real "send to Sebastien" action is the same one every other trigger already uses
+  // -- tagging the lead lightgrey (comment, below), which is the ONE thing pollSebastienQueue() actually turns
+  // into his queue/visible color -- so she gets comment, restricted to that single tag, same pattern as Jonathan's
+  // restriction just below. Still never create/assign/profile -- that stays his job.
+  if (by === "mariska" && !["push", "comment"].includes(kind)) return { error: "Mariska can only push a Lead Prospector lead, or hand an existing lead to Sebastien, not " + kind + " one." };
   // Tania/CSO, Dec 5 2026, her exact words: "i want dispatch to have full access to dialer to prepare the leads
   // and schedule the dialer for the agents ... i know they can't call but at least receive the leads" -- his
   // slice is push + assign only (bring a new Prospector lead in, and organize/reassign who already in WorkPilot
@@ -2020,6 +2027,9 @@ export async function queueSebastienAction(kind, f) {
     // so that fix never actually changed anything Tania could see. See evaQueue() for the real fix.
     const tag = ["note", "research", "nextaction", "script", "approved", "hot", "jonscheduled", "lightgrey", "lavender", "nobook"].includes(String(f.tag || "").toLowerCase()) ? String(f.tag).toLowerCase() : "note";
     if (by === "linda" && !["hot", "note"].includes(tag)) return { error: "Jonathan can only use the hot tag (asked for Tania directly) or a plain call note -- nothing else." };
+    // Tania, Dec 17 2026: Mariska's only comment use is handing an existing lead to Sebastien, i.e. the lightgrey
+    // tag -- the real "send to Sebastien" action (see the restriction above). Never any other tag from her.
+    if (by === "mariska" && tag !== "lightgrey") return { error: "Mariska can only hand a lead to Sebastien (the lightgrey tag) -- nothing else." };
     Object.assign(item, { leadId, text, tag, leadName: target.company || "" });
     // Dec 7 2026: "lavender" is queued by ai-calls-workpilot.mjs when a finished AI call captured an email for an existing WorkPilot lead
     // (LAVENDER_AUTOMATION_ENABLED in wp-sync-helpers.mjs). WorkPilot's pollSebastienQueue applies it exactly like the manual lavender
