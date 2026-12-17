@@ -1153,7 +1153,7 @@ async function notifPoll() {
   let st; try { st = await api({ action: "status" }); } catch (e) { return; }
   const seen = notifSeen();
   for (const [k, l] of Object.entries(st.last || {})) {
-    if (!l || l.role !== "agent") continue;
+    if (!l || (l.role !== "agent" && l.role !== "assistant")) continue; // Dec 17 2026 fix: Sentinel DIY/compliance-check/Rosie/puzzle notes use role "assistant" (team.mjs reply notes use "agent"); this check used to silently skip every one of them, so the green dot never lit for real visitor activity even though it was being recorded correctly.
     const last = seen[k];
     if (last && l.at <= last) continue;
     if (!last) { seen[k] = l.at; continue; } // first sight of this agent: baseline only, no notification
