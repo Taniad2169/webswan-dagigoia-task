@@ -5,7 +5,7 @@
 // DIALER_OFF). Tania taps "Call now with Rebecca" on an item in Voice Studio (voice-calls.mjs action
 // followup_call_rebecca), Rebecca makes the call with that follow-up's script as her brief and books the appointment
 // herself. What this run still does: report how each already-called follow-up went (reportFinished) and post the
-// all-done report (rachelAllDoneReport), plus the once-a-day reminder for follow-ups waiting on Tania's OK.
+// done-for-today report (rachelDailyDoneReport), plus the once-a-day reminder for follow-ups waiting on Tania's OK.
 // Runs every 15 minutes on weekdays (unchanged cron -- not widened).
 import { getStore } from "@netlify/blobs";
 import { titleOf, ptTime } from "../lib/rachel-pipeline.mjs";
@@ -21,10 +21,11 @@ export default async () => {
   if (String(process.env.VOICE_CALLING_ENABLED || "").toLowerCase() !== "on" || !process.env.CARTESIA_API_KEY) return new Response("off");
   const store = getStore({ name: "voice-studio", consistency: "strong" });
   const list = (await store.get("rachel-followups", { type: "json" })) || [];
-  let dirty = await reportFinished(store, list); // Tania, Nov 24: Rachel posts how each call went in her chat; Dec 17 2026: also now pings Mariska per-call, immediately (see inside)
-  // Tania, Dec 17 2026: the whole-queue-done rachelAllDoneReport() call that used to be right here is removed
-  // -- she chose per-lead/immediate for Mariska's Rachel updates instead (the function below is kept, just
-  // unused, in case that's ever wanted back).
+  let dirty = await reportFinished(store, list); // Tania, Nov 24: Rachel posts how each call went in her chat
+  // Tania, Dec 17 2026, her exact words: "Rebecca run the calls she is done with all the calls for the day she
+  // notified mariska" -- supersedes a same-day-earlier per-call/immediate version of this ping: Mariska now
+  // hears one message, once Rebecca's calls scheduled for TODAY are all done, not one after every single call.
+  try { await rachelDailyDoneReport(store, list); } catch (e) {}
   // Tania, Nov 24: Rachel dials ONLY scripts Tania approved in Rachel's chat (records from before this rule have no
   // "approved" field and keep working). Waiting ones get one reminder a day in Rachel's chat.
   const waiting = list.filter((c) => c.status === "scheduled" && c.approved === false && Date.parse(c.callAt) <= Date.now());
@@ -86,12 +87,10 @@ async function reportFinished(store, list) {
     const summary = String(call.summary || "").trim();
     const text = "## 📞 Call report\n" + titleOf(c) + " · " + c.phone + "\n" + outcome + (summary ? "\n\n**Summary:** " + summary.slice(0, 700) : "") + (humans ? "\n\n**Last lines:**\n" + tr.slice(-6).join("\n").slice(0, 900) : "");
     try { await addMessages("rachel", [{ role: "agent", kind: "rachel_report", text }]); c.reportedAt = new Date().toISOString(); c.outcome = outcome.replace(/\*\*/g, ""); changed = true; } catch (e) {}
-    // Tania, Dec 17 2026, her exact words: "rebecca is suppose to have the green check mark/done notification
-    // to make her calls the next day and push them to jonathan once that is done she tells mariska all call
-    // made pushed to jonathan" -- per-lead/immediate, not batched (she chose this over the Dec 6 whole-queue-
-    // done version below, which is no longer called from the default export -- see there). New message (no
-    // historical per-call precedent existed for Rachel; modeled on Sebastien/Eva's restored per-lead pings).
-    try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- call made): " + titleOf(c) + " \u00b7 " + c.phone + " \u2014 " + outcome.replace(/\*\*/g, "") + (jon ? ". Pushed to Jonathan." : ".") }]); } catch (e) {}
+    // Tania, Dec 17 2026 (same day, earlier): a per-call/immediate Mariska ping used to fire right here. Her
+    // own later word that same day -- "Rebecca run the calls she is done with all the calls for the day she
+    // notified mariska" -- replaces it with one daily done-for-today message instead: see
+    // rachelDailyDoneReport() below, called from the default export after this function returns.
     // CSO's item 4, Dec 6 2026: Jonathan's own appointment-receipt acknowledgment -- fires right here, per
     // appointment, the moment this specific call is confirmed to have put one on his calendar. Never batched
     // or delayed behind the Mariska summary below (her exact words: "without delaying ... Jonathan's receipt
@@ -100,34 +99,38 @@ async function reportFinished(store, list) {
       try { await addMessages("linda", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- appointment received): " + titleOf(c) + " \u00b7 " + c.phone + " booked for " + ptTime(booked.start) + ". Ready for your calendar pickup." }]); } catch (e) {}
     }
   }
-  // CSO's correction, Dec 6 2026: her exact distinction -- a dispatcher RUN (this function, every 15 min,
-  // up to 4 calls) is not the same thing as Rachel's ASSIGNED CALLING BATCH (everything due a given calling
-  // day, which can take several runs to clear). Mariska's consolidated report now happens once per day's
-  // batch, not once per run -- see rachelDailyBatchReport() below, called from the default export after this
-  // function returns. Nothing here sends Mariska a per-run message any more; Rachel's own chat log above
-  // (per-call, her real work record) and Jonathan's appointment receipt above (per-appointment, immediate)
-  // are both untouched.
+  // Nothing here sends Mariska a per-run or per-call message any more -- see rachelDailyDoneReport() below,
+  // called from the default export after this function returns. Rachel's own chat log above (per-call, her
+  // real work record) and Jonathan's appointment receipt above (per-appointment, immediate) are both untouched.
   return changed;
 }
-// Tania, Dec 6 2026 (superseding the per-day-batch correction from earlier the same day), her exact words:
-// "i don't want one by one notification the full task all prospect ... rachel will notify when she is done
-// with all calls" -- same whole-queue-done pattern as Sebastien, Eva and Jonathan (who already had it).
-// Fires once nothing in her WHOLE followups list is still "scheduled" (not just today's), using each item's
-// own c.outcome that reportFinished() already wrote. Reopens if a new/rescheduled item lands after the
-// report already went out, so a later batch still gets its own real completion message.
-export async function rachelAllDoneReport(store, list) {
-  const mine = list.filter((c) => c.callAt); // every followup this dispatcher is responsible for
-  const stillPending = mine.some((c) => c.status === "scheduled");
-  const reported = mine.filter((c) => c.status === "called" && c.reportedAt);
-  const flagKey = "rachel-all-done-notified";
-  const flag = await store.get(flagKey);
-  if (!stillPending && reported.length && flag !== "1") {
+// Tania, Dec 17 2026, her exact words: "Rebecca run the calls she is done with all the calls for the day she
+// notified mariska" -- one message once every one of Rebecca's calls scheduled for TODAY (Pacific) is done,
+// not per-call and not whole-queue (a call already booked for a later day can't hold up today's summary).
+// Modeled on Jonathan's own weekly report (mondayKeyPT, jonathan-after-call.mjs) but daily. Reopens if a
+// new/rescheduled item lands for today after the report already went out, so a later batch still gets its
+// own real completion message.
+export async function rachelDailyDoneReport(store, list) {
+  const dayKey = todayKeyPT(new Date());
+  const inToday = (c) => { const t = Date.parse(c.callAt || c.calledAt || 0); return t && todayKeyPT(new Date(t)) === dayKey; };
+  const todays = list.filter((c) => c.callAt && inToday(c));
+  const stillScheduled = todays.filter((c) => c.status === "scheduled").length;
+  const reported = todays.filter((c) => c.status === "called" && c.reportedAt);
+  const flagKey = "rachel-daily-report-" + dayKey;
+  const already = (await store.get(flagKey)) === "1";
+  if (todays.length && stillScheduled === 0 && !already) {
     const lines = reported.map((c) => "- " + titleOf(c) + " \u00b7 " + c.phone + " \u2014 " + (c.outcome || "no outcome on file"));
     try {
-      await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic): I'm done with every call you sent me -- " + reported.length + " total.\n\n" + lines.join("\n") }]);
+      await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rebecca (automatic -- done for today): I've made every appointment-setting call scheduled for today -- " + reported.length + " total.\n\n" + (lines.join("\n") || "(no detail on file)") }]);
     } catch (e) {}
     await store.set(flagKey, "1");
-  } else if (stillPending && flag === "1") {
+  } else if (stillScheduled > 0 && already) {
     await store.set(flagKey, "0");
   }
+}
+// todayKeyPT() -- the daily date bucketing rachelDailyDoneReport() above uses, same Pacific-time bucketing
+// style as Jonathan's weekly mondayKeyPT (jonathan-after-call.mjs).
+function todayKeyPT(d) {
+  const pt = new Date(d.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  return pt.getFullYear() + "-" + String(pt.getMonth() + 1).padStart(2, "0") + "-" + String(pt.getDate()).padStart(2, "0");
 }
