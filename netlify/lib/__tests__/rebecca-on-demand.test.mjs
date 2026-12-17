@@ -94,7 +94,7 @@ test("rachel-followups.mjs: the scheduled run no longer dials anything", () => {
   assert.doesNotMatch(src, /agents\/calls", \{ method: "POST"/);
   assert.doesNotMatch(src, /budgetRecord|startWatch|callerAllowed/);
   assert.match(src, /async function reportFinished/);
-  assert.match(src, /export async function rachelAllDoneReport/);
+  assert.match(src, /export async function rachelDailyDoneReport/);
 });
 
 test("rebecca-after-call.mjs: ON HOLD (no schedule), reports to her own desk AND (Tania, Dec 10) a short line to Mariska, cannot dial or double-file in WorkPilot", () => {
