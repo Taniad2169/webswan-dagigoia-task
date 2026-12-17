@@ -81,7 +81,15 @@ const RECEPTIONISTS = ["jennifer"];
 // not to, which is exactly how a cold-caller lead could still turn orange in WorkPilot on its own. Pulled the
 // calendar tools out at the source instead of only telling them not to use it -- they keep "headsUp" (tell_tania_who)
 // since they can still transfer someone to Tania if asked whether they're an AI.
-const TOOLSET = (a) => a === "jonathanin" ? [] : a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : ["slots", "book", "headsUp"];
+// Tania, Dec 17 2026, her decision: give Jonathan live calendar-booking power so a hot lead can turn orange
+// straight from his own call. He already had "book" (the shared tool) by falling into the catch-all below --
+// that's what his own script already assumed ("if an appointment with the CEO was set, the lead turns orange
+// automatically"). The real gap was never the tool itself, it was that the shared "book" tool can't tell
+// voice-tools.mjs which agent placed the call, so a Tania-appointment booked during JONATHAN'S OWN
+// (compliance-topic) call fell through the keyword guess into "appointment with Jonathan" instead of orange.
+// Giving him his own "bookJon" tool (same booking, plus a fixed booked_by:"jonathan" field) instead of the
+// shared one fixes that at the source -- everyone else keeps "book" exactly as before.
+const TOOLSET = (a) => a === "jonathanin" ? [] : a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : a === "jonathan" ? ["slots", "bookJon", "headsUp"] : ["slots", "book", "headsUp"];
 // Virtual-receptionist plans. "basic" = appointment setter only: Jennifer gets name, practice, phone and hours, nothing else.
 const CLIENT_PLANS = {
   basic299: { label: "$299 Partial (standalone): appointment setter only", full: false },
@@ -743,6 +751,29 @@ export default async (req) => {
       { key: "book", body: { type: "webhook", name: "book_appointment", description: "Book the onboarding call on Tania's calendar after the person picks one of the times from check_availability. Never book a time that did not come from check_availability.", pre_tool_speech: "auto", execution_mode: "immediate", response_timeout_secs: 25,
           api_schema: { url: TOOLS_URL, method: "POST", request_body_schema: { type: "object", properties: {
             action: { type: "string", constant_value: "book" },
+            slot_id: { type: "string", description: "The exact slot_id of the time they chose, copied from check_availability." },
+            contact_name: { type: "string", description: "Name of the doctor or attorney Tania will speak with." },
+            practice_name: { type: "string", description: "Name of the practice or law firm." },
+            email: { type: "string", description: "Best email for the calendar invitation, spelled out and confirmed with them. Empty if they would not give one." },
+            notes: { type: "string", description: "Anything useful Tania should know, in one or two sentences." },
+            lead_state: { type: "string", dynamic_variable: "lead_state" },
+            lead_id: { type: "string", dynamic_variable: "lead_id" },
+            call_id: { type: "string", dynamic_variable: "system__conversation_id" },
+            lead_phone: { type: "string", dynamic_variable: "system__called_number" }
+          }, required: ["slot_id"] }, authentication: auth } } }
+      // Tania, Dec 17 2026: Jonathan's own copy of the book tool -- everything else about it is identical to
+      // "book" above, but it carries a fixed, trustworthy booked_by field Cartesia always sends as "jonathan"
+      // for HIS calls specifically (a constant_value, never guessed from the call content). This is what lets
+      // voice-tools.mjs's book handler know "this appointment-with-Tania booking came from Jonathan's own
+      // call" instead of having to guess from keywords in the notes -- see the fix note there for why that
+      // guess used to misclassify his compliance-topic bookings as "appointment with Jonathan" (never orange).
+      // Registered as its own distinct Cartesia tool (different name, so it never collides/dedupes with "book"
+      // above) and given to Jonathan ONLY, in TOOLSET below -- Rebecca/Rachel-outbound/Alek keep using the
+      // shared "book" tool exactly as before, completely unaffected by this change.
+      ,{ key: "bookJon", body: { type: "webhook", name: "book_appointment_with_tania", description: "Book the appointment with Tania on her calendar once they agree to meet with her, after they pick one of the times from check_availability. Never book a time that did not come from check_availability.", pre_tool_speech: "auto", execution_mode: "immediate", response_timeout_secs: 25,
+          api_schema: { url: TOOLS_URL, method: "POST", request_body_schema: { type: "object", properties: {
+            action: { type: "string", constant_value: "book" },
+            booked_by: { type: "string", constant_value: "jonathan" },
             slot_id: { type: "string", description: "The exact slot_id of the time they chose, copied from check_availability." },
             contact_name: { type: "string", description: "Name of the doctor or attorney Tania will speak with." },
             practice_name: { type: "string", description: "Name of the practice or law firm." },
