@@ -21,8 +21,10 @@ export default async () => {
   if (String(process.env.VOICE_CALLING_ENABLED || "").toLowerCase() !== "on" || !process.env.CARTESIA_API_KEY) return new Response("off");
   const store = getStore({ name: "voice-studio", consistency: "strong" });
   const list = (await store.get("rachel-followups", { type: "json" })) || [];
-  let dirty = await reportFinished(store, list); // Tania, Nov 24: Rachel posts how each call went in her chat
-  try { await rachelAllDoneReport(store, list); } catch (e) {} // Tania, Dec 6 2026 -- see function below
+  let dirty = await reportFinished(store, list); // Tania, Nov 24: Rachel posts how each call went in her chat; Dec 17 2026: also now pings Mariska per-call, immediately (see inside)
+  // Tania, Dec 17 2026: the whole-queue-done rachelAllDoneReport() call that used to be right here is removed
+  // -- she chose per-lead/immediate for Mariska's Rachel updates instead (the function below is kept, just
+  // unused, in case that's ever wanted back).
   // Tania, Nov 24: Rachel dials ONLY scripts Tania approved in Rachel's chat (records from before this rule have no
   // "approved" field and keep working). Waiting ones get one reminder a day in Rachel's chat.
   const waiting = list.filter((c) => c.status === "scheduled" && c.approved === false && Date.parse(c.callAt) <= Date.now());
@@ -84,6 +86,12 @@ async function reportFinished(store, list) {
     const summary = String(call.summary || "").trim();
     const text = "## 📞 Call report\n" + titleOf(c) + " · " + c.phone + "\n" + outcome + (summary ? "\n\n**Summary:** " + summary.slice(0, 700) : "") + (humans ? "\n\n**Last lines:**\n" + tr.slice(-6).join("\n").slice(0, 900) : "");
     try { await addMessages("rachel", [{ role: "agent", kind: "rachel_report", text }]); c.reportedAt = new Date().toISOString(); c.outcome = outcome.replace(/\*\*/g, ""); changed = true; } catch (e) {}
+    // Tania, Dec 17 2026, her exact words: "rebecca is suppose to have the green check mark/done notification
+    // to make her calls the next day and push them to jonathan once that is done she tells mariska all call
+    // made pushed to jonathan" -- per-lead/immediate, not batched (she chose this over the Dec 6 whole-queue-
+    // done version below, which is no longer called from the default export -- see there). New message (no
+    // historical per-call precedent existed for Rachel; modeled on Sebastien/Eva's restored per-lead pings).
+    try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- call made): " + titleOf(c) + " \u00b7 " + c.phone + " \u2014 " + outcome.replace(/\*\*/g, "") + (jon ? ". Pushed to Jonathan." : ".") }]); } catch (e) {}
     // CSO's item 4, Dec 6 2026: Jonathan's own appointment-receipt acknowledgment -- fires right here, per
     // appointment, the moment this specific call is confirmed to have put one on his calendar. Never batched
     // or delayed behind the Mariska summary below (her exact words: "without delaying ... Jonathan's receipt
