@@ -78,7 +78,16 @@ export default async (req) => {
       // is put on the callback calendar at the booked time (advertising/SwanDesk bookings stay with Sebastien/Tania).
       try {
         const ph = e164(phone), st2 = clean(b.lead_state, 2).toUpperCase();
-        if (ph && !/advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice)) {
+        // Tania, Dec 17 2026, her decision ("give Jonathan booking power"): b.booked_by is a fixed field Cartesia
+        // always sends as "jonathan" when JONATHAN'S OWN agent (his dedicated "bookJon" tool -- see
+        // voice-calls.mjs) places this booking -- never guessed. Before this, a booking made during Jonathan's
+        // own call always fell into the branch below (keyword guess on notes/practice), and his calls are about
+        // compliance, so the ads/SwanDesk keywords never matched -- a genuinely confirmed appointment WITH TANIA
+        // was wrongly treated as "appointment with Jonathan" (light green, never orange). Checking booked_by
+        // first fixes that at the source; every other booking (Rebecca, Rachel-outbound, Alek) still falls
+        // through to the exact same keyword-guess logic as before, completely unchanged.
+        const bookedByJonathan = b.booked_by === "jonathan";
+        if (ph && !bookedByJonathan && !/advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice)) {
           const cbs = (await store.get("callbacks", { type: "json" })) || [];
           if (!cbs.some((x) => x.agent === "jonathan" && x.status === "scheduled" && x.phone === ph && Math.abs(Date.parse(x.callAt) - start.getTime()) < 30 * 60e3)) {
             // CTO/CSO directive, Dec 7 2026: Jonathan kept asking for an email already captured right here at
@@ -119,12 +128,16 @@ export default async (req) => {
         }
         // Tania, Dec 8 2026: any other appointment Rebecca books (ads, WSMN, SwanDesk AI, Sentinel DIY, website development) comes to Tania,
         // and Rebecca marks that lead ORANGE (hot). Compliance appointments for Jonathan stay light green (above).
-        if (ph && /advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice)) {
+        // Dec 17 2026: also orange, immediately, when Jonathan's OWN call just confirmed an appointment WITH
+        // TANIA directly (bookedByJonathan, set above from the trusted booked_by field) -- his script already
+        // tells the prospect this turns the lead orange, so it needs to actually happen from his own booking.
+        if (ph && (bookedByJonathan || /advertis|swandesk|swan desk|media network|directory|ai receptionist|sentinel|website development|web development/i.test(note + " " + practice))) {
           const leadId2 = clean(b.lead_id, 60);
           if (leadId2) {
-            try { await queueSebastienAction("comment", { leadId: leadId2, tag: "hot", text: `Rebecca booked an appointment with Tania: ${say(start, leadTz)}${practice ? " · " + practice : ""}. Hot lead -- orange.`, __by: "rebecca" }); } catch (e2) {}
-            try { await setWorkflowStatus(leadId2, "orange", { reason: "auto: Rebecca booked an appointment with Tania" }); } catch (e2) {}
-            try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udd25 Rebecca booked ${practice || name || "a prospect"} with Tania -- ${say(start, leadTz)}. The lead is marked orange.` }]); } catch (e2) {}
+            const who = bookedByJonathan ? "Jonathan" : "Rebecca";
+            try { await queueSebastienAction("comment", { leadId: leadId2, tag: "hot", text: `${who} booked an appointment with Tania: ${say(start, leadTz)}${practice ? " · " + practice : ""}. Hot lead -- orange.`, __by: bookedByJonathan ? "linda" : "rebecca" }); } catch (e2) {}
+            try { await setWorkflowStatus(leadId2, "orange", { reason: "auto: " + who + " secured a confirmed appointment with Tania" + (bookedByJonathan ? " during his own call" : "") }); } catch (e2) {}
+            try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice", text: `\ud83d\udd25 ${who} booked ${practice || name || "a prospect"} with Tania -- ${say(start, leadTz)}. The lead is marked orange.` }]); } catch (e2) {}
           }
         }
       } catch (e) {}
