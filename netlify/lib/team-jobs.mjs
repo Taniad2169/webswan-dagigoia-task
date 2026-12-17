@@ -799,10 +799,10 @@ async function lavenderQueue() {
       await st.setJSON("evaq-index", eidx.slice(-400));
       try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${law.warn ? "\u26a0\ufe0f Check paragraph 1 links before sending: " + law.warn + "\n\n" : ""}${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
       // Dec 8 2026 (Tania): Jonathan is not part of this email -- no hand-off message to his chat.
-      // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all prospect"
-      // -- superseding the Dec 3 per-lead Mariska message that used to be right here. His own chat log two
-      // lines up still gets one entry per lead (that's his real work record, still readable there); Mariska
-      // now only hears from him once his WHOLE queue clears -- see below, after this loop.
+      // Tania, Dec 17 2026, her exact words: "sebastien is supposed to as soon as he send it to eva" notify
+      // Mariska -- reverted to per-lead/immediate (the Dec 6 whole-queue-done version below is removed; she
+      // chose "per-lead, immediately" over keeping both).
+      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: `📨 From Sebastien (automatic -- lavender profiling done):\n\n**${pkg.practice || pkg.to}**: email sent to Eva, Rachel's script is ready${kind !== "advertising" ? ", Jonathan is notified" : ""}.` }]); } catch (e) {}
       try { const { startJobs } = await import("../functions/team-daily.mjs"); await startJobs(["eva_queue"]); } catch (e) {}
       Object.assign(it, { status: "done", doneAt: new Date().toISOString(), error: "" });
     } catch (e) {
@@ -811,24 +811,8 @@ async function lavenderQueue() {
     }
   }
   if (changed) await st.setJSON("lavq-index", idx.slice(-400));
-  // Tania, Dec 6 2026, her exact words, same pattern Jonathan already had ("even if it takes 3 to 5 days...
-  // when he is done completely with all of them he lets mariska know"): ONE message once nothing is left
-  // "pending" in his queue, not a ping per lead. Reopens (flag cleared) the moment a new lead lands and un-
-  // empties the queue, so a later batch still gets its own real completion message.
-  try {
-    const remaining = idx.filter((x) => x.status === "pending").length;
-    const flagKey = "sebastien-all-done-notified";
-    const flag = await st.get(flagKey);
-    if (remaining === 0 && idx.length && flag !== "1") {
-      const recent = idx.filter((x) => x.status === "done");
-      try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: "\ud83d\udce8 From Sebastien (automatic): I'm done with everything you sent me -- " + recent.length + " prospect" + (recent.length === 1 ? "" : "s") + " profiled, email content sent to Eva, Rachel's scripts ready." }]);
-      } catch (e) {}
-      await st.set(flagKey, "1");
-    } else if (remaining > 0 && flag === "1") {
-      await st.set(flagKey, "0");
-    }
-  } catch (e) {}
+  // Tania, Dec 17 2026: whole-queue-done Mariska ping removed -- she chose per-lead/immediate instead (see
+  // the per-lead message above, restored). The Dec 6 version of this block used to live here.
 }
 // A chat answer that took too long for the live request: finish it here and post it in the agent's chat.
 // Eva's light grey queue (Tania, Nov 13): Tania presses "Ready for Eva" in WorkPilot, which sends the lead, her notes, the
@@ -860,10 +844,10 @@ async function evaQueue() {
         await st.setJSON("followups", fu.slice(-1000));
         it.rachel = "waiting for Tania to send it and mark it Done";
         await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Lavender → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})\n🟣 Sebastien and Jonathan wrote this one; I only pushed it to Gmail.\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. Rachel's call waits until you mark this lead Done.*` }]);
-        // Tania, Dec 6 2026, her exact words: "i don't want one by one notification the full task all
-        // prospect" -- superseding the Dec 3 per-lead Mariska message that used to be right here (and the
-        // matching one further down in the legacy branch). One consolidated message now, after the whole
-        // queue clears -- see the bottom of this function.
+        // Tania, Dec 17 2026, her exact words: "eva is suppose to as soon as she added it to my draft i put
+        // the check mark" notify Mariska -- reverted to per-lead/immediate (the Dec 6 whole-queue-done
+        // version at the bottom of this function is removed; she chose per-lead over keeping both).
+        try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `📨 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}
         // CEO's correction, Dec 6 2026 (CSO/Gips caught this): gray must fire on THIS event -- a confirmed
         // Gmail draft (r.ok above, draftId in hand) -- never on Sebastien's own evaEmailContent field landing
         // earlier, which said nothing about whether this Gmail call would even succeed. it.id is the real
@@ -929,30 +913,18 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const rq = await queueRachelFollowup({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, findings: pkg.findings, emailText: body, subject });
       it.rachel = rq.ok ? rq.callAt : "not scheduled: " + rq.why;
       await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Light grey → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})${legal ? "\n⚖️ Jonathan added the compliance paragraph" + (pdfText ? " (he read the attached audit PDF)." : ".") : ""}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}${booked}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. WorkPilot turns this lead light green.*` }]);
+      // Tania, Dec 17 2026: same per-lead Mariska ping as the lavender-prewritten branch above, restored here
+      // for this (legacy, Eva-writes-it-herself) branch too -- both share one evaq-index.
+      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `📨 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}
     } catch (e) {
       Object.assign(it, { status: "error", error: String(e.message || e).slice(0, 200), doneAt: new Date().toISOString() });
       await addMessages("eva", [{ role: "agent", kind: "error", text: "⚠️ I couldn't finish the light grey email for **" + (it.practice || it.id) + "**: " + it.error + ". It stays in my queue; press Ready for Eva again in WorkPilot once it's fixed." }]);
     }
   }
   if (changed) await st.setJSON("evaq-index", idx.slice(-400));
-  // Tania, Dec 6 2026, her exact words: "eva will notify when she pushed all draft" -- same whole-queue-done
-  // pattern as Sebastien above and Jonathan's existing one, superseding the per-lead pings removed above.
-  // Covers both branches in this function (lavender-prewritten and the legacy manual one) -- both share this
-  // one evaq-index.
-  try {
-    const remaining = idx.filter((x) => x.status === "pending").length;
-    const flagKey = "eva-all-done-notified";
-    const flag = await st.get(flagKey);
-    if (remaining === 0 && idx.length && flag !== "1") {
-      const done = idx.filter((x) => x.status === "done");
-      try {
-        await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: "📨 From Eva (automatic): I've pushed every draft -- " + done.length + " email" + (done.length === 1 ? "" : "s") + " in your Gmail Drafts, ready for you to review and send." }]);
-      } catch (e) {}
-      await st.set(flagKey, "1");
-    } else if (remaining > 0 && flag === "1") {
-      await st.set(flagKey, "0");
-    }
-  } catch (e) {}
+  // Tania, Dec 17 2026: whole-queue-done Mariska ping removed -- she chose per-lead/immediate instead (see
+  // the per-lead messages in both branches above, restored). The Dec 6 version of this block used to live
+  // here.
 }
 // A teammate message (Tania, Nov 13): "to" answers the note waiting in their chat, carries out any actions, and the answer
 // goes back to "from"'s chat; then "from" continues. Each hop is counted so two agents can't loop forever.
