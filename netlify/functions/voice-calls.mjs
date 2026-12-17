@@ -109,6 +109,10 @@ import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
 import { recordVoiceVersion, getPreviousVoiceVersion, getVoiceVersionHistory, getOriginalVoiceVersion } from "../lib/voice-history.mjs";
+// Tania, Dec 17 2026, her exact words: "the lead show be orange in studio for me to see ... he doesn't have to
+// message me on orange leads but visible in studio" -- reused as-is from jonathan-after-call.mjs so the
+// orange/hot-and-confirmed rule lives in exactly one place.
+import { confirmedAppointment } from "./jonathan-after-call.mjs";
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
 const V_READ = process.env.CARTESIA_READ_VERSION || "2026-08-14";
@@ -1655,7 +1659,21 @@ export default async (req) => {
     if (b.since) q.set("start_time_gte", new Date(Number(b.since) || b.since).toISOString());
     try {
       const d = await cartesia("GET", "/agents/calls?" + q.toString(), V_READ);
-      return reply(200, { agent: name, calls: (d.data || []).map(slimCall), hasMore: !!d.has_more }, origin);
+      const calls = (d.data || []).map(slimCall);
+      // Tania, Dec 17 2026: her hot/confirmed-appointment flag (the same thing that turns a WorkPilot lead
+      // orange) rides along on Jonathan's own call list here too, so she can see it in Voice Studio without
+      // a separate message -- he still never messages her about it, per her own words.
+      if (name === "jonathan" && calls.length) {
+        try {
+          const vs = getStore({ name: "voice-studio", consistency: "strong" });
+          const cbs = (await vs.get("callbacks", { type: "json" })) || [];
+          for (const c of calls) {
+            const cb = cbs.find((x) => x.callId === c.id);
+            c.orange = !!(cb && cb.jhot && (await confirmedAppointment(vs, cb.leadId || "", cb.phone || c.to || c.from, c.start)));
+          }
+        } catch (e) {}
+      }
+      return reply(200, { agent: name, calls, hasMore: !!d.has_more }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
   }
 
