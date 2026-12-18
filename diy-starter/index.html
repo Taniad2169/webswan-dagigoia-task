@@ -1427,9 +1427,9 @@
 </script>
 <style>
   /* Rosie widget -- bottom-left, mirrors Sentinel's bottom-right launcher/panel visual language */
-  #rosie-launch { position:fixed; left:18px; bottom:18px; z-index:60; display:flex; align-items:center; gap:10px; background:var(--navy); color:#fff; border:0; border-radius:999px; padding:10px 18px 10px 10px; cursor:pointer; box-shadow:0 8px 24px rgba(10,30,55,.35); font:inherit; font-weight:800; }
+  #rosie-launch { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:60; display:flex; align-items:center; gap:10px; background:var(--navy); color:#fff; border:0; border-radius:999px; padding:10px 18px 10px 10px; cursor:pointer; box-shadow:0 8px 24px rgba(10,30,55,.35); font:inherit; font-weight:800; }
   #rosie-launch .rpic { width:42px; height:42px; }
-  #rosie-panel { position:fixed; left:18px; bottom:18px; z-index:61; width:360px; max-width:calc(100vw - 24px); max-height:calc(100vh - 36px); background:#fff; border-radius:18px; box-shadow:0 16px 48px rgba(10,30,55,.35); display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+  #rosie-panel { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:61; width:360px; max-width:calc(100vw - 24px); max-height:calc(100vh - 36px); background:#fff; border-radius:18px; box-shadow:0 16px 48px rgba(10,30,55,.35); display:flex; flex-direction:column; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
   #rosie-panel[hidden] { display:none; }
   .rz-head-fixed { position:sticky; top:0; z-index:5; background:#fff; flex:none; }
   .rz-top { display:flex; align-items:center; gap:10px; padding:12px 14px; background:linear-gradient(120deg,var(--navy),#1763a8); color:#fff; }
@@ -1460,7 +1460,7 @@
   #rz-input { flex:1; font:inherit; font-size:13.5px; padding:10px 12px; border:1.5px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); }
   #rz-form button { font:inherit; font-weight:700; color:#fff; background:var(--navy); border:none; border-radius:999px; padding:0 16px; cursor:pointer; }
   .rz-foot { padding:8px 14px 12px; font-size:10.5px; color:var(--muted); text-align:center; }
-  @media (max-width:760px) { #rosie-launch { left:10px; bottom:10px; } #rosie-panel { left:10px; bottom:10px; } }
+  @media (max-width:760px) { #rosie-launch { bottom:84px; } #rosie-panel { bottom:10px; } }
 </style>
 
 <!-- ===== Rosie (video / ad / blog / slide content -- demo, no price shown yet) ===== -->
@@ -1472,7 +1472,7 @@
   <div class="rz-head-fixed">
     <div class="rz-top">
       <span class="rpic" aria-hidden="true"><img src="img/rosie.svg" alt=""></span>
-      <div><b>Rosie</b><small>WebSwan video, ad &amp; content ideas</small></div>
+      <div><b>Rosie</b><small>WebSwan ad, content &amp; branding</small></div>
       <button type="button" id="rz-close" aria-label="Close">&times;</button>
     </div>
     <div id="rz-bar">
@@ -1503,7 +1503,7 @@
     <input id="rz-input" placeholder="Tell Rosie about your business...">
     <button type="submit">Send</button>
   </form>
-  <div class="rz-foot">Ad, video, blog &amp; slide content ideas -- pricing coming soon</div>
+  <div class="rz-foot">Ad, blog, slide &amp; video-script ideas. Rosie doesn't make video: bring your own video and she builds the content and branding around it.</div>
 </div>
 
 <script>
