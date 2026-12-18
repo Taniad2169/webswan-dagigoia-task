@@ -34,6 +34,40 @@
   var synth = window.speechSynthesis, canSpeak = !!(synth && window.SpeechSynthesisUtterance);
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, canListen = !!SR;
   var root = document.documentElement;
+  /* ---------- languages (Tania, Dec 18 2026: language drop-down) ----------
+     English stays the source of truth. rachel-i18n.js (loaded only when needed) carries the Spanish, French,
+     Portuguese and Haitian Creole text. Kreyol has no browser voice, so it is text only (no read-aloud, no mic). */
+  var LANG = 'en', I18N = null, i18nLoading = false;
+  try { var savedLang = localStorage.getItem('rbt_lang'); if (/^(es|fr|pt|ht)$/.test(savedLang || '')) LANG = savedLang; } catch (e) {}
+  var SITEKEY = C.i18nSite || ({ 'The WebSwan': 'webswan', 'WebSwan Media Network': 'wsmn', 'WebSwan Digital Solutions': 'ds' })[BRAND] || '';
+  var EN = {
+    bar: 'Rachel reads her answers out loud', voiceOn: '🔊 Voice on', voiceOff: '🔈 Voice off', listen: '🔊 Listen', stop: '⏹ Stop',
+    ph: 'Type your question here…', phListening: 'Listening… just start talking', send: 'Send', label: 'Type your question', lang: 'Language',
+    foot: C.foot || 'General information only, not legal or medical advice. Please don’t share sensitive personal details here.',
+    offer: 'Would you like to schedule an appointment with Tania?', yes: 'Yes, please', no: 'No, thanks', okNo: 'Ok, no problem! 😊 Do you have any other questions?',
+    bookIntro: 'Wonderful! Please fill out the form with your <b>name</b>, <b>business name</b>, <b>phone number</b>, a <b>subject</b> and a short <b>comment</b>, and Tania will reach out to set your appointment.',
+    bookQ: 'That’s a great question for Tania! I don’t have that answer, but if you fill out the form below with your <b>name</b>, <b>business name</b>, <b>phone number</b>, a <b>subject</b> and your <b>question</b>, Tania will reach out to you.',
+    nameL: 'Your name', bizL: 'Business name', phoneL: 'Phone number', subjL: 'Subject', commL: 'Comment', note: 'Please don’t include medical, patient or case details.',
+    submit: 'Send to Tania', sending: 'Sending…', errFill: 'Please fill in: ', f_name: 'name', f_business: 'business', f_phone: 'phone', f_subject: 'subject',
+    errPhone: 'Please enter a full phone number with area code.',
+    thanks: 'Thank you, <b>{n}</b>! 🎉 Tania received your request and will reach out at <b>{p}</b> to set your appointment.',
+    errSend: 'Sorry, that didn’t go through. Please try again, or call {ph}.', eng: 'This answer is in English for now:'
+  };
+  function t(k) { var u = (LANG !== 'en' && I18N && I18N.ui && I18N.ui[LANG]) || null; return (u && u[k]) || EN[k]; }
+  function fold(x) { return String(x || '').toLowerCase().replace(/[’]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function canSpeakNow() { return canSpeak && LANG !== 'ht'; }
+  function canListenNow() { return canListen && LANG !== 'ht'; }
+  function speechCode() { return LANG === 'en' ? 'en-US' : ((I18N && I18N.speech && I18N.speech[LANG]) || ''); }
+  function siteLang() { return (LANG !== 'en' && I18N && I18N.sites && I18N.sites[SITEKEY] && I18N.sites[SITEKEY][LANG]) || null; }
+  function loadI18n(cb) {
+    if (I18N) { cb(); return; }
+    var waiting = (loadI18n.q = loadI18n.q || []); waiting.push(cb);
+    if (i18nLoading) return; i18nLoading = true;
+    window.__rachelI18nReady = function () { I18N = window.RACHEL_I18N || null; var q = loadI18n.q; loadI18n.q = []; q.forEach(function (f) { try { f(); } catch (e) {} }); };
+    var sc = document.createElement('script'); sc.src = BASE + 'rachel-i18n.js'; sc.async = true;
+    sc.onerror = function () { i18nLoading = false; LANG = 'en'; var q = loadI18n.q; loadI18n.q = []; q.forEach(function (f) { try { f(); } catch (e) {} }); };
+    document.head.appendChild(sc);
+  }
   /* ---------- Dispatch notification (Tania, Dec 12 2026) ----------
      "nothing typed is sent anywhere" (see file header) stays true for plain chat: the "chat" ping below carries
      only the site name and page URL, never a word the visitor typed. The booking form is different -- a visitor
@@ -71,6 +105,7 @@
     '.rbt-top .rbt-pic{width:54px;height:54px;border-radius:50%;border:2px solid #a9ecfc}',
     '.rbt-top b{display:block;font-size:16px;color:#fff}.rbt-top small{display:block;color:#c4e8f3;font-size:12px}',
     '.rbt-top .rbt-x{margin-left:auto;background:rgba(255,255,255,.15);border:0;color:#fff;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:22px;line-height:1}',
+    '.rbt-langrow{display:flex;align-items:center;gap:8px;padding:6px 14px;background:#f6fafc;border-bottom:1px solid #dcebf2;font-size:12px;color:#41606f}.rbt-langrow select{flex:1;min-width:0;border:1.5px solid #b9d6e3;border-radius:10px;padding:5px 8px;font:13px Inter,Arial,sans-serif;color:#18364a;background:#fff}',
     '.rbt-bar{display:flex;justify-content:space-between;align-items:center;padding:7px 14px;background:#eef6fa;border-bottom:1px solid #dcebf2;font-size:12px;color:#41606f}',
     '.rbt-bar button{border:1px solid #b9d6e3;background:#fff;color:' + COLOR + ';border-radius:999px;padding:5px 11px;font:700 12px Inter,Arial,sans-serif;cursor:pointer}',
     '.rbt-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:#f7fbfd}',
@@ -112,7 +147,12 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   var FEMALE = /samantha|ava|allison|susan|zoe|google us english|aria|jenny|michelle|emma|ashley|cora|elizabeth|jane|nancy|sara|amber|monica|zira|joanna|salli|kendra|kimberly|ivy|female/i;
   var MALE = /\b(alex|daniel|fred|tom|thomas|oliver|arthur|aaron|gordon|rishi|david|mark|guy|george|james|ryan|eric|andrew|brian|christopher|roger|steffan|male)\b/i;
   function pickVoice() {
-    if (!canSpeak) return null;
+    if (!canSpeakNow()) return null;
+    if (LANG !== 'en') {
+      var pre = (speechCode().split('-')[0] || '').toLowerCase();
+      var lv = synth.getVoices().filter(function (v) { return new RegExp('^' + pre + '[-_]', 'i').test(v.lang); });
+      return lv.filter(function (v) { return /natural|online/i.test(v.name); })[0] || lv.filter(function (v) { return /google|premium|enhanced/i.test(v.name); })[0] || lv[0] || null;
+    }
     var vs = synth.getVoices().filter(function (v) { return /^en[-_]US/i.test(v.lang) && FEMALE.test(v.name) && !MALE.test(v.name); });
     return vs.filter(function (v) { return /natural|online/i.test(v.name); })[0] || vs.filter(function (v) { return /premium|enhanced|siri/i.test(v.name); })[0] || vs.filter(function (v) { return /google/i.test(v.name); })[0] || vs[0] || null;
   }
@@ -120,7 +160,7 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   function talking(on) { root.classList.toggle('rbt-talking', !!on); }
   if (canSpeak) setInterval(function () { var on = synth.speaking && !synth.paused; if (on !== root.classList.contains('rbt-talking')) talking(on); }, 150);
   var curBtn = null;
-  function mark(btn, playing) { if (!btn) return; btn.textContent = playing ? '⏹ Stop' : '🔊 Listen'; btn.setAttribute('aria-pressed', String(playing)); }
+  function mark(btn, playing) { if (!btn) return; btn.textContent = playing ? t('stop') : t('listen'); btn.setAttribute('aria-pressed', String(playing)); }
   function plain(el) {
     var c = el.cloneNode(true); c.querySelectorAll('button').forEach(function (b) { b.remove(); });
     c.querySelectorAll('li').forEach(function (li) { li.append('. '); });
@@ -138,7 +178,7 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   function startKeepAlive() { stopKeepAlive(); keepAliveTimer = setInterval(function () { if (synth.speaking) { synth.pause(); synth.resume(); } else stopKeepAlive(); }, 9000); }
   function stopKeepAlive() { if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null; } }
   function speak(el, btn) {
-    if (!canSpeak) return;
+    if (!canSpeakNow()) return;
     try {
       var words = plain(el); if (!words) return;
       lastSpoken = norm(words); lastSpokenWords = wordSet(words);
@@ -146,7 +186,7 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
       lastSpokenUntil = Date.now() + Math.max(5000, words.split(/\s+/).length * 380) + 3000;
       synth.cancel(); if (synth.paused) synth.resume();
       var u = new SpeechSynthesisUtterance(words), v = pickVoice();
-      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-US'; }
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = speechCode() || 'en-US'; }
       u.rate = 1; u.pitch = 1;
       u.onstart = function () { if (curBtn && curBtn !== btn) mark(curBtn, false); curBtn = btn; mark(btn, true); talking(true); startKeepAlive(); };
       u.onend = u.onerror = function () { mark(btn, false); if (curBtn === btn) curBtn = null; stopKeepAlive(); };
@@ -179,7 +219,7 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
     var hit = 0; words.forEach(function (w) { if (lastSpokenWords[w]) hit++; });
     return (hit / words.length) >= 0.6;
   }
-  var recog = null, listening = false, manualMicStop = false, micPlaceholder = 'Type your question here…';
+  var recog = null, listening = false, manualMicStop = false;
   var micOn = canListen;
   try { if (localStorage.getItem('rbt_mic') === 'off') micOn = false; } catch (e) {}
   function setListening(on) { listening = on; var b = panel && panel.querySelector('.rbt-mic'); if (b) b.classList.toggle('on', on && micOn); }
@@ -188,14 +228,14 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
     b.setAttribute('aria-pressed', String(micOn));
     b.setAttribute('aria-label', micOn ? 'Mute microphone' : 'Turn microphone on');
     b.style.opacity = micOn ? '1' : '.45';
-    input.placeholder = micOn && listening ? 'Listening… just start talking' : micPlaceholder;
+    input.placeholder = micOn && listening ? t('phListening') : t('ph');
   }
   function startListening() {
-    if (!canListen || !micOn || listening) return;
+    if (!canListenNow() || !micOn || listening) return;
     manualMicStop = false;
     try {
       recog = new SR();
-      recog.lang = 'en-US'; recog.continuous = true; recog.interimResults = true; recog.maxAlternatives = 1;
+      recog.lang = speechCode() || 'en-US'; recog.continuous = true; recog.interimResults = true; recog.maxAlternatives = 1;
       recog.onstart = function () { setListening(true); paintMic(); };
       recog.onresult = function (e) {
         var r = e.results[e.results.length - 1];
@@ -261,11 +301,30 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
     });
     return (best && score >= 2) ? ('Here’s what’s on our <b>' + best.title + '</b> section of this page: ' + best.text) : null;
   }
+  function fbNow() { var sl = siteLang(); return (sl && sl.fallback) || FALLBACK; }
+  function bestOf(list, text, folded) {
+    var tt = ' ' + (folded ? fold(text) : text.toLowerCase().replace(/[’']/g, "'")) + ' ', best = null, score = 0;
+    list.forEach(function (e) { var s = 0; e.k.forEach(function (k) { var kk = folded ? fold(k) : k; if (tt.indexOf(kk) > -1) s += kk.length > 3 ? 2 + (kk.indexOf(' ') > -1 ? 1 : 0) : 1; }); if (s > score) { score = s; best = e; } });
+    return (best && score >= 2) ? best : null;
+  }
   function answer(text) {
-    var t = ' ' + text.toLowerCase().replace(/[’']/g, "'") + ' ', best = null, score = 0;
-    KB.forEach(function (e) { var s = 0; e.k.forEach(function (k) { if (t.indexOf(k) > -1) s += k.length > 3 ? 2 + (k.indexOf(' ') > -1 ? 1 : 0) : 1; }); if (s > score) { score = s; best = e; } });
-    if (best && score >= 2) return best.a;
+    var sl = siteLang();
+    if (sl && sl.kb) {
+      var hit = bestOf(sl.kb, text, true); if (hit) return hit.a;           // typed in the chosen language
+      var en = bestOf(KB, text, false);                                       // typed in English while another language is on
+      if (en) { var tr = sl.kb.filter(function (e) { return e.of === en.k[0]; })[0]; return tr ? tr.a : ('<i>' + t('eng') + '</i><br>' + en.a); }
+      var pg = pageAnswer(text); return pg ? ('<i>' + t('eng') + '</i><br>' + pg) : fbNow();
+    }
+    var best = bestOf(KB, text, false);
+    if (best) return best.a;
     return pageAnswer(text) || FALLBACK;
+  }
+  // a tapped suggestion: its English twin picks the answer, the translated twin is what the visitor sees and gets
+  function answerFromEnglish(enText) {
+    var sl = siteLang(); var en = bestOf(KB, enText, false);
+    if (!en) return fbNow();
+    if (sl && sl.kb) { var tr = sl.kb.filter(function (e) { return e.of === en.k[0]; })[0]; return tr ? tr.a : ('<i>' + t('eng') + '</i><br>' + en.a); }
+    return en.a;
   }
 
   /* ---------- interface ---------- */
@@ -279,15 +338,17 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   panel.id = 'rbt-panel'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Chat with ' + NAME + ', ' + BRAND); panel.hidden = true;
   panel.innerHTML =
     '<div class="rbt-top"><div class="rbt-tp"></div><div><b>' + NAME + '</b><small>' + (C.subtitle || BRAND + ' web assistant') + '</small></div><button type="button" class="rbt-x" aria-label="Close chat">×</button></div>' +
-    '<div class="rbt-bar"><span>Rachel reads her answers out loud</span><button type="button" class="rbt-voice" aria-pressed="true"></button></div>' +
+    '<div class="rbt-langrow"><label for="rbt-lang"></label><select id="rbt-lang" class="rbt-lang"></select></div>' +
+    '<div class="rbt-bar"><span class="rbt-bartxt">' + EN.bar + '</span><button type="button" class="rbt-voice" aria-pressed="true"></button></div>' +
     '<div class="rbt-log" role="log" aria-live="polite"></div>' +
     '<div class="rbt-chips" aria-label="Suggested questions"></div>' +
     '<form class="rbt-form" autocomplete="off">' + (canListen ? '<button type="button" class="rbt-mic" aria-pressed="false" aria-label="Speak your question"><span aria-hidden="true">🎤</span></button>' : '') + '<label class="rbt-sr" for="rbt-q">Type your question</label><input id="rbt-q" maxlength="300" placeholder="Type your question here…"><button type="submit">Send</button></form>' +
-    '<div class="rbt-foot">' + (C.foot || 'General information only, not legal or medical advice. Please don’t share sensitive personal details here.') + '</div>';
+    '<div class="rbt-foot">' + EN.foot + '</div>';
   panel.querySelector('.rbt-tp').replaceWith(pic());
   var log = panel.querySelector('.rbt-log'), chips = panel.querySelector('.rbt-chips'), input = panel.querySelector('#rbt-q'), vbtn = panel.querySelector('.rbt-voice');
-  function paintVoice() { vbtn.textContent = voiceOn ? '🔊 Voice on' : '🔈 Voice off'; vbtn.setAttribute('aria-pressed', String(voiceOn)); }
-  if (!canSpeak) panel.querySelector('.rbt-bar').style.display = 'none';
+  function paintVoice() { vbtn.textContent = voiceOn ? t('voiceOn') : t('voiceOff'); vbtn.setAttribute('aria-pressed', String(voiceOn)); }
+  function paintBar() { panel.querySelector('.rbt-bar').style.display = canSpeakNow() ? '' : 'none'; }
+  paintBar();
   paintVoice();
   vbtn.addEventListener('click', function () { voiceOn = !voiceOn; try { localStorage.setItem('rbt_voice', voiceOn ? 'on' : 'off'); } catch (e) {} if (!voiceOn) stopVoice(); paintVoice(); });
   var micBtn = panel.querySelector('.rbt-mic');
@@ -303,7 +364,7 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   function add(html, me) {
     var d = document.createElement('div'); d.className = 'rbt-msg' + (me ? ' me' : '');
     if (me) d.textContent = html; else d.innerHTML = html;
-    if (!me && canSpeak) {
+    if (!me && canSpeakNow()) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'rbt-listen'; mark(b, false);
       b.addEventListener('click', function () { if (b.getAttribute('aria-pressed') === 'true') stopVoice(); else speak(d, b); });
       var w = document.createElement('div'); w.appendChild(b); d.appendChild(w);
@@ -315,12 +376,12 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   // Turned on per site with C.booking = { endpoint, after, brand }. Rachel offers once (after a few questions,
   // or right away when someone asks to book), then shows a short form that goes to Tania by email.
   var BK = C.booking || null, answered = 0, offered = false, pending = false;
-  var BOOK_RX = /\b(appointment|schedule|book|booking|meet|meeting|call me|talk to tania|speak (to|with) tania|consultation|demo)\b/i;
+  var BOOK_RX = /\b(appointment|schedule|book|booking|meet|meeting|call me|talk to tania|speak (to|with) tania|consultation|demo|cita|agendar|programar|reservar|rendez-vous|consulta|randevou|marcar)\b/i;
   function offer() {
     if (!BK || offered) return; offered = true; pending = true;
-    var d = add('Would you like to schedule an appointment with Tania?');
+    var d = add(t('offer'));
     var row = document.createElement('div'); row.className = 'rbt-yn';
-    [['Yes, please', true], ['No, thanks', false]].forEach(function (o) {
+    [[t('yes'), true], [t('no'), false]].forEach(function (o) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = o[0];
       b.addEventListener('click', function () { row.remove(); reply(o[1]); });
       row.appendChild(b);
@@ -329,37 +390,37 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   }
   function reply(yes) {
     pending = false; var r = log.querySelector('.rbt-yn'); if (r) r.remove();
-    add(yes ? 'Yes, please' : 'No, thanks', true);
-    setTimeout(function () { if (yes) bookForm(); else add('Ok, no problem! 😊 Do you have any other questions?'); }, 300);
+    add(yes ? t('yes') : t('no'), true);
+    setTimeout(function () { if (yes) bookForm(); else add(t('okNo')); }, 300);
   }
   var submitted = false;
   function bookForm(intro) {
     offered = true; pending = false;
-    add(intro || 'Wonderful! Please fill out the form with your <b>name</b>, <b>business name</b>, <b>phone number</b>, a <b>subject</b> and a short <b>comment</b>, and Tania will reach out to set your appointment.');
+    add(intro || t('bookIntro'));
     var f = document.createElement('form'); f.className = 'rbt-book'; f.noValidate = true;
     var id = 'rbk' + Date.now();
     f.innerHTML =
-      '<label for="' + id + 'n">Your name</label><input id="' + id + 'n" name="name" required maxlength="80" autocomplete="name">' +
-      '<label for="' + id + 'b">Business name</label><input id="' + id + 'b" name="business" required maxlength="120" autocomplete="organization">' +
-      '<label for="' + id + 'p">Phone number</label><input id="' + id + 'p" name="phone" type="tel" required maxlength="25" autocomplete="tel">' +
-      '<label for="' + id + 's">Subject</label><input id="' + id + 's" name="subject" required maxlength="100">' +
-      '<label for="' + id + 'c">Comment <span class="rbt-count" aria-live="polite">0/400</span></label><textarea id="' + id + 'c" name="comment" rows="3" maxlength="400"></textarea>' +
-      '<p class="rbt-note">Please don’t include medical, patient or case details.</p>' +
-      '<button type="submit">Send to Tania</button><p class="rbt-err" role="alert"></p>';
+      '<label for="' + id + 'n">' + t('nameL') + '</label><input id="' + id + 'n" name="name" required maxlength="80" autocomplete="name">' +
+      '<label for="' + id + 'b">' + t('bizL') + '</label><input id="' + id + 'b" name="business" required maxlength="120" autocomplete="organization">' +
+      '<label for="' + id + 'p">' + t('phoneL') + '</label><input id="' + id + 'p" name="phone" type="tel" required maxlength="25" autocomplete="tel">' +
+      '<label for="' + id + 's">' + t('subjL') + '</label><input id="' + id + 's" name="subject" required maxlength="100">' +
+      '<label for="' + id + 'c">' + t('commL') + ' <span class="rbt-count" aria-live="polite">0/400</span></label><textarea id="' + id + 'c" name="comment" rows="3" maxlength="400"></textarea>' +
+      '<p class="rbt-note">' + t('note') + '</p>' +
+      '<button type="submit">' + t('submit') + '</button><p class="rbt-err" role="alert"></p>';
     var ta = f.querySelector('textarea'), cnt = f.querySelector('.rbt-count'), err = f.querySelector('.rbt-err');
     ta.addEventListener('input', function () { cnt.textContent = ta.value.length + '/400'; });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var v = function (n) { return (f.elements[n].value || '').trim(); };
       var miss = ['name', 'business', 'phone', 'subject'].filter(function (n) { return !v(n); });
-      if (miss.length) { err.textContent = 'Please fill in: ' + miss.join(', ') + '.'; f.elements[miss[0]].focus(); return; }
-      if (v('phone').replace(/\D/g, '').length < 10) { err.textContent = 'Please enter a full phone number with area code.'; f.elements.phone.focus(); return; }
-      var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
+      if (miss.length) { err.textContent = t('errFill') + miss.map(function (m) { return t('f_' + m); }).join(', ') + '.'; f.elements[miss[0]].focus(); return; }
+      if (v('phone').replace(/\D/g, '').length < 10) { err.textContent = t('errPhone'); f.elements.phone.focus(); return; }
+      var btn = f.querySelector('button'); btn.disabled = true; btn.textContent = t('sending'); err.textContent = '';
       var body = { name: v('name'), business: v('business'), phone: v('phone'), subject: v('subject'), comment: v('comment').slice(0, 400),
         source: 'Rachel chat · ' + (BK.brand || BRAND), page: location.href, _subject: 'Appointment request from Rachel chat (' + (BK.brand || BRAND) + '): ' + v('subject') };
       fetch(BK.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); submitted = true; f.remove(); add('Thank you, <b>' + esc(body.name) + '</b>! 🎉 Tania received your request and will reach out at <b>' + esc(body.phone) + '</b> to set your appointment.'); pingDispatch({ kind: 'booking', brand: body.source, name: body.name, business: body.business, phone: body.phone, subject: body.subject }); })
-        .catch(function () { btn.disabled = false; btn.textContent = 'Send to Tania'; err.innerHTML = 'Sorry, that didn’t go through. Please try again, or call ' + (BK.phoneHtml || '<a href="tel:+13162486839">(316) 248-6839</a>') + '.'; });
+        .then(function (r) { if (!r.ok) throw new Error(r.status); submitted = true; f.remove(); add(t('thanks').replace('{n}', esc(body.name)).replace('{p}', esc(body.phone))); pingDispatch({ kind: 'booking', brand: body.source, name: body.name, business: body.business, phone: body.phone, subject: body.subject }); })
+        .catch(function () { btn.disabled = false; btn.textContent = t('submit'); err.innerHTML = t('errSend').replace('{ph}', (BK.phoneHtml || '<a href="tel:+13162486839">(316) 248-6839</a>')); });
     });
     log.appendChild(f); log.scrollTop = log.scrollHeight;
     setTimeout(function () { f.elements.name.focus(); }, 80);
@@ -367,37 +428,67 @@ C.launchCss ? '@media(min-width:601px){#rbt-launch{' + C.launchCss + '}}' : '',
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var chatPinged = false;
   function ask(text) {
+    var enText = arguments[1]; // a tapped suggestion passes its English twin here
     text = String(text || '').trim(); if (!text) return;
     if (!chatPinged) { chatPinged = true; pingDispatch({ kind: 'chat' }); } // once per visit -- never their question
-    if (BK && pending && /^(y|yes|yeah|yep|sure|ok|okay|please|yes please|si|sí|sim)\b/i.test(text)) { var r0 = log.querySelector('.rbt-yn'); if (r0) r0.remove(); pending = false; add(text, true); setTimeout(bookForm, 300); return; }
-    if (BK && pending && /^(n|no|nope|not now|no thanks|no thank you|nao|não)\b/i.test(text)) { reply(false); return; }
+    if (BK && pending && /^(y|yes|yeah|yep|sure|ok|okay|please|yes please|si|sí|sim|oui|wi|claro|bien sûr|bien sur)\b/i.test(text)) { var r0 = log.querySelector('.rbt-yn'); if (r0) r0.remove(); pending = false; add(text, true); setTimeout(bookForm, 300); return; }
+    if (BK && pending && /^(n|no|nope|not now|no thanks|no thank you|nao|não|non|non merci|no gracias)\b/i.test(text)) { reply(false); return; }
     add(text, true);
     if (BK && !offered && BOOK_RX.test(text)) { setTimeout(offer, 300); return; }
-    var a = answer(text);
+    var a = enText ? answerFromEnglish(enText) : answer(text);
     chips.style.display = 'none'; // more room to read and type once the conversation starts
-    if (BK && a === FALLBACK && !submitted && !log.querySelector('.rbt-book')) {
-      setTimeout(function () { bookForm('That’s a great question for Tania! I don’t have that answer, but if you fill out the form below with your <b>name</b>, <b>business name</b>, <b>phone number</b>, a <b>subject</b> and your <b>question</b>, Tania will reach out to you.'); }, 300);
+    if (BK && a === fbNow() && !submitted && !log.querySelector('.rbt-book')) {
+      setTimeout(function () { bookForm(t('bookQ')); }, 300);
       return;
     }
     answered++;
     setTimeout(function () { add(a); if (BK && !offered && answered >= (BK.after || 3)) setTimeout(offer, 900); }, 300);
   }
-  (C.quick || []).forEach(function (q) { var b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', function () { ask(q); }); chips.appendChild(b); });
+  function renderChips() {
+    chips.textContent = '';
+    var sl = siteLang(), qs = (sl && sl.quick && sl.quick.length === (C.quick || []).length) ? sl.quick : (C.quick || []);
+    qs.forEach(function (q, i) { var b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', function () { ask(q, qs === C.quick ? null : C.quick[i]); }); chips.appendChild(b); });
+  }
+  renderChips();
   panel.querySelector('.rbt-form').addEventListener('submit', function (e) { e.preventDefault(); var v = input.value; input.value = ''; ask(v); });
   log.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a) close(); });
+
+  function greetingNow() { var sl = siteLang(); return (sl && sl.greeting) || C.greeting || ('Hi, I’m Rachel with ' + BRAND + '. 👋 How can I help you today?'); }
+  var langSel = panel.querySelector('#rbt-lang');
+  [['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['pt', 'Português'], ['ht', 'Kreyòl ayisyen']].forEach(function (l) { var o = document.createElement('option'); o.value = l[0]; o.textContent = l[1]; langSel.appendChild(o); });
+  function paintLang(announce) {
+    langSel.value = LANG;
+    panel.querySelector('.rbt-langrow label').textContent = t('lang');
+    panel.querySelector('.rbt-bartxt').textContent = t('bar');
+    panel.querySelector('.rbt-foot').innerHTML = LANG === 'en' ? EN.foot : (C.foot && LANG === 'en' ? C.foot : t('foot'));
+    panel.querySelector('.rbt-sr').textContent = t('label');
+    panel.querySelector('.rbt-form button[type=submit]').textContent = t('send');
+    paintVoice(); paintBar(); paintMic(); renderChips();
+    if (LANG === 'ht' || !canSpeakNow()) stopVoice();
+    if (LANG === 'ht') stopListening(); else if (started && canListenNow() && micOn && !panel.hidden) { stopListening(); setTimeout(startListening, 350); }
+    if (announce && started) { chips.style.display = ''; add(greetingNow()); }
+  }
+  langSel.addEventListener('change', function () {
+    var want = langSel.value;
+    var apply = function () { LANG = want; try { localStorage.setItem('rbt_lang', LANG); } catch (e) {} paintLang(true); };
+    if (want === 'en') { apply(); return; }
+    loadI18n(function () { if (!I18N) { langSel.value = LANG; return; } apply(); });
+  });
+  if (LANG !== 'en') loadI18n(function () { if (I18N) paintLang(false); else { LANG = 'en'; paintLang(false); } });
+  else paintLang(false);
 
   var started = false, lastFocus = null;
   function open() {
     lastFocus = document.activeElement;
-    if (canSpeak && !open.unlocked) { open.unlocked = true; try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) {} }
+    if (canSpeakNow() && !open.unlocked) { open.unlocked = true; try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) {} }
     panel.hidden = false; launch.setAttribute('aria-expanded', 'true');
     if (!started) {
       started = true;
       var h = document.createElement('div'); h.className = 'rbt-hero'; h.appendChild(pic('full')); log.appendChild(h);
-      add(C.greeting || ('Hi, I’m Rachel with ' + BRAND + '. 👋 How can I help you today?'));
+      add(greetingNow());
     }
     setTimeout(function () { input.focus(); }, 60);
-    if (canListen && micOn) startListening(); // hands-free from the moment she opens, no tap needed
+    if (canListenNow() && micOn) startListening(); // hands-free from the moment she opens, no tap needed
   }
   function close() { stopVoice(); stopListening(); panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); if (lastFocus && lastFocus.focus) lastFocus.focus(); else launch.focus(); }
   launch.addEventListener('click', function () { panel.hidden ? open() : close(); });
