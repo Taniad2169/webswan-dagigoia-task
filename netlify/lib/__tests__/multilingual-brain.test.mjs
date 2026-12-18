@@ -23,3 +23,10 @@ test("Rosie's prompt has the language paragraph once", () => {
   assert.equal((src.match(/LANGUAGES \(Tania, Dec 18 2026\)/g) || []).length, 1);
   assert.ok(src.includes("Haitian Creole (Kreyol ayisyen"));
 });
+
+test("Eva never adds a signature block to her drafts (Tania, Dec 18 2026)", () => {
+  const actions = fs.readFileSync(new URL("../agent-actions.mjs", import.meta.url), "utf8");
+  const team = fs.readFileSync(new URL("../team.mjs", import.meta.url), "utf8");
+  assert.match(actions, /NO SIGNATURE \(Tania, Dec 18 2026, firm\)/);
+  assert.match(team, /NEVER add a signature block \(Tania, Dec 18 2026\)/);
+});
