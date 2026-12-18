@@ -11,7 +11,7 @@
 // and switch the "lead" action to call it.
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { reply, cors, ALLOWED_ORIGINS } from "../lib/auth.mjs";
+import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { askAI, readPage, researchWeb } from "../lib/team.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
@@ -44,6 +44,28 @@ async function gatherData(message) {
     } catch (e) { return ""; }
   }
   return "";
+}
+
+// ---- Rosie pricing + free trial (Tania and Clara, Dec 17 2026 -- Clara made the final call, quoted here) -------------------------
+// $349/month; 8 ad sets a month, each ad set = 3 branded creative variants + a video script + post copy; extra ad sets are bought as
+// credits -- $25 each or 5 for $99 -- that never expire and sit in their own pool (never a forced tier upgrade); discount floor $299.
+// FREE TRIAL (Tania, Dec 17 2026): exactly ONE finished piece (one video script, blog post or content piece) -- no more.
+// All cost figures behind this are estimates until real usage exists; recheck at the 90-day review.
+export const ROSIE_PRICING = { monthly: 349, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
+export const ROSIE_PRICE_LINE = "$349/month -- 8 ad sets a month, each with 3 branded creative variants, a video script and post copy, plus social posting. Extra ad sets: $25 each, or 5 for $99 -- they never expire.";
+const TRIAL_IP_CAP = 3; // finished pieces per network address per 30 days, so a second browser tab cannot restart the trial
+const PIECE_MARK = "[[PIECE_DONE]]";
+export function splitPieceMarker(text) {
+  const t = String(text || "");
+  const marked = t.includes(PIECE_MARK);
+  const clean2 = t.split(PIECE_MARK).join("").trim();
+  // If the model forgot the marker but handed over a long finished piece, still count it -- the trial is one piece, not "one piece if she remembers".
+  return { text: clean2, done: marked || clean2.length > 1500 };
+}
+export function trialBlockText(lang) {
+  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_PRICE_LINE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
+  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- 8 conjuntos de anuncios al mes, cada uno con 3 variantes creativas de marca, un guion de video y el texto de la publicacion, mas publicacion en redes. Conjuntos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
 
 const chatStore = () => getStore({ name: "rosie-chat", consistency: "strong" });
@@ -79,7 +101,9 @@ REAL DATA, WHEN YOU HAVE IT: if a visitor pastes a website or YouTube link, or a
 
 THE HONEST HANDOFF, EVERY TIME: you can write a genuinely great script, ad brief or post draft right here in chat -- that's real and useful on its own. But you do not render finished video, publish a post, or run a paid ad campaign from this chat; that happens through WebSwan's real tools and Tania's team. Once you've given them something solid, say so plainly and offer to take their contact info so Tania can follow up about turning it into the finished thing -- a produced video, a scheduled post, a live ad. Never claim you built, published or ran something yourself.
 
-PRICE: you do not know a price yet and must never invent, guess, or quote one -- WebSwan's pricing for this service is still being finalized. If asked what it costs, say plainly that it's not set yet and that Tania will follow up with the real number and a secure way to pay once it is. Do not say "free" either -- just say pricing isn't finalized.
+PRICE (set by Tania and Clara, Dec 17 2026 -- you may state exactly this and nothing beyond it): ${ROSIE_PRICE_LINE} The discount floor is internal -- never mention it, and never offer a discount; if someone asks for one, say Tania will talk it through with them. Never invent any other number.
+
+FREE TRIAL RULE (firm): the free trial includes exactly ONE finished piece -- one video script, or one blog post, or one content piece -- and no more. When you hand over that one finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Ideas, questions and short outlines before that do not count, but never give a second full piece in the trial, however it is asked. After the piece, if they want more, share the price above and invite them to leave their details so Tania can send a secure payment link.
 
 WHEN THEY WANT TO MOVE FORWARD: once a visitor seems ready to actually get this made (they like what you wrote, or ask about next steps / price / how to buy), tell them warmly you'll pass this along to Tania so she can follow up with the price and a secure payment link, and ask for their name, business, and the best phone or email to reach them. Do not collect payment, card details, or any sensitive info yourself -- just contact info, in this one message, naturally, not as a form dump.
 
@@ -93,7 +117,7 @@ async function emailTania(rec) {
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${h(k)}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">New Rosie demo lead -- video/ad/blog/slide content</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Name", rec.name)}${row("Business", rec.business)}${row("Phone", rec.phone)}${row("Email", rec.email)}${row("Wants", rec.wants)}${row("Note", rec.note)}${row("Received", new Date(rec.at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) + " PT")}</table>
-    <p style="margin-top:14px;font-size:13px;color:#5f7891">Price isn't set yet -- once you, Clara and Gips land on it, send this lead a payment link directly.</p></div>`;
+    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (8 ad sets/month, extras $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: `New Rosie demo lead: ${rec.business || rec.name}`, html, fromName: "WebSwan Rosie" });
     return !!(r && r.ok);
   } catch (e) { return false; }
@@ -105,7 +129,7 @@ async function queueForWorkPilot(rec) {
   const item = {
     id: "rz" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex"), kind: "create", at: new Date().toISOString(),
     status: "pending", by: "rosie-builder", name: rec.business || rec.name, phone: rec.phone, email: rec.email,
-    comment: "Rosie demo lead -- wants " + (rec.wants || "content") + ". Price TBD -- send a custom payment link once set." + (rec.note ? " Note: " + rec.note : ""),
+    comment: "Rosie demo lead -- wants " + (rec.wants || "content") + ". Rosie is $349/month -- send a secure payment link." + (rec.note ? " Note: " + rec.note : ""),
     dropdown: "call back"
   };
   idx.push(item);
@@ -167,6 +191,21 @@ export default async (req) => {
   const message = clean(b.message, 2000);
   if (!message) return reply(400, { error: "Say something to Rosie first." }, origin);
 
+  // Free trial gate (Tania, Dec 17 2026): one finished piece, then Rosie stops until they pay. Tania's own tests (signed-in founder) are never blocked.
+  let founder = false;
+  try { await verifyOwner(req); founder = true; } catch (e) { /* ordinary visitor */ }
+  const ipRaw = String(req.headers.get("x-nf-client-connection-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim();
+  const ipKey = ipRaw ? "trial-ip/" + crypto.createHash("sha256").update(ipRaw + "|rosie").digest("hex").slice(0, 24) : "";
+  let ipRec = null;
+  if (ipKey) { try { ipRec = (await store.get(ipKey, { type: "json" })) || { n: 0, at: Date.now() }; if (Date.now() - ipRec.at > 30 * 86400000) ipRec = { n: 0, at: Date.now() }; } catch (e) { ipRec = null; } }
+  const trialOver = !founder && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces || (ipRec && ipRec.n >= TRIAL_IP_CAP));
+  if (trialOver) {
+    const blockText = trialBlockText(b.lang);
+    session.blocked = (session.blocked || 0) + 1; session.updatedAt = new Date().toISOString();
+    try { await store.setJSON(key, session); } catch (e) {}
+    return reply(200, { reply: blockText, sessionId, blocked: true }, origin);
+  }
+
   const isFirst = !(session.messages || []).length;
   session.messages = (session.messages || []).slice(-20);
   session.messages.push({ role: "user", content: message });
@@ -184,6 +223,8 @@ export default async (req) => {
   try {
     const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM, turnMessages, 1200);
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
+    const sp = splitPieceMarker(text); text = sp.text || text;
+    if (sp.done && !founder) { session.pieces = (session.pieces || 0) + 1; if (ipKey && ipRec) { ipRec.n += 1; try { await store.setJSON(ipKey, ipRec); } catch (e2) {} } }
   } catch (e) {
     text = "I couldn't answer just now -- please try again in a moment.";
     await notifyMariskaOfHiccup("rosie", "Rosie", e && e.message);

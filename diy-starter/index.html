@@ -1488,7 +1488,7 @@
   <div id="rz-log" role="log" aria-live="polite"></div>
   <div id="rz-chips"></div>
   <div id="rz-lead">
-    <p>Love what Rosie made? Leave your info and Tania will follow up with pricing and a secure payment link.</p>
+    <p>Love what Rosie made? <b>$349/month</b> &mdash; 8 ad sets a month, each with 3 branded creative variants, a video script and post copy, plus social posting. Extra ad sets: $25 each, or 5 for $99 &mdash; they never expire. The free trial is one video, blog or content piece. Leave your info and Tania will send a secure payment link.</p>
     <input id="rz-name" placeholder="Your name" maxlength="80">
     <input id="rz-business" placeholder="Business name">
     <input id="rz-phone" placeholder="Phone (optional if you give an email)">
@@ -1574,10 +1574,13 @@
     $('rz-input').value = '';
     chips.innerHTML = '';
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const hdr = { 'Content-Type': 'application/json' };
+      try { if (window.__isFounder && window._founderAuth) { const t = await window._founderAuth.token(); if (t) hdr['Authorization'] = 'Bearer ' + t; } } catch (e) {}
+      const r = await fetch(API, { method: 'POST', headers: hdr,
         body: JSON.stringify({ message: text, sessionId, lang }) });
       const d = await r.json().catch(() => ({}));
       sessionId = d.sessionId || sessionId;
+      if (d.blocked) leadBox.style.display = 'flex'; // the one free piece is used -- put the sign-up form in front of them
       const out = d.reply || d.error || "Sorry, I couldn't answer just now.";
       addLine('rz', out);
       say(out);
