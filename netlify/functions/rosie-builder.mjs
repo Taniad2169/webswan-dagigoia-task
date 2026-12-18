@@ -19,6 +19,7 @@ import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { upsertRosieNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
 import { logActivity } from "../lib/activity-stats.mjs";
+import { ROSIE_ITEMS, cleanOrder, priceOrder, owedOrder, orderSummary } from "../lib/rosie-order.mjs";
 import { CLIENT_MONTHLY_IMAGES, newClientCode, cleanCode, imagesLeft, countPiece, limitBlockText, pausedText, rollPeriod } from "../lib/rosie-clients.mjs";
 
 // Real site/YouTube reading and live research (Tania, Dec 15 2026: "can she thoroughly search
@@ -72,10 +73,51 @@ export function splitPieceMarker(text) {
   return { text: clean2, done: marked || clean2.length > 1500 };
 }
 export function trialBlockText(lang) {
-  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_DIY_LINE + " " + ROSIE_SWANDESK_NOTE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
-  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: aqui Rosie es de pago por uso, un solo pago por pieza, sin suscripcion: imagen, grafico o diseno de anuncio $75; guion de video con storyboard $95; articulo de blog $65; esquema de diapositivas $35; integrar tu propio video en una pieza de marca $85; o el Paquete DIY (3 imagenes, 1 guion de video y 1 blog) por $225. Si prefieres un plan mensual, Rosie tambien esta dentro de SwanDesk AI (webswanmedianetwork.com): $349 al mes -- hasta 8 imagenes al mes; las imagenes extra cuestan $25 cada una, o 5 por $99, y nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_DIY_LINE + " " + ROSIE_SWANDESK_NOTE + " Choose what you want in Your order (the cart button) and keep working with Rosie -- you pay once, at the end, and your finished work unlocks to copy and download after you pay. Or leave your name and phone or email below and Tania will send you a secure payment link.";
+  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: aqui Rosie es de pago por uso, un solo pago por pieza, sin suscripcion: imagen, grafico o diseno de anuncio $75; guion de video con storyboard $95; articulo de blog $65; esquema de diapositivas $35; integrar tu propio video en una pieza de marca $85; o el Paquete DIY (3 imagenes, 1 guion de video y 1 blog) por $225. Si prefieres un plan mensual, Rosie tambien esta dentro de SwanDesk AI (webswanmedianetwork.com): $349 al mes -- hasta 8 imagenes al mes; las imagenes extra cuestan $25 cada una, o 5 por $99, y nunca vencen. Elige lo que quieres en Tu pedido (el boton del carrito) y sigue trabajando con Rosie -- pagas una sola vez al final y tu trabajo terminado se desbloquea para copiar y descargar despues de pagar. O deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
   return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
+
+// -- Stripe: one payment for exactly what the visitor picked (Tania, Dec 18 2026). Same account Sentinel uses. ------------------------------
+const PAGE_URL = "https://taniad2169.github.io/webswan-dagigoia-task/diy-starter/";
+async function stripeCall(method, path, params) {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) throw new Error("Stripe key not set");
+  const r = await fetch("https://api.stripe.com/v1/" + path, method === "GET" ? { headers: { Authorization: "Bearer " + key } }
+    : { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(params).toString() });
+  const d = await r.json();
+  if (!r.ok) throw new Error((d.error && d.error.message) || "Stripe error");
+  return d;
+}
+async function makeRosiePayLink(sessionId, owedPriced, order, email) {
+  const meta = { source: "Rosie DIY", sessionId, items: orderSummary(owedPriced).slice(0, 480) };
+  const mm = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
+  const params = { "restrictions[completed_sessions][limit]": "1", ...mm("metadata"),
+    "after_completion[type]": "redirect", "after_completion[redirect][url]": PAGE_URL + "?rosiepaid=" + sessionId,
+    "invoice_creation[enabled]": "true", "invoice_creation[invoice_data][description]": "Rosie DIY: " + orderSummary(owedPriced), ...mm("invoice_creation[invoice_data][metadata]") };
+  let i = 0;
+  for (const l of owedPriced.lines) {
+    const price = await stripeCall("POST", "prices", { currency: "usd", unit_amount: String(l.unit * 100), "product_data[name]": "Rosie DIY -- " + l.label, ...mm("metadata") });
+    params["line_items[" + i + "][price]"] = price.id; params["line_items[" + i + "][quantity]"] = String(l.qty); i++;
+  }
+  const link = await stripeCall("POST", "payment_links", params);
+  let url = link.url;
+  if (email) { try { url += (url.includes("?") ? "&" : "?") + "prefilled_email=" + encodeURIComponent(email); } catch (e) {} }
+  return { id: link.id, url, amount: owedPriced.total, order, paid: false, createdAt: new Date().toISOString() };
+}
+async function checkRosiePaid(payLink) {
+  if (!payLink || payLink.paid) return !!(payLink && payLink.paid);
+  const d = await stripeCall("GET", "checkout/sessions?limit=3&status=complete&payment_link=" + encodeURIComponent(payLink.id) + "&expand[]=data.invoice");
+  const c = (d.data || []).find((x) => x.payment_status === "paid");
+  if (!c) return false;
+  payLink.paid = true; payLink.paidAt = new Date((c.created || Date.now() / 1000) * 1000).toISOString(); payLink.amountPaid = (c.amount_total || 0) / 100;
+  if (c.invoice && typeof c.invoice === "object") payLink.receiptUrl = c.invoice.hosted_invoice_url || null;
+  return true;
+}
+const orderView = (session) => {
+  const priced = priceOrder(session.order || {}), owed = priceOrder(owedOrder(session.order || {}, session.paidLines || {}));
+  return { lines: priced.lines, total: priced.total, owed: owed.total, pieces: priced.pieces, unlocked: !!session.unlocked, paidTotal: priced.total - owed.total, receiptUrl: (session.payLink && session.payLink.receiptUrl) || null };
+};
 
 const clientStore = () => getStore({ name: "rosie-clients", consistency: "strong" });
 const chatStore = () => getStore({ name: "rosie-chat", consistency: "strong" });
@@ -115,6 +157,7 @@ VIDEO (Tania, Dec 18 2026, firm): you cannot generate or film video -- nothing h
 
 PRICE (set by Tania and Clara, Dec 18 2026 -- you may state exactly these and nothing beyond them): ${ROSIE_DIY_LINE} The discount floor is internal -- never mention it, and never offer a discount; if someone asks for one, say Tania will talk it through with them. Never invent any other number.
 SUBSCRIPTION, MENTIONED NATURALLY (Tania, Dec 18 2026): this page is pay as you go. The monthly plan lives inside SwanDesk AI, WebSwan's team of AI agents: ${ROSIE_PRICE_LINE} Be informational, never pushy. Only when it truly helps what THIS visitor is trying to do -- they say they will post or advertise regularly, ask about a subscription or monthly plan, or ask what else WebSwan has -- say it once, in one short factual sentence (for example: "if you'll be making content regularly, Rosie is also available inside SwanDesk AI as a monthly plan"), then go straight back to their project. Never open with it, never repeat it, never use it as a closing line, never add urgency. If they are not interested, drop it for good. Keep your focus on the reason they came to you.
+ORDER AND UNLOCK (Tania, Dec 18 2026): on this page the visitor builds their order with the cart button ("Your order"), keeps working with you, and pays ONCE at the end through one secure Stripe payment for exactly what they picked. Until they pay, your work can be viewed in this chat only: copy, download, print and screenshots are switched off, and it all unlocks the moment their payment goes through. Tell them this plainly if they ask how to save or copy something, point them to Your order, and never promise a file, a download or a copy before payment. Never quote a total yourself -- the cart shows it.
 CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): on the SwanDesk AI monthly plan an extra credit is one more image from you. A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
 
 FREE TRIAL RULE (firm): the free trial includes exactly ONE finished piece -- one video script, or one blog post, or one content piece -- and no more. When you hand over that one finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Ideas, questions and short outlines before that do not count, but never give a second full piece in the trial, however it is asked. After the piece, if they want more, share the price above and invite them to leave their details so Tania can send a secure payment link.
@@ -168,6 +211,35 @@ export default async (req) => {
 
   // best-effort hygiene pass, same throttle pattern as Sentinel's (runs at most once/24h)
   try { await purgeOldSessions(store, { prefix: "sess/", days: 60, keepIf: (s) => !!s.leadQueued }); } catch (e) {}
+
+  // Order + one Stripe payment (Tania, Dec 18 2026). Amounts are always computed here from the server's own price list.
+  if (b.action === "order_set") {
+    session.order = cleanOrder(b.order); session.updatedAt = new Date().toISOString();
+    await store.setJSON(key, session);
+    return reply(200, { ok: true, sessionId, ...orderView(session) }, origin);
+  }
+  if (b.action === "order_pay") {
+    const owedPriced = priceOrder(owedOrder(session.order || {}, session.paidLines || {}));
+    if (!owedPriced.total) return reply(400, { error: "Pick what you want in Your order first." }, origin);
+    // a still-open link for the SAME unpaid items is reused so a double click never makes two charges
+    const owedJson = JSON.stringify(owedPriced.lines.map((l) => [l.key, l.qty]));
+    if (session.payLink && !session.payLink.paid && session.payLink.owedJson === owedJson) return reply(200, { ok: true, sessionId, url: session.payLink.url, amount: owedPriced.total }, origin);
+    const em = clean(b.email, 160); let email = ""; if (em) { const c = await checkEmail(em); if (c.ok) email = c.value; }
+    let link;
+    try { link = await makeRosiePayLink(sessionId, owedPriced, JSON.parse(JSON.stringify(session.order || {})), email); }
+    catch (e) { await notifyMariskaOfHiccup("rosie", "Rosie payment link", e && e.message); return reply(502, { error: "I couldn't make your payment link just now -- please try again in a moment." }, origin); }
+    link.owedJson = owedJson; session.payLink = link; session.updatedAt = new Date().toISOString();
+    await store.setJSON(key, session);
+    return reply(200, { ok: true, sessionId, url: link.url, amount: owedPriced.total }, origin);
+  }
+  if (b.action === "order_check") {
+    let paidNow = false;
+    if (session.payLink && !session.payLink.paid) { try { paidNow = await checkRosiePaid(session.payLink); } catch (e) { console.error("checkRosiePaid failed:", e && e.message); } }
+    if (session.payLink && session.payLink.paid && !session.unlocked) { session.unlocked = true; session.paidLines = session.payLink.order || session.order || {}; session.unlockedAt = new Date().toISOString(); }
+    session.updatedAt = new Date().toISOString();
+    if (paidNow || session.unlocked) await store.setJSON(key, session);
+    return reply(200, { ok: true, sessionId, ...orderView(session) }, origin);
+  }
 
   // Paying clients (Tania, Dec 18 2026): only Tania (signed in) can create, top up, pause or list them.
   if (/^client_/.test(String(b.action || ""))) {
@@ -257,7 +329,8 @@ export default async (req) => {
     try { await clientStore().setJSON("client/" + clientCode, client); } catch (e) {}
     return reply(200, { reply: limitBlockText(client, b.lang), sessionId, blocked: true, left: 0 }, origin);
   }
-  const trialOver = !founder && !client && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces || (ipRec && ipRec.n >= TRIAL_IP_CAP));
+  const orderedPieces = priceOrder(session.order || {}).pieces; // pieces the visitor added to Your order (paid at the end, locked until then)
+  const trialOver = !founder && !client && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces + orderedPieces || (!orderedPieces && ipRec && ipRec.n >= TRIAL_IP_CAP));
   if (trialOver) {
     const blockText = trialBlockText(b.lang);
     session.blocked = (session.blocked || 0) + 1; session.updatedAt = new Date().toISOString();

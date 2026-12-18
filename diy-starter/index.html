@@ -1459,6 +1459,23 @@
   #rz-form { display:flex; gap:8px; padding:10px 12px; border-top:1px solid var(--line); }
   #rz-input { flex:1; font:inherit; font-size:13.5px; padding:10px 12px; border:1.5px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); }
   #rz-form button { font:inherit; font-weight:700; color:#fff; background:var(--navy); border:none; border-radius:999px; padding:0 16px; cursor:pointer; }
+  /* Dec 18 2026: Your order + locked until paid */
+  #rz-cart { font:inherit; font-size:12.5px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; cursor:pointer; color:var(--navy); }
+  #rz-order { display:none; padding:10px 14px; border-top:1px solid var(--line); background:#fbfdff; max-height:260px; overflow-y:auto; }
+  #rz-order h4 { margin:0 0 6px; font-size:13px; color:var(--navy); }
+  .rz-ord-row { display:flex; align-items:center; gap:8px; font-size:12.5px; padding:4px 0; border-bottom:1px dashed var(--line); }
+  .rz-ord-row span.l { flex:1; } .rz-ord-row b { min-width:44px; text-align:right; }
+  .rz-ord-row button { width:24px; height:24px; border-radius:50%; border:1px solid var(--line); background:#fff; font-weight:800; cursor:pointer; color:var(--navy); line-height:1; }
+  .rz-ord-row .q { min-width:16px; text-align:center; font-weight:700; }
+  #rz-total { margin:8px 0 6px; font-size:13.5px; font-weight:800; color:var(--navy); display:flex; justify-content:space-between; }
+  #rz-pay, #rz-dl { font:inherit; font-weight:700; color:#fff; background:linear-gradient(120deg,var(--navy),var(--blue)); border:none; border-radius:10px; padding:10px 12px; width:100%; cursor:pointer; margin-top:6px; }
+  #rz-ord-note { font-size:11.5px; color:var(--muted); line-height:1.4; margin:6px 0 0; }
+  #rz-ord-status { font-size:12.5px; font-weight:600; color:var(--navy); min-height:16px; margin-top:4px; }
+  .rz-copy { display:inline-block; margin-top:6px; font:inherit; font-size:11px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:2px 9px; cursor:pointer; color:var(--navy); }
+  #rosie-panel.rz-locked #rz-log, #rosie-panel.rz-locked #rz-log * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #rosie-panel.rz-locked #rz-log { position:relative; background-image:var(--rz-wm); background-repeat:repeat; }
+  #rosie-panel.rz-away #rz-log { filter:blur(9px); }
+  @media print { #rosie-panel.rz-locked { display:none !important; } }
   .rz-foot { padding:8px 14px 12px; font-size:10.5px; color:var(--muted); text-align:center; }
   @media (max-width:760px) { #rosie-launch { bottom:84px; } #rosie-panel { bottom:10px; } }
 </style>
@@ -1477,6 +1494,7 @@
     </div>
     <div id="rz-bar">
       <button type="button" id="rz-voice" aria-pressed="true">&#128266; Voice on</button>
+      <button type="button" id="rz-cart" aria-expanded="false">&#128722; Your order <span id="rz-cart-n"></span></button>
       <label class="rz-lang-wrap">Language <select id="rz-lang" aria-label="Rosie's language">
         <option value="en">English</option>
         <option value="es">Espa&ntilde;ol</option>
@@ -1484,6 +1502,15 @@
         <option value="pt">Portugu&ecirc;s</option>
       </select></label>
     </div>
+  </div>
+  <div id="rz-order" aria-label="Your order">
+    <h4>Your order</h4>
+    <div id="rz-ord-rows"></div>
+    <div id="rz-total"><span>Total</span><span id="rz-total-n">$0</span></div>
+    <button type="button" id="rz-pay">Pay &amp; unlock my work</button>
+    <button type="button" id="rz-dl" style="display:none">Download my work (.txt)</button>
+    <p id="rz-ord-note">Pick what you want, keep working with Rosie, and pay once at the end. Until you pay, your work can be viewed here only -- copy, download, print and screenshots are switched off. When your payment goes through it all unlocks.</p>
+    <p id="rz-ord-status"></p>
   </div>
   <div id="rz-log" role="log" aria-live="polite"></div>
   <div id="rz-chips"></div>
@@ -1527,6 +1554,7 @@
   };
 
   let voiceOn = true, lang = 'en', sessionId = '', started = false;
+  try { sessionId = sessionStorage.getItem('rosie-sid') || ''; } catch (e) {}
   // A paying Rosie client opens the link Tania sent them (?rosie=RZ-XXXXXX); remember it so every chat counts against their plan.
   let clientCode = '';
   try {
@@ -1567,13 +1595,134 @@
     } catch (e) {}
   }
 
+  const rosieSaid = [];
   function addLine(who, text) {
     const d = document.createElement('div');
     d.className = 'ln ' + (who === 'me' ? 'me' : 'rz');
     d.textContent = text;
     log.appendChild(d);
+    if (who !== 'me') { rosieSaid.push(text); if (unlocked) decorate(d, text); }
     log.scrollTop = log.scrollHeight;
   }
+  function decorate(d, text) {
+    if (d.querySelector('.rz-copy')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'rz-copy'; b.textContent = 'Copy';
+    b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); } catch (e) { b.textContent = 'Press Ctrl+C'; } };
+    d.appendChild(document.createElement('br')); d.appendChild(b);
+  }
+
+  // ---- Your order, one Stripe payment, and locked until paid (Tania, Dec 18 2026) ---------------------------------------------------------
+  // Browsers cannot truly stop a phone camera or the operating system's own screenshot, so this is a strong deterrent, not a vault: the
+  // copy/save/print routes are switched off and the chat is watermarked and blurred when the window loses focus, and only a PAID order
+  // unlocks copy and download. Prices here are display only -- the server prices the order itself.
+  const CATALOG = [
+    ['image', 'Branded image, graphic or ad design', 75], ['videoScript', 'Video script with storyboard', 95], ['blog', 'Blog post', 65],
+    ['slides', 'Slide outline', 35], ['ownVideo', 'Your own video built into a branded piece', 85], ['pack', 'DIY Content Pack (3 images, 1 video script, 1 blog post)', 225]
+  ];
+  let order = {}, unlocked = false, polling = null;
+  const orderBox = $('rz-order'), cartBtn = $('rz-cart');
+  const money = (n) => '$' + n;
+  const isFounderNow = () => { try { return !!window.__isFounder; } catch (e) { return false; } };
+  function setLocked(on) {
+    panel.classList.toggle('rz-locked', on && !isFounderNow());
+    if (on) {
+      const sid = (sessionId || 'visitor').slice(-8);
+      const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='210' height='90'><text x='6' y='50' transform='rotate(-18 100 45)' font-family='Arial' font-size='13' fill='rgba(15,40,80,0.09)'>WebSwan Rosie " + sid + " - preview only</text></svg>";
+      panel.style.setProperty('--rz-wm', 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")');
+    }
+  }
+  function drawOrder(v) {
+    const rows = $('rz-ord-rows'); rows.innerHTML = '';
+    CATALOG.forEach(([k, label, price]) => {
+      const r = document.createElement('div'); r.className = 'rz-ord-row';
+      const q = order[k] || 0;
+      r.innerHTML = '<span class="l"></span><button type="button" aria-label="Less">&minus;</button><span class="q"></span><button type="button" aria-label="More">+</button><b></b>';
+      r.querySelector('.l').textContent = label; r.querySelector('.q').textContent = q; r.querySelector('b').textContent = money(price);
+      const [minus, plus] = r.querySelectorAll('button');
+      minus.onclick = () => changeQty(k, -1); plus.onclick = () => changeQty(k, 1);
+      rows.appendChild(r);
+    });
+    const n = Object.values(order).reduce((a, x) => a + x, 0);
+    $('rz-cart-n').textContent = n ? '(' + n + ')' : '';
+    const owed = v ? v.owed : CATALOG.reduce((a, [k, , p]) => a + (order[k] || 0) * p, 0);
+    $('rz-total-n').textContent = money(owed);
+    $('rz-pay').style.display = owed > 0 ? '' : 'none';
+    $('rz-pay').textContent = unlocked ? 'Pay for the new items (' + money(owed) + ')' : 'Pay ' + money(owed) + ' & unlock my work';
+    $('rz-dl').style.display = unlocked ? '' : 'none';
+  }
+  async function orderCall(action, extra) {
+    const hdr = { 'Content-Type': 'application/json' };
+    const r = await fetch(API, { method: 'POST', headers: hdr, body: JSON.stringify(Object.assign({ action, sessionId }, extra || {})) });
+    const d = await r.json().catch(() => ({}));
+    if (d.sessionId) { sessionId = d.sessionId; try { sessionStorage.setItem('rosie-sid', sessionId); } catch (e) {} }
+    return { ok: r.ok, d };
+  }
+  async function changeQty(k, delta) {
+    order[k] = Math.max(0, Math.min(10, (order[k] || 0) + delta)); if (!order[k]) delete order[k];
+    drawOrder();
+    try { const { d } = await orderCall('order_set', { order }); if (d && d.lines) { applyServer(d); } } catch (e) {}
+  }
+  function applyServer(d) {
+    order = {}; (d.lines || []).forEach(l => { order[l.key] = l.qty; });
+    const was = unlocked; unlocked = !!d.unlocked;
+    if (unlocked && !was) unlockUi();
+    if (unlocked && d.receiptUrl) $('rz-ord-status').innerHTML = '';
+    drawOrder(d);
+  }
+  function unlockUi() {
+    setLocked(false); panel.classList.remove('rz-away');
+    log.querySelectorAll('.ln.rz').forEach((d) => decorate(d, d.firstChild ? d.firstChild.textContent : d.textContent));
+    $('rz-ord-note').textContent = 'Payment received -- thank you! Your work is unlocked: use Copy under any message, or download everything below.';
+  }
+  cartBtn.addEventListener('click', () => { const open = orderBox.style.display !== 'block'; orderBox.style.display = open ? 'block' : 'none'; cartBtn.setAttribute('aria-expanded', String(open)); if (open) drawOrder(); });
+  $('rz-pay').addEventListener('click', async () => {
+    const st = $('rz-ord-status'); st.textContent = 'One moment...';
+    try {
+      await orderCall('order_set', { order });
+      const { ok, d } = await orderCall('order_pay', { email: (($('rz-email') || {}).value || '') });
+      if (!ok || !d.url) { st.textContent = d.error || 'Something went wrong -- please try again.'; return; }
+      st.textContent = 'Your secure payment page opened in a new tab. This will unlock by itself as soon as you pay.';
+      window.open(d.url, '_blank', 'noopener');
+      startPolling();
+    } catch (e) { st.textContent = 'Something went wrong -- please try again.'; }
+  });
+  function startPolling() {
+    if (polling) clearInterval(polling); let n = 0;
+    polling = setInterval(async () => {
+      n++; if (n > 300) { clearInterval(polling); return; }
+      try { const { d } = await orderCall('order_check'); if (d && d.lines) { applyServer(d); if (d.unlocked && d.owed === 0) { clearInterval(polling); $('rz-ord-status').textContent = 'Paid -- your work is unlocked.'; } } } catch (e) {}
+    }, 4000);
+  }
+  $('rz-dl').addEventListener('click', () => {
+    if (!unlocked) return;
+    const blob = new Blob([rosieSaid.join('\n\n----------\n\n')], { type: 'text/plain' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-rosie-work.txt'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  });
+  // deterrents -- only while locked, and never inside the typing box
+  const lockedNow = () => !unlocked && !isFounderNow();
+  const inTyping = (t) => t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+  ['copy', 'cut', 'dragstart', 'selectstart', 'contextmenu'].forEach((ev) => panel.addEventListener(ev, (e) => { if (lockedNow() && !inTyping(e.target)) e.preventDefault(); }, true));
+  document.addEventListener('keydown', (e) => {
+    if (!lockedNow() || panel.hidden || inTyping(e.target)) return;
+    if ((e.ctrlKey || e.metaKey) && /^[cxsapu]$/i.test(e.key)) e.preventDefault();
+  }, true);
+  document.addEventListener('keyup', (e) => { if (lockedNow() && !panel.hidden && e.key === 'PrintScreen') { try { navigator.clipboard.writeText('Rosie work unlocks after payment.'); } catch (x) {} panel.classList.add('rz-away'); setTimeout(() => panel.classList.remove('rz-away'), 2500); } });
+  const away = (on) => { if (lockedNow() && !panel.hidden) panel.classList.toggle('rz-away', on); };
+  document.addEventListener('visibilitychange', () => away(document.hidden));
+  window.addEventListener('blur', () => away(true)); window.addEventListener('focus', () => away(false));
+  window.addEventListener('beforeprint', () => { if (lockedNow()) panel.hidden = true; });
+  setLocked(true);
+  window.addEventListener('founderauth', () => setLocked(true));
+  // coming back from Stripe (?rosiepaid=<session>) or reopening the page: restore the order and check payment
+  (async () => {
+    try {
+      const rp = new URLSearchParams(location.search).get('rosiepaid');
+      if (rp && /^rz[a-z0-9]{10,40}$/.test(rp)) { sessionId = rp; try { sessionStorage.setItem('rosie-sid', rp); } catch (e) {} }
+      if (!sessionId) return;
+      const { d } = await orderCall('order_check');
+      if (d && d.lines) { applyServer(d); if (rp && !d.unlocked) startPolling(); if (rp) { launch.hidden = false; panel.hidden = false; orderBox.style.display = 'block'; started = true; } }
+    } catch (e) {}
+  })();
 
   async function sendMsg(text) {
     if (!text) return;
@@ -1586,7 +1735,7 @@
       const r = await fetch(API, { method: 'POST', headers: hdr,
         body: JSON.stringify({ message: text, sessionId, lang, client: clientCode }) });
       const d = await r.json().catch(() => ({}));
-      sessionId = d.sessionId || sessionId;
+      sessionId = d.sessionId || sessionId; try { sessionStorage.setItem('rosie-sid', sessionId); } catch (e) {}
       if (d.blocked) leadBox.style.display = 'flex'; // the one free piece is used -- put the sign-up form in front of them
       const out = d.reply || d.error || "Sorry, I couldn't answer just now.";
       addLine('rz', out);
