@@ -235,8 +235,10 @@ function render() {
   $('title').textContent = page; $('crumb').textContent = page.toUpperCase();
   const c = $('content');
   ({ 'Overview': renderOverview, 'SDR AI': renderSDR, 'AI Team': cc => (typeof renderTeam === 'function' ? renderTeam(cc) : (cc.innerHTML = '<div class="card empty">Loading your AI team…</div>')), 'Leads': renderLeads, 'Agents': renderAgents, 'Brain': cc => (typeof renderBrain === 'function' ? renderBrain(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Campaigns': renderCampaigns, "Alek's calendar": cc => (typeof renderAlekCal === 'function' ? renderAlekCal(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Practice call': renderPractice, 'Call records': renderCalls, 'Tania call-back': cc => renderCallback(cc), 'Usage & setup': renderSetup }[page])(c);
-  renderSyncBanner();
-  if (!syncHealth) syncHealthRefresh();
+  // renderSyncBanner/syncHealthRefresh live in the NEXT <script> block, which has not run yet when the first render() fires at page load
+  // (that threw "renderSyncBanner is not defined" and skipped the rest of the first render). Later renders have them.
+  if (typeof renderSyncBanner === 'function') renderSyncBanner();
+  if (typeof syncHealthRefresh === 'function' && !syncHealth) syncHealthRefresh();
 }
 
 function renderOverview(c) {
