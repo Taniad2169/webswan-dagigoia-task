@@ -48,12 +48,14 @@ async function gatherData(message) {
 }
 
 // ---- Rosie pricing + free trial (Tania and Clara, Dec 17 2026 -- Clara made the final call, quoted here) -------------------------
-// $349/month; 8 ad sets a month, each ad set = 3 branded creative variants + a video script + post copy; extra ad sets are bought as
-// credits -- $25 each or 5 for $99 -- that never expire and sit in their own pool (never a forced tier upgrade); discount floor $299.
+// $349/month; up to 8 images (8 ad sets) a month -- Tania, Dec 18 2026: "$349/month up to 8 images, any creation goes by what they can
+// spend before they have to purchase extra credits". Everything Rosie creates counts against that monthly allowance; extra credits are
+// bought at $25 each or 5 for $99 (Clara's Dec 17 figures, unchanged), never expire and sit in their own pool (never a forced tier
+// upgrade); discount floor $299.
 // FREE TRIAL (Tania, Dec 17 2026): exactly ONE finished piece (one video script, blog post or content piece) -- no more.
 // All cost figures behind this are estimates until real usage exists; recheck at the 90-day review.
 export const ROSIE_PRICING = { monthly: 349, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
-export const ROSIE_PRICE_LINE = "$349/month -- 8 ad sets a month, each with 3 branded creative variants, a video script and post copy, plus social posting. Extra ad sets: $25 each, or 5 for $99 -- they never expire.";
+export const ROSIE_PRICE_LINE = "$349/month -- up to 8 images (8 ad sets) a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 -- they never expire.";
 const TRIAL_IP_CAP = 3; // finished pieces per network address per 30 days, so a second browser tab cannot restart the trial
 const PIECE_MARK = "[[PIECE_DONE]]";
 export function splitPieceMarker(text) {
@@ -65,7 +67,7 @@ export function splitPieceMarker(text) {
 }
 export function trialBlockText(lang) {
   const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_PRICE_LINE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
-  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- 8 conjuntos de anuncios al mes, cada uno con 3 variantes creativas de marca, un guion de video y el texto de la publicacion, mas publicacion en redes. Conjuntos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- hasta 8 imagenes (8 conjuntos de anuncios) al mes. Todo lo que Rosie crea para ti cuenta contra ese cupo mensual, y cuando se agota compras creditos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
   return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
 
@@ -120,7 +122,7 @@ async function emailTania(rec) {
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${h(k)}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">New Rosie demo lead -- video/ad/blog/slide content</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Name", rec.name)}${row("Business", rec.business)}${row("Phone", rec.phone)}${row("Email", rec.email)}${row("Wants", rec.wants)}${row("Note", rec.note)}${row("Received", new Date(rec.at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) + " PT")}</table>
-    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (8 ad sets/month, extras $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
+    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (up to 8 images/ad sets a month, then extra credits $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: `New Rosie demo lead: ${rec.business || rec.name}`, html, fromName: "WebSwan Rosie" });
     return !!(r && r.ok);
   } catch (e) { return false; }

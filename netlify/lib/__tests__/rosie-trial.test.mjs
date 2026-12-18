@@ -13,7 +13,8 @@ test("Rosie's price, allowance and credits are exactly what Tania and Clara sett
   assert.deepEqual(ROSIE_PRICING.extraPack, { count: 5, price: 99 });
   assert.equal(ROSIE_PRICING.trialPieces, 1, "the free trial is ONE piece, no more");
   assert.match(ROSIE_PRICE_LINE, /\$349\/month/);
-  assert.match(ROSIE_PRICE_LINE, /8 ad sets/);
+  assert.match(ROSIE_PRICE_LINE, /up to 8 images/);
+  assert.match(ROSIE_PRICE_LINE, /extra credits/);
   assert.match(ROSIE_PRICE_LINE, /\$25 each, or 5 for \$99/);
   assert.match(ROSIE_PRICE_LINE, /never expire/);
   assert.ok(!/299/.test(ROSIE_PRICE_LINE), "the discount floor is internal -- never shown to visitors");
