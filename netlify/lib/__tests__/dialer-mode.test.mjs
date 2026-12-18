@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { dialerModeFor } from "../dialer-mode.mjs";
-import { planActive, standingPlanDayActive } from "../dialer-plan.mjs";
+import { planActive, standingPlanDayActive, seasonalOff } from "../dialer-plan.mjs";
 
 test("dialerModeFor: Alek, Monica, Sebastien, George (retired Dec 7 2026) and rachelout are always off, regardless of silencedAgents", () => {
   for (const a of ["alek", "monica", "sebastien", "george", "rachelout"]) {
@@ -32,7 +32,8 @@ test("dialerModeFor: Rachel's INBOUND key (rachel) is never turned off by rachel
 
 test("dialerModeFor: Jenna's mode matches the real underlying campaign-plan state right now (George is retired -> always off)", () => {
   const scheduledToday = planActive() || standingPlanDayActive();
-  assert.equal(dialerModeFor("jenna", {}).mode, scheduledToday ? "scheduled" : "off");
+  // Dec 2026: Jenna is on a dated leave (SEASONAL_OFF) -- while it is active she is "off" whatever the plan says; the leave wins by design.
+  assert.equal(dialerModeFor("jenna", {}).mode, !seasonalOff("jenna") && scheduledToday ? "scheduled" : "off");
   assert.equal(dialerModeFor("george", {}).mode, "off");
 });
 
