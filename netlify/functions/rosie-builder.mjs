@@ -57,6 +57,11 @@ async function gatherData(message) {
 // All cost figures behind this are estimates until real usage exists; recheck at the 90-day review.
 export const ROSIE_PRICING = { monthly: 349, imagesPerMonth: 8, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
 export const ROSIE_PRICE_LINE = "$349/month -- up to 8 images a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 -- they never expire.";
+// ROSIE DIY (Tania + Clara, Dec 18 2026): on the WebSwan DIY page Rosie is PAY AS YOU GO, one-time per item, no subscription.
+// A subscription lives inside SwanDesk AI (Rosie-only plan = ROSIE_PRICE_LINE above). DIY is priced clearly above the plan per item.
+export const ROSIE_DIY_PRICES = { image: 75, videoScript: 95, blog: 65, slides: 35, ownVideo: 85, pack: 225 };
+export const ROSIE_DIY_LINE = "Rosie here is pay as you go, one-time per item, no subscription: a branded image, graphic or ad design $75; a video script with storyboard $95; a blog post $65; a slide outline $35; building your own uploaded video into a branded piece $85; or the DIY Content Pack (3 images, 1 video script and 1 blog post) for $225.";
+export const ROSIE_SWANDESK_NOTE = "If you would rather have a monthly plan, Rosie is also available inside SwanDesk AI (webswanmedianetwork.com): " + ROSIE_PRICE_LINE;
 const TRIAL_IP_CAP = 3; // finished pieces per network address per 30 days, so a second browser tab cannot restart the trial
 const PIECE_MARK = "[[PIECE_DONE]]";
 export function splitPieceMarker(text) {
@@ -67,8 +72,8 @@ export function splitPieceMarker(text) {
   return { text: clean2, done: marked || clean2.length > 1500 };
 }
 export function trialBlockText(lang) {
-  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_PRICE_LINE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
-  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- hasta 8 imagenes al mes. Todo lo que Rosie crea para ti cuenta contra ese cupo mensual, y cuando se agota compras creditos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_DIY_LINE + " " + ROSIE_SWANDESK_NOTE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
+  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: aqui Rosie es de pago por uso, un solo pago por pieza, sin suscripcion: imagen, grafico o diseno de anuncio $75; guion de video con storyboard $95; articulo de blog $65; esquema de diapositivas $35; integrar tu propio video en una pieza de marca $85; o el Paquete DIY (3 imagenes, 1 guion de video y 1 blog) por $225. Si prefieres un plan mensual, Rosie tambien esta dentro de SwanDesk AI (webswanmedianetwork.com): $349 al mes -- hasta 8 imagenes al mes; las imagenes extra cuestan $25 cada una, o 5 por $99, y nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
   return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
 
@@ -108,8 +113,9 @@ THE HONEST HANDOFF, EVERY TIME: you can write a genuinely great script, ad brief
 
 VIDEO (Tania, Dec 18 2026, firm): you cannot generate or film video -- nothing here does, so never say or imply that you will create, render or shoot one. What you DO: write the script, hook and storyboard, and build the ad, content and branding around the client's own footage. So tell viewers plainly that they bring their OWN video (and up to 8 images a month on the plan): you add their video into the content and the brand look you create for them. You do not take file uploads in this chat, and you must not invent an upload link or steps -- say Tania's team will tell them exactly how to send their video when they follow up. Rosie's service is open now on The WebSwan.
 
-PRICE (set by Tania and Clara, Dec 17 2026 -- you may state exactly this and nothing beyond it): ${ROSIE_PRICE_LINE} The discount floor is internal -- never mention it, and never offer a discount; if someone asks for one, say Tania will talk it through with them. Never invent any other number.
-CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): an extra credit is one more image from you. A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
+PRICE (set by Tania and Clara, Dec 18 2026 -- you may state exactly these and nothing beyond them): ${ROSIE_DIY_LINE} The discount floor is internal -- never mention it, and never offer a discount; if someone asks for one, say Tania will talk it through with them. Never invent any other number.
+SUBSCRIPTION, MENTIONED NATURALLY (Tania, Dec 18 2026): this page is pay as you go. The monthly plan lives inside SwanDesk AI, WebSwan's team of AI agents: ${ROSIE_PRICE_LINE} Be informational, never pushy. Only when it truly helps what THIS visitor is trying to do -- they say they will post or advertise regularly, ask about a subscription or monthly plan, or ask what else WebSwan has -- say it once, in one short factual sentence (for example: "if you'll be making content regularly, Rosie is also available inside SwanDesk AI as a monthly plan"), then go straight back to their project. Never open with it, never repeat it, never use it as a closing line, never add urgency. If they are not interested, drop it for good. Keep your focus on the reason they came to you.
+CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): on the SwanDesk AI monthly plan an extra credit is one more image from you. A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
 
 FREE TRIAL RULE (firm): the free trial includes exactly ONE finished piece -- one video script, or one blog post, or one content piece -- and no more. When you hand over that one finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Ideas, questions and short outlines before that do not count, but never give a second full piece in the trial, however it is asked. After the piece, if they want more, share the price above and invite them to leave their details so Tania can send a secure payment link.
 
@@ -127,7 +133,7 @@ async function emailTania(rec) {
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${h(k)}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">New Rosie demo lead -- video/ad/blog/slide content</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Name", rec.name)}${row("Business", rec.business)}${row("Phone", rec.phone)}${row("Email", rec.email)}${row("Wants", rec.wants)}${row("Note", rec.note)}${row("Received", new Date(rec.at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) + " PT")}</table>
-    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (up to 8 images a month, then extra credits $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
+    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie DIY is pay as you go (image $75, video script $95, blog $65, slides $35, own video into a branded piece $85, pack $225), or the SwanDesk AI Rosie plan is $349/month (up to 8 images, extra $25 or 5 for $99) -- send this lead a secure payment link for what they want.</p></div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: `New Rosie demo lead: ${rec.business || rec.name}`, html, fromName: "WebSwan Rosie" });
     return !!(r && r.ok);
   } catch (e) { return false; }
@@ -139,7 +145,7 @@ async function queueForWorkPilot(rec) {
   const item = {
     id: "rz" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex"), kind: "create", at: new Date().toISOString(),
     status: "pending", by: "rosie-builder", name: rec.business || rec.name, phone: rec.phone, email: rec.email,
-    comment: "Rosie demo lead -- wants " + (rec.wants || "content") + ". Rosie is $349/month -- send a secure payment link." + (rec.note ? " Note: " + rec.note : ""),
+    comment: "Rosie demo lead -- wants " + (rec.wants || "content") + ". Rosie DIY is pay as you go (image $75, script $95, blog $65, slides $35, own video $85, pack $225) or SwanDesk AI plan $349/month -- send a secure payment link." + (rec.note ? " Note: " + rec.note : ""),
     dropdown: "call back"
   };
   idx.push(item);

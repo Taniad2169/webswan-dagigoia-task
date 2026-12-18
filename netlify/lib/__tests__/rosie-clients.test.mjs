@@ -40,3 +40,16 @@ test("plan wording says 8 images (not ad sets) and the server wires the limit be
   const w = fs.readFileSync(new URL("../../../diy-starter/index.html", import.meta.url), "utf8");
   assert.match(w, /client: clientCode/);
 });
+
+import { ROSIE_DIY_PRICES, ROSIE_DIY_LINE, ROSIE_SWANDESK_NOTE, trialBlockText } from "../../functions/rosie-builder.mjs";
+test("Rosie DIY is pay as you go with Clara's prices, and the SwanDesk plan is a soft, informational mention", () => {
+  assert.deepEqual(ROSIE_DIY_PRICES, { image: 75, videoScript: 95, blog: 65, slides: 35, ownVideo: 85, pack: 225 });
+  for (const n of ["$75", "$95", "$65", "$35", "$85", "$225", "no subscription"]) assert.ok(ROSIE_DIY_LINE.includes(n), n);
+  assert.match(ROSIE_SWANDESK_NOTE, /SwanDesk AI/); assert.match(ROSIE_SWANDESK_NOTE, /\$349\/month/);
+  const t = trialBlockText("en");
+  assert.match(t, /\$75/); assert.match(t, /\$349/); assert.match(t, /Tania/); assert.ok(!/299/.test(t));
+  assert.match(trialBlockText("es"), /\$225/);
+  const src = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
+  assert.match(src, /SUBSCRIPTION, MENTIONED NATURALLY/);
+  assert.match(src, /never repeat it, never use it as a closing line, never add urgency/);
+});
