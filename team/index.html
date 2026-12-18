@@ -318,7 +318,7 @@ function drawMsgs() {
   const days = []; for (const m of list) { const d = dayKey(m.at); if (!days.length || days[days.length - 1].d !== d) days.push({ d, ms: [] }); days[days.length - 1].ms.push(m); }
   const lastDay = days.length ? days[days.length - 1].d : "";
   const selN = msgs.filter((m) => SEL[m.id]).length;
-  let h = `<div class="delbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px;font-size:13px"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="selAll" ${list.length && list.every((m) => SEL[m.id]) ? "checked" : ""}> Select all${q ? " shown" : ""}</label><button class="btn" id="delSel" ${selN ? "" : "disabled"} style="padding:5px 10px">🗑 Delete selected${selN ? " (" + selN + ")" : ""}</button><button class="btn" id="delAll" ${msgs.length ? "" : "disabled"} style="padding:5px 10px">🗑 Delete the whole conversation</button></div>`;
+  let h = `<div class="delbar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px;font-size:13px"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="selAll" ${list.length && list.every((m) => SEL[m.id]) ? "checked" : ""}> Select all${q ? " shown" : ""}</label><button class="btn" id="copyConv" ${msgs.length ? "" : "disabled"} style="padding:5px 10px">📋 ${selN ? "Copy selected (" + selN + ")" : "Copy the whole conversation"}</button><button class="btn" id="delSel" ${selN ? "" : "disabled"} style="padding:5px 10px">🗑 Delete selected${selN ? " (" + selN + ")" : ""}</button><button class="btn" id="delAll" ${msgs.length ? "" : "disabled"} style="padding:5px 10px">🗑 Delete the whole conversation</button></div>`;
   h += `<div class="find"><input id="findBox" type="search" placeholder="🔍 Search ${esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)}: a day (Monday, November 5), a word (task, calendar) or a client name" value="${esc(findQ)}"></div>`;
   for (const g of days) {
     const ok = cur + g.d, open = q || (ok in openDays ? openDays[ok] : (g.d === today || g.d === lastDay));
@@ -329,6 +329,13 @@ function drawMsgs() {
   if (!days.length) h += q ? `<p class="hint">Nothing matches "${esc(findQ)}".</p>` : `<p class="hint">No messages yet. Say hi to ${esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)}.</p>`;
   $("msgs").innerHTML = h;
   $("msgs").querySelectorAll("[data-sel]").forEach((c) => c.onchange = () => { if (c.checked) SEL[c.dataset.sel] = 1; else delete SEL[c.dataset.sel]; const n = msgs.filter((m) => SEL[m.id]).length, b = $("delSel"); b.disabled = !n; b.textContent = "🗑 Delete selected" + (n ? " (" + n + ")" : ""); });
+  // Tania, Dec 17 2026: copy a whole chat (or just the messages she ticked) in one click, to paste into an email or another agent.
+  $("copyConv").onclick = () => {
+    const pick = msgs.filter((m) => SEL[m.id]), src = pick.length ? pick : msgs;
+    const nm = ((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name;
+    const txt = "Conversation with " + nm + "\n\n" + src.map((m) => (m.role === "user" ? "Tania" : nm) + " (" + new Date(m.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "):\n" + m.text).join("\n\n");
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast("Copied " + src.length + " message" + (src.length === 1 ? "" : "s")), () => prompt("Copy the conversation:", txt));
+  };
   $("selAll").onchange = () => { list.forEach((m) => { if ($("selAll").checked) SEL[m.id] = 1; else delete SEL[m.id]; }); drawMsgs(); };
   $("delSel").onclick = async () => { const ids = msgs.filter((m) => SEL[m.id]).map((m) => m.id); if (!ids.length) return; const nm = ((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name;
     if (!confirm("Delete " + ids.length + " selected message" + (ids.length === 1 ? "" : "s") + " from your conversation with " + nm + "? " + nm + " will no longer remember them.")) return;
