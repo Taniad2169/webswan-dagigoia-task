@@ -7,6 +7,8 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { verifyOwner } from "../lib/auth.mjs";
 import { handlePing, handleQuizAction, blankState } from "../lib/game-tracker.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
+const LEDGER = { game_open: "puzzle_open", game_play: "puzzle_play", game_win: "puzzle_win", quiz_start: "quiz_start", quiz_done: "quiz_done" };
 
 const ORIGINS = ["https://taniad2169.github.io", "https://webswandigitalsolutions.com", "https://www.webswandigitalsolutions.com"];
 const cors = (o) => ({
@@ -49,6 +51,7 @@ export default async (req) => {
   }
   try {
     const r = await handlePing(b, Date.now(), io, () => Date.now().toString(36) + crypto.randomBytes(4).toString("hex").slice(0, 5));
+    if (r.body && r.body.counted && LEDGER[b.event]) await logActivity(LEDGER[b.event], null, b.game); // Dec 18 2026: per-day/hour ledger Dispatch and Sentinel read back
     return reply(r.status, r.body, o);
   } catch (e) { return reply(200, { ok: true, counted: false }, o); } // never show a visitor an error for a counter
 };

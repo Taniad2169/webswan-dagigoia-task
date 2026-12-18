@@ -18,6 +18,7 @@ import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { upsertRosieNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 
 // Real site/YouTube reading and live research (Tania, Dec 15 2026: "can she thoroughly search
 // their website can she search youtube can she go online and search") -- same functions Mariska,
@@ -235,6 +236,7 @@ export default async (req) => {
   session.updatedAt = new Date().toISOString();
   await store.setJSON(key, session);
 
+  if (!founder) await logActivity("rosie", sessionId); // Dec 18 2026: one count per visit
   // Dispatch visibility (Tania, Dec 15 2026): not public yet, so she still sees real interactions here.
   try {
     const ts = getStore({ name: "team", consistency: "strong" });

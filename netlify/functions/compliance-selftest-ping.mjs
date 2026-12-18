@@ -11,6 +11,7 @@
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { upsertAuditNote } from "../lib/sentinell-watch.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 
 const ORIGINS = ["https://taniad2169.github.io", "https://webswandigitalsolutions.com", "https://www.webswandigitalsolutions.com", "https://thewebswan.com", "https://www.thewebswan.com"];
 const cors = (o) => ({
@@ -51,6 +52,7 @@ export default async (req, context) => {
   // refreshes one note instead of making three, and re-testing tomorrow is a new one.
   try {
     const sid = "selftest-" + crypto.createHash("sha256").update(url + "|" + new Date().toISOString().slice(0, 10)).digest("hex").slice(0, 14);
+    await logActivity("audit_run", sid); // Dec 18 2026: one count per site per day, same rule as the note
     const ts = teamStore();
     const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
     const next = upsertAuditNote(chat, {

@@ -11,6 +11,7 @@
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { upsertRachelNote } from "../lib/sentinell-watch.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 
 const ORIGINS = [
   "https://taniad2169.github.io",
@@ -59,6 +60,7 @@ export default async (req, context) => {
     const sid = kind === "chat"
       ? "rachel-" + crypto.createHash("sha256").update(sidIn + "|" + new Date().toISOString().slice(0, 10)).digest("hex").slice(0, 14)
       : "rachel-book-" + crypto.randomBytes(8).toString("hex");
+    await logActivity("rachel", sid); // Dec 18 2026: chat = once per visitor per day, a booking always counts
     const ts = teamStore();
     const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
     const snap = kind === "booking"

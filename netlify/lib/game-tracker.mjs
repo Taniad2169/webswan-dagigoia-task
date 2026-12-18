@@ -7,7 +7,7 @@
 //
 // Pure functions only (no network), so every rule is testable. The Netlify function (game-ping.mjs) wires them to storage.
 
-export const EVENTS = ["game_open", "game_win", "quiz_start", "quiz_done"];
+export const EVENTS = ["game_open", "game_play", "game_win", "quiz_start", "quiz_done"];
 export const GAME_NAMES = { webswan: "WebSwan", swandesk: "SwanDesk AI", sentinel: "Sentinel DIY",
   // Dec 12 2026: the three pages in the WebSwan-Games repo now ping too. An id missing from this map is not just
   // unnamed -- cleanEvent DROPS a game_win for it entirely, so a new game is silent until it is listed here.
@@ -24,9 +24,9 @@ export function cleanEvent(b) {
   const event = String(b.event || "");
   if (!EVENTS.includes(event)) return null;
   const ev = { event };
-  if (event === "game_open" || event === "game_win") {
+  if (event === "game_open" || event === "game_play" || event === "game_win") {
     const g = String(b.game || "");
-    if (GAME_NAMES[g]) ev.game = g; else if (event === "game_win") return null;
+    if (GAME_NAMES[g]) ev.game = g; else if (event !== "game_open") return null; // Dec 18 2026: game_play (first letter click) joins game_win in needing a known game
   }
   if (event === "game_win") { const l = int(b.level, 1, 9); if (l) ev.level = l; }
   if (event === "quiz_done") {
@@ -39,8 +39,8 @@ export function cleanEvent(b) {
 
 export const dayKey = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 export const timeLabel = (ms) => new Date(ms).toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" }) + " PT";
-const blankDay = () => ({ pings: 0, game_open: 0, game_win: 0, quiz_start: 0, quiz_done: 0, scoreSum: 0, scoreTotal: 0, wins: {} });
-export const blankState = () => ({ total: { game_open: 0, game_win: 0, quiz_start: 0, quiz_done: 0 }, days: {}, last: null });
+const blankDay = () => ({ pings: 0, game_open: 0, game_play: 0, game_win: 0, quiz_start: 0, quiz_done: 0, scoreSum: 0, scoreTotal: 0, wins: {} });
+export const blankState = () => ({ total: { game_open: 0, game_play: 0, game_win: 0, quiz_start: 0, quiz_done: 0 }, days: {}, last: null });
 
 // Returns { state, counted }. Never mutates its input.
 export function applyEvent(state, ev, now) {
@@ -63,15 +63,16 @@ export function noticeText(state, now) {
   const wins = Object.keys(d.wins || {}).map((g) => GAME_NAMES[g] + " " + d.wins[g]).join(", ");
   const avg = d.quiz_done ? Math.round((d.scoreSum / Math.max(1, d.scoreTotal)) * 100) : null;
   const lines = ["📊 Game & quiz activity today (Pacific time)"];
-  lines.push("Puzzle game: " + plural(d.game_open, "person opened it", "people opened it") + ", " + plural(d.game_win, "puzzle solved", "puzzles solved") + (wins ? " (" + wins + ")" : "") + ".");
+  lines.push("Puzzle game: " + plural(d.game_open, "person opened it", "people opened it") + ", " + (d.game_play || 0) + " clicked letters, " + plural(d.game_win, "puzzle solved", "puzzles solved") + (wins ? " (" + wins + ")" : "") + ".");
   lines.push("Compliance quiz: " + d.quiz_start + " started, " + d.quiz_done + " finished" + (avg === null ? "" : ", average score " + avg + "%") + ".");
   let latest = "";
   if (L.event === "game_open") latest = "someone opened the puzzle game" + (L.game ? " (" + GAME_NAMES[L.game] + ")" : "");
+  else if (L.event === "game_play") latest = "someone started playing the puzzle" + (L.game ? " (" + GAME_NAMES[L.game] + ")" : "");
   else if (L.event === "game_win") latest = "someone solved a " + (GAME_NAMES[L.game] || "") + " puzzle";
   else if (L.event === "quiz_start") latest = "someone started the compliance quiz";
   else if (L.event === "quiz_done") latest = "someone finished the compliance quiz with " + L.score + " of " + L.total;
   if (latest) lines.push("Latest: " + latest + " at " + timeLabel(L.at || now) + ".");
-  lines.push("All time: " + t.game_open + " game opens, " + t.game_win + " solved, " + t.quiz_start + " quiz starts, " + t.quiz_done + " finished.");
+  lines.push("All time: " + t.game_open + " game opens, " + (t.game_play || 0) + " played, " + t.game_win + " solved, " + t.quiz_start + " quiz starts, " + t.quiz_done + " finished.");
   return lines.join("\n");
 }
 

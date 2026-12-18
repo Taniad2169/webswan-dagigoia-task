@@ -37,7 +37,7 @@ test("applyEvent: counts per event, per day, wins per game, quiz average; input 
   s = applyEvent(s, { event: "quiz_done", score: 8, total: 10 }, T0).state;
   s = applyEvent(s, { event: "quiz_done", score: 6, total: 10 }, T0).state;
   assert.equal(JSON.stringify(s0), frozen);
-  assert.deepEqual(s.total, { game_open: 1, game_win: 2, quiz_start: 1, quiz_done: 2 });
+  assert.deepEqual(s.total, { game_open: 1, game_play: 0, game_win: 2, quiz_start: 1, quiz_done: 2 });
   const d = s.days["2026-12-10"];
   assert.equal(d.game_win, 2); assert.deepEqual(d.wins, { webswan: 1, sentinel: 1 }); assert.equal(d.scoreSum, 14); assert.equal(d.scoreTotal, 20);
 });
@@ -68,10 +68,10 @@ test("noticeText: plain, today's numbers, latest play, all-time; no personal dat
   s = applyEvent(s, { event: "quiz_done", score: 9, total: 10 }, T0 + 60e3).state;
   const t = noticeText(s, T0 + 60e3);
   assert.match(t, /Game & quiz activity today/);
-  assert.match(t, /Puzzle game: 1 person opened it, 0 puzzles solved/);
+  assert.match(t, /Puzzle game: 1 person opened it, 0 clicked letters, 0 puzzles solved/);
   assert.match(t, /Compliance quiz: 1 started, 1 finished, average score 90%/);
   assert.match(t, /Latest: someone finished the compliance quiz with 9 of 10 at 9:01 AM PT/);
-  assert.match(t, /All time: 1 game opens, 0 solved, 1 quiz starts, 1 finished/);
+  assert.match(t, /All time: 1 game opens, 0 played, 0 solved, 1 quiz starts, 1 finished/);
   assert.ok(!/@|\d{3}-\d{3}/.test(t));
 });
 

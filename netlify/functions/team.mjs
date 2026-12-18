@@ -10,6 +10,7 @@ import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } f
 import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
 import { leadsBrief } from "../lib/call-data.mjs";
+import { readNumbers } from "../lib/activity-stats.mjs";
 import { planDialerAdds, planDialerSettings, dialerSummary } from "../lib/dispatch-dialer.mjs";
 import { cleanLinks, queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
@@ -833,6 +834,12 @@ Never invent a source that is not in the research above. If the research above c
       // Dispatch (Tania, Nov 24): her WorkPilot console -- same lead-brief and named-lead-website access as
       // Sebastien just above, minus his write queue and Needs Info cleanup (those stay his job). He's read-only
       // on leads: anything that needs a real profile or a write goes to Sebastien via the "TO SEBASTIEN:" relay.
+      // Tania, Dec 18 2026: "accurate numbers ... for each I need him to tell me sentinel this number, rosie this number, games this
+      // number, which day and time". Dispatch and Sentinel read the real per-day/per-hour ledger (lib/activity-stats.mjs) when asked.
+      if ((agent === "dispatch" || agent === "sentinel") && !b.roleplay && !b.voice && /\b(numbers?|how many|stats|statistics|analytics|visitors?|visits?|traffic|played|plays|clicked|interacted|interactions?|report on (the )?(games?|puzzle|quiz|rosie|rachel|sentinel))\b/i.test(text)) {
+        try { extra += "\n\nLIVE VISITOR NUMBERS (read just now from the real counters; report them exactly, label each one -- Sentinel, Rosie, Rachel, Games, Digital Solutions -- with today / last 7 days / last 90 days and the most recent day and time. Never round up or invent a number, and say plainly that counting started Dec 18 2026 for the sources that had no counter before):\n" + await within(readNumbers(), 6000, "visitor numbers"); }
+        catch (e) { extra += "\n\n(Could not read the visitor numbers right now: " + String(e.message || e).slice(0, 100) + ". Say so; do not guess any number.)"; }
+      }
       if (agent === "dispatch" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospects?|pipeline|client|clients|customer|note|notes|who is|find|lookup|look up)\b/i.test(text)) {
         try {
           const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");

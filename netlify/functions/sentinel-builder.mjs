@@ -22,6 +22,7 @@ import { sessionProgress } from "../lib/diy-session.mjs";
 import { ZEELY_DIY_BRIEF } from "../lib/zeely-ad-intelligence.mjs";
 import { sentinelInspectUrl, headlineFlags } from "../lib/sentinel.mjs";
 import { upsertWatch, upsertSessionNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 // Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel ran on DeepSeek until she said otherwise.
 // Tania, Dec 13 2026 (first message that day): "deepseek for all my agents except sentinel studio and sentinel diy
@@ -42,6 +43,7 @@ async function watch(ev, isFounder) {
 // The detailed per-visitor note (Tania, Dec 10 2026: "anyone that started a DIY with Sentinel or even talk to him ... with details").
 async function watchSession(session, sessionId, lang, isFounder) {
   if (isFounder) return;
+  await logActivity("sentinel", sessionId); // Dec 18 2026: one count per visit, once they have actually said something is handled by the caller
   try {
     const first = (session.messages || []).find((m) => m && m.role === "user");
     const snap = {

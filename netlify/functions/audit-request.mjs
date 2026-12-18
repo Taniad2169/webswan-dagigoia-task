@@ -6,6 +6,7 @@ import { verifyOwner } from "../lib/auth.mjs";
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { upsertAuditNote } from "../lib/sentinell-watch.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 
 const ORIGINS = ["https://taniad2169.github.io", "https://webswandigitalsolutions.com", "https://www.webswandigitalsolutions.com"];
 const TO = "thewebswann@gmail.com";
@@ -66,6 +67,7 @@ export default async (req) => {
   // web analysis etc". This form only ever emailed her, so a free audit request never lit Dispatch's green dot --
   // and it is the most complete lead of the lot (name, business, site, phone and email are all required above).
   // Never throws: a missed note must not fail the visitor's request, which is already saved by this point.
+  await logActivity("audit_request", rec.id); // Dec 18 2026
   try {
     const ts = getStore({ name: "team", consistency: "strong" });
     const chat = (await ts.get("chat-dispatch", { type: "json" })) || [];
