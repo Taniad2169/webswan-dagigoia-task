@@ -1527,6 +1527,13 @@
   };
 
   let voiceOn = true, lang = 'en', sessionId = '', started = false;
+  // A paying Rosie client opens the link Tania sent them (?rosie=RZ-XXXXXX); remember it so every chat counts against their plan.
+  let clientCode = '';
+  try {
+    const qc = (new URLSearchParams(location.search).get('rosie') || '').trim().toUpperCase();
+    if (/^RZ-[A-HJ-NP-Z2-9]{6}$/.test(qc)) { clientCode = qc; try { localStorage.setItem('rosie-client', qc); } catch (e) {} }
+    else { try { const sv = localStorage.getItem('rosie-client') || ''; if (/^RZ-[A-HJ-NP-Z2-9]{6}$/.test(sv)) clientCode = sv; } catch (e) {} }
+  } catch (e) {}
 
   function drawChips() {
     chips.innerHTML = '';
@@ -1577,7 +1584,7 @@
       const hdr = { 'Content-Type': 'application/json' };
       try { if (window.__isFounder && window._founderAuth) { const t = await window._founderAuth.token(); if (t) hdr['Authorization'] = 'Bearer ' + t; } } catch (e) {}
       const r = await fetch(API, { method: 'POST', headers: hdr,
-        body: JSON.stringify({ message: text, sessionId, lang }) });
+        body: JSON.stringify({ message: text, sessionId, lang, client: clientCode }) });
       const d = await r.json().catch(() => ({}));
       sessionId = d.sessionId || sessionId;
       if (d.blocked) leadBox.style.display = 'flex'; // the one free piece is used -- put the sign-up form in front of them

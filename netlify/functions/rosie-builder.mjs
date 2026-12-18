@@ -19,6 +19,7 @@ import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { upsertRosieNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
 import { logActivity } from "../lib/activity-stats.mjs";
+import { CLIENT_MONTHLY_IMAGES, newClientCode, cleanCode, imagesLeft, countPiece, limitBlockText, pausedText, rollPeriod } from "../lib/rosie-clients.mjs";
 
 // Real site/YouTube reading and live research (Tania, Dec 15 2026: "can she thoroughly search
 // their website can she search youtube can she go online and search") -- same functions Mariska,
@@ -48,14 +49,14 @@ async function gatherData(message) {
 }
 
 // ---- Rosie pricing + free trial (Tania and Clara, Dec 17 2026 -- Clara made the final call, quoted here) -------------------------
-// $349/month; up to 8 images (8 ad sets) a month -- Tania, Dec 18 2026: "$349/month up to 8 images, any creation goes by what they can
+// $349/month; up to 8 images a month -- Tania, Dec 18 2026: "$349/month up to 8 images, any creation goes by what they can
 // spend before they have to purchase extra credits". Everything Rosie creates counts against that monthly allowance; extra credits are
 // bought at $25 each or 5 for $99 (Clara's Dec 17 figures, unchanged), never expire and sit in their own pool (never a forced tier
 // upgrade); discount floor $299.
 // FREE TRIAL (Tania, Dec 17 2026): exactly ONE finished piece (one video script, blog post or content piece) -- no more.
 // All cost figures behind this are estimates until real usage exists; recheck at the 90-day review.
-export const ROSIE_PRICING = { monthly: 349, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
-export const ROSIE_PRICE_LINE = "$349/month -- up to 8 images (8 ad sets) a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 -- they never expire.";
+export const ROSIE_PRICING = { monthly: 349, imagesPerMonth: 8, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
+export const ROSIE_PRICE_LINE = "$349/month -- up to 8 images a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 -- they never expire.";
 const TRIAL_IP_CAP = 3; // finished pieces per network address per 30 days, so a second browser tab cannot restart the trial
 const PIECE_MARK = "[[PIECE_DONE]]";
 export function splitPieceMarker(text) {
@@ -67,10 +68,11 @@ export function splitPieceMarker(text) {
 }
 export function trialBlockText(lang) {
   const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_PRICE_LINE + " Leave your name and phone or email below and Tania will send you a secure payment link.";
-  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- hasta 8 imagenes (8 conjuntos de anuncios) al mes. Todo lo que Rosie crea para ti cuenta contra ese cupo mensual, y cuando se agota compras creditos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: $349 al mes -- hasta 8 imagenes al mes. Todo lo que Rosie crea para ti cuenta contra ese cupo mensual, y cuando se agota compras creditos extra: $25 cada uno, o 5 por $99 -- nunca vencen. Deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
   return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
 
+const clientStore = () => getStore({ name: "rosie-clients", consistency: "strong" });
 const chatStore = () => getStore({ name: "rosie-chat", consistency: "strong" });
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 const leadStore = () => getStore({ name: "rosie-leads", consistency: "strong" });
@@ -107,7 +109,7 @@ THE HONEST HANDOFF, EVERY TIME: you can write a genuinely great script, ad brief
 VIDEO (Tania, Dec 18 2026, firm): you cannot generate or film video -- nothing here does, so never say or imply that you will create, render or shoot one. What you DO: write the script, hook and storyboard, and build the ad, content and branding around the client's own footage. So tell viewers plainly that they bring their OWN video (and up to 8 images a month on the plan): you add their video into the content and the brand look you create for them. You do not take file uploads in this chat, and you must not invent an upload link or steps -- say Tania's team will tell them exactly how to send their video when they follow up. Rosie's service is open now on The WebSwan.
 
 PRICE (set by Tania and Clara, Dec 17 2026 -- you may state exactly this and nothing beyond it): ${ROSIE_PRICE_LINE} The discount floor is internal -- never mention it, and never offer a discount; if someone asks for one, say Tania will talk it through with them. Never invent any other number.
-CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): an extra credit is one more piece of content from you (one more image/ad set). A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
+CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): an extra credit is one more image from you. A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
 
 FREE TRIAL RULE (firm): the free trial includes exactly ONE finished piece -- one video script, or one blog post, or one content piece -- and no more. When you hand over that one finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Ideas, questions and short outlines before that do not count, but never give a second full piece in the trial, however it is asked. After the piece, if they want more, share the price above and invite them to leave their details so Tania can send a secure payment link.
 
@@ -125,7 +127,7 @@ async function emailTania(rec) {
     const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891">${h(k)}</td><td style="padding:4px 0"><b>${h(v)}</b></td></tr>` : "";
     const html = `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:560px"><h2 style="margin:0 0 8px">New Rosie demo lead -- video/ad/blog/slide content</h2>
     <table style="border-collapse:collapse;font-size:15px">${row("Name", rec.name)}${row("Business", rec.business)}${row("Phone", rec.phone)}${row("Email", rec.email)}${row("Wants", rec.wants)}${row("Note", rec.note)}${row("Received", new Date(rec.at).toLocaleString("en-US", { timeZone: "America/Los_Angeles" }) + " PT")}</table>
-    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (up to 8 images/ad sets a month, then extra credits $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
+    <p style="margin-top:14px;font-size:13px;color:#5f7891">Rosie is $349/month (up to 8 images a month, then extra credits $25 or 5 for $99) -- send this lead a secure payment link.</p></div>`;
     const r = await callScript(cal, secret, { action: "mail", to: TANIA_EMAIL, subject: `New Rosie demo lead: ${rec.business || rec.name}`, html, fromName: "WebSwan Rosie" });
     return !!(r && r.ok);
   } catch (e) { return false; }
@@ -160,6 +162,38 @@ export default async (req) => {
 
   // best-effort hygiene pass, same throttle pattern as Sentinel's (runs at most once/24h)
   try { await purgeOldSessions(store, { prefix: "sess/", days: 60, keepIf: (s) => !!s.leadQueued }); } catch (e) {}
+
+  // Paying clients (Tania, Dec 18 2026): only Tania (signed in) can create, top up, pause or list them.
+  if (/^client_/.test(String(b.action || ""))) {
+    try { await verifyOwner(req); } catch (e) { return reply(401, { error: "Only Tania can manage Rosie clients." }, origin); }
+    const cs = clientStore();
+    if (b.action === "client_create") {
+      const name = clean(b.name, 80), contact = clean(b.contact, 120);
+      if (!name) return reply(400, { error: "Add the client's name." }, origin);
+      let code = ""; for (let i = 0; i < 6 && !code; i++) { const c = newClientCode(); if (!(await cs.get("client/" + c, { type: "json" }))) code = c; }
+      if (!code) return reply(500, { error: "Could not make a code, try again." }, origin);
+      const rec = { code, name, contact, active: true, createdAt: Date.now(), periodStart: Date.now(), used: 0, credits: 0, pieces: 0 };
+      await cs.setJSON("client/" + code, rec);
+      return reply(200, { ok: true, client: rec, link: "https://taniad2169.github.io/webswan-dagigoia-task/diy-starter/?rosie=" + code }, origin);
+    }
+    const code = cleanCode(b.code);
+    if (b.action === "client_list") {
+      const out = []; const { blobs } = await cs.list({ prefix: "client/" });
+      for (const x of blobs.slice(0, 300)) { const r = await cs.get(x.key, { type: "json" }); if (r) { rollPeriod(r); out.push({ code: r.code, name: r.name, contact: r.contact, active: r.active !== false, used: r.used, credits: r.credits, left: imagesLeft(r), pieces: r.pieces || 0, blocked: r.blocked || 0 }); } }
+      return reply(200, { ok: true, clients: out }, origin);
+    }
+    const rec = code ? await cs.get("client/" + code, { type: "json" }) : null;
+    if (!rec) return reply(404, { error: "No Rosie client with that code." }, origin);
+    if (b.action === "client_credits") {
+      const add = Math.max(-50, Math.min(50, parseInt(b.add, 10) || 0));
+      if (!add) return reply(400, { error: "How many credits?" }, origin);
+      rec.credits = Math.max(0, (rec.credits || 0) + add);
+    } else if (b.action === "client_pause") { rec.active = false; }
+    else if (b.action === "client_resume") { rec.active = true; }
+    else return reply(400, { error: "Unknown client action." }, origin);
+    await cs.setJSON("client/" + code, rec);
+    return reply(200, { ok: true, client: { code: rec.code, name: rec.name, active: rec.active !== false, used: rec.used, credits: rec.credits, left: imagesLeft(rec) } }, origin);
+  }
 
   if (b.action === "lead") {
     const name = clean(b.name, 80), business = clean(b.business, 120), note = clean(b.note, 600), wants = clean(b.wants, 120);
@@ -206,7 +240,18 @@ export default async (req) => {
   const ipKey = ipRaw ? "trial-ip/" + crypto.createHash("sha256").update(ipRaw + "|rosie").digest("hex").slice(0, 24) : "";
   let ipRec = null;
   if (ipKey) { try { ipRec = (await store.get(ipKey, { type: "json" })) || { n: 0, at: Date.now() }; if (Date.now() - ipRec.at > 30 * 86400000) ipRec = { n: 0, at: Date.now() }; } catch (e) { ipRec = null; } }
-  const trialOver = !founder && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces || (ipRec && ipRec.n >= TRIAL_IP_CAP));
+  // A paying client (private code from Tania) is counted against the monthly 8 images, then credits, then blocked.
+  let client = null; const clientCode = founder ? "" : cleanCode(b.client);
+  if (clientCode) { try { client = (await clientStore().get("client/" + clientCode, { type: "json" })) || null; } catch (e) { client = null; } }
+  if (client && client.active === false) {
+    return reply(200, { reply: pausedText, sessionId, blocked: true }, origin);
+  }
+  if (client && imagesLeft(client) <= 0) {
+    client.blocked = (client.blocked || 0) + 1;
+    try { await clientStore().setJSON("client/" + clientCode, client); } catch (e) {}
+    return reply(200, { reply: limitBlockText(client, b.lang), sessionId, blocked: true, left: 0 }, origin);
+  }
+  const trialOver = !founder && !client && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces || (ipRec && ipRec.n >= TRIAL_IP_CAP));
   if (trialOver) {
     const blockText = trialBlockText(b.lang);
     session.blocked = (session.blocked || 0) + 1; session.updatedAt = new Date().toISOString();
@@ -232,7 +277,8 @@ export default async (req) => {
     const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM, turnMessages, 1200);
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
     const sp = splitPieceMarker(text); text = sp.text || text;
-    if (sp.done && !founder) { session.pieces = (session.pieces || 0) + 1; if (ipKey && ipRec) { ipRec.n += 1; try { await store.setJSON(ipKey, ipRec); } catch (e2) {} } }
+    if (sp.done && client) { countPiece(client); try { await clientStore().setJSON("client/" + clientCode, client); } catch (e2) { /* never lose the visitor's answer over a counter write */ } }
+    else if (sp.done && !founder) { session.pieces = (session.pieces || 0) + 1; if (ipKey && ipRec) { ipRec.n += 1; try { await store.setJSON(ipKey, ipRec); } catch (e2) {} } }
   } catch (e) {
     text = "I couldn't answer just now -- please try again in a moment.";
     await notifyMariskaOfHiccup("rosie", "Rosie", e && e.message);
@@ -253,5 +299,5 @@ export default async (req) => {
     if (next !== chat) await ts.setJSON("chat-dispatch", next);
   } catch (e) { /* a missed note must never fail the visitor's chat */ }
 
-  return reply(200, { reply: text, sessionId }, origin);
+  return reply(200, client ? { reply: text, sessionId, left: imagesLeft(client) } : { reply: text, sessionId }, origin);
 };

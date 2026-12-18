@@ -39,8 +39,10 @@ test("once the trial piece is used the visitor is blocked with the price, in Eng
 test("the gate runs BEFORE the AI is called, never blocks a signed-in founder, and counts only non-founder pieces", () => {
   const gate = src.indexOf("trialOver"), ai = src.indexOf("askAI(ROSIE_PROVIDER");
   assert.ok(gate > 0 && ai > gate, "block check must come before the AI call so a blocked visitor costs nothing");
-  assert.match(src, /!founder && !session\.paid && \(\(session\.pieces \|\| 0\) >= ROSIE_PRICING\.trialPieces/);
-  assert.match(src, /if \(sp\.done && !founder\)/);
+  // Dec 18 2026: a paying client (private code) is counted by the plan limit instead of the trial; a founder is never either.
+  assert.match(src, /!founder && !client && !session\.paid && \(\(session\.pieces \|\| 0\) >= ROSIE_PRICING\.trialPieces/);
+  assert.match(src, /const clientCode = founder \? "" : cleanCode\(b\.client\)/);
+  assert.match(src, /else if \(sp\.done && !founder\)/);
   assert.match(src, /TRIAL_IP_CAP/);
 });
 
