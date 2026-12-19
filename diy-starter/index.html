@@ -1473,7 +1473,11 @@
   #rz-ord-status { font-size:12.5px; font-weight:600; color:var(--navy); min-height:16px; margin-top:4px; }
   .rz-copy { display:inline-block; margin-top:6px; font:inherit; font-size:11px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:2px 9px; cursor:pointer; color:var(--navy); }
   #rosie-panel.rz-locked #rz-log, #rosie-panel.rz-locked #rz-log * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
-  #rosie-panel.rz-locked #rz-log { position:relative; background-image:var(--rz-wm); background-repeat:repeat; }
+  #rz-logwrap { position:relative; }
+  #rz-wm { display:none; position:absolute; inset:0; pointer-events:none; z-index:3; background:url(ws-watermark-tile.png) repeat; background-size:230px auto; }
+  #rosie-panel.rz-locked #rz-wm { display:block; }
+  #rz-wm-note { display:none; padding:6px 14px; font-size:11.5px; line-height:1.35; color:#0c3466; background:#eaf4ff; border-bottom:1px solid var(--line); }
+  #rosie-panel.rz-locked #rz-wm-note { display:block; }
   #rosie-panel.rz-away #rz-log { filter:blur(9px); }
   @media print { #rosie-panel.rz-locked { display:none !important; } }
   .rz-foot { padding:8px 14px 12px; font-size:10.5px; color:var(--muted); text-align:center; }
@@ -1509,10 +1513,11 @@
     <div id="rz-total"><span>Total</span><span id="rz-total-n">$0</span></div>
     <button type="button" id="rz-pay">Pay &amp; unlock my work</button>
     <button type="button" id="rz-dl" style="display:none">Download my work (.txt)</button>
-    <p id="rz-ord-note">Pick what you want, keep working with Rosie, and pay once at the end. Until you pay, your work can be viewed here only -- copy, download, print and screenshots are switched off. When your payment goes through it all unlocks.</p>
+    <p id="rz-ord-note">Pick what you want, keep working with Rosie, and pay once at the end. Until you pay, your work can be viewed here only -- copy, download and print are switched off, and the WebSwan logo and phone number sit over it. When your payment goes through it all unlocks and the watermark disappears.</p>
     <p id="rz-ord-status"></p>
   </div>
-  <div id="rz-log" role="log" aria-live="polite"></div>
+  <div id="rz-wm-note">Preview: the WebSwan logo and phone number appear over your work. They disappear as soon as your payment goes through.</div>
+  <div id="rz-logwrap"><div id="rz-log" role="log" aria-live="polite"></div><div id="rz-wm" aria-hidden="true"></div></div>
   <div id="rz-chips"></div>
   <div id="rz-lead">
     <p>Love what Rosie made? <b>$349/month</b> &mdash; up to 8 images (8 ad sets) a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 &mdash; they never expire. The free trial is one video, blog or content piece. Leave your info and Tania will send a secure payment link.</p>
@@ -1625,11 +1630,6 @@
   const isFounderNow = () => { try { return !!window.__isFounder; } catch (e) { return false; } };
   function setLocked(on) {
     panel.classList.toggle('rz-locked', on && !isFounderNow());
-    if (on) {
-      const sid = (sessionId || 'visitor').slice(-8);
-      const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='210' height='90'><text x='6' y='50' transform='rotate(-18 100 45)' font-family='Arial' font-size='13' fill='rgba(15,40,80,0.09)'>WebSwan Rosie " + sid + " - preview only</text></svg>";
-      panel.style.setProperty('--rz-wm', 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")');
-    }
   }
   function drawOrder(v) {
     const rows = $('rz-ord-rows'); rows.innerHTML = '';
@@ -1672,7 +1672,7 @@
   function unlockUi() {
     setLocked(false); panel.classList.remove('rz-away');
     log.querySelectorAll('.ln.rz').forEach((d) => decorate(d, d.firstChild ? d.firstChild.textContent : d.textContent));
-    $('rz-ord-note').textContent = 'Payment received -- thank you! Your work is unlocked: use Copy under any message, or download everything below.';
+    $('rz-ord-note').textContent = 'Payment received -- thank you! Your work is unlocked and the watermark is gone: use Copy under any message, or download everything below.';
   }
   cartBtn.addEventListener('click', () => { const open = orderBox.style.display !== 'block'; orderBox.style.display = open ? 'block' : 'none'; cartBtn.setAttribute('aria-expanded', String(open)); if (open) drawOrder(); });
   $('rz-pay').addEventListener('click', async () => {

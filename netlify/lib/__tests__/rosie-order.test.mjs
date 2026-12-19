@@ -37,3 +37,15 @@ test("widget: locked until paid, copy/print/screenshot deterrents, unlock + down
   const w = fs.readFileSync(new URL("../../../diy-starter/index.html", import.meta.url), "utf8");
   for (const m of [/rz-locked/, /'copy', 'cut', 'dragstart', 'selectstart', 'contextmenu'/, /PrintScreen/, /beforeprint/, /my-rosie-work\.txt/, /order_pay/, /order_check/, /rosiepaid/]) assert.match(w, m);
 });
+
+test("locked work carries the WebSwan logo + phone watermark over everything and says it disappears after payment", () => {
+  const w = fs.readFileSync(new URL("../../../diy-starter/index.html", import.meta.url), "utf8");
+  assert.match(w, /id="rz-wm"/); assert.match(w, /ws-watermark-tile\.png/);
+  assert.match(w, /#rosie-panel\.rz-locked #rz-wm \{ display:block; \}/);
+  assert.match(w, /disappear as soon as your payment goes through/);
+  assert.match(w, /the watermark is gone/);
+  const png = fs.readFileSync(new URL("../../../diy-starter/ws-watermark-tile.png", import.meta.url));
+  assert.equal(png.subarray(1, 4).toString(), "PNG"); assert.ok(png.length > 2000 && png.length < 200000);
+  const src = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
+  assert.match(src, /415 877 0687\) sits over it as a watermark -- the watermark disappears/);
+});
