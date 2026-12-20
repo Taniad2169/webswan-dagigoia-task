@@ -1546,10 +1546,10 @@
   const API = 'https://webswan-billing.netlify.app/.netlify/functions/rosie-builder';
 
   const GREETING = {
-    en: "Hi, I'm Rosie! Tell me about your business and I'll write you a real ad idea, a video script, or a blog post right now -- what would you like to see?",
-    es: "¡Hola, soy Rosie! Cuéntame de tu negocio y te escribo una idea de anuncio, un guión de video o un blog ahora mismo -- ¿qué te gustaría ver?",
-    ht: "Bonjou, mwen se Rosie! Pale m sou biznis ou a epi m ap ekri yon lide piblisite, yon script videyo, oswa yon blog kounye a -- kisa ou ta renmen wè?",
-    pt: "Oi, eu sou a Rosie! Me conte sobre o seu negócio e eu escrevo uma ideia de anúncio, um roteiro de vídeo ou um post agora mesmo -- o que você gostaria de ver?"
+    en: "Hi, I'm Rosie! Tell me about your business and I'll talk you through an ad idea, a video script or a blog post, then build the real thing for your order -- what would you like to see?",
+    es: "¡Hola, soy Rosie! Cuéntame de tu negocio y te ayudo con una idea de anuncio, un guión de video o un blog, y luego lo preparo para tu pedido -- ¿qué te gustaría ver?",
+    ht: "Bonjou, mwen se Rosie! Pale m sou biznis ou a epi m ap ede w ak yon lide piblisite, yon script videyo oswa yon blog, apre sa m prepare l pou kòmand ou a -- kisa ou ta renmen wè?",
+    pt: "Oi, eu sou a Rosie! Me conte sobre o seu negócio e eu te ajudo com uma ideia de anúncio, um roteiro de vídeo ou um post, e depois preparo tudo para o seu pedido -- o que você gostaria de ver?"
   };
   const CHIPS = {
     en: ["Write me an ad idea", "Write me a video script", "Write me a blog post", "I'm ready for pricing"],
@@ -1736,7 +1736,7 @@
         body: JSON.stringify({ message: text, sessionId, lang, client: clientCode }) });
       const d = await r.json().catch(() => ({}));
       sessionId = d.sessionId || sessionId; try { sessionStorage.setItem('rosie-sid', sessionId); } catch (e) {}
-      if (d.blocked) leadBox.style.display = 'flex'; // the one free piece is used -- put the sign-up form in front of them
+      if (d.blocked) leadBox.style.display = 'flex'; // a finished piece needs an order -- put the sign-up form in front of them
       const out = d.reply || d.error || "Sorry, I couldn't answer just now.";
       addLine('rz', out);
       say(out);

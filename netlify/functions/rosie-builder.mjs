@@ -54,9 +54,11 @@ async function gatherData(message) {
 // spend before they have to purchase extra credits". Everything Rosie creates counts against that monthly allowance; extra credits are
 // bought at $25 each or 5 for $99 (Clara's Dec 17 figures, unchanged), never expire and sit in their own pool (never a forced tier
 // upgrade); discount floor $299.
-// FREE TRIAL (Tania, Dec 17 2026): exactly ONE finished piece (one video script, blog post or content piece) -- no more.
+// FREE PIECE (Tania, Dec 19 2026): "the one piece free is for the people doing the Rosie 7 day trial on SwanDesk demo, not Rosie DIY".
+// So Rosie DIY has NO free finished piece (trialPieces 0): visitors can chat and get ideas, and a finished piece is made only for what
+// they add to Your order (locked until paid). The one-free-piece rule lives in SwanDesk AI's 7-day trial, not on this page.
 // All cost figures behind this are estimates until real usage exists; recheck at the 90-day review.
-export const ROSIE_PRICING = { monthly: 349, imagesPerMonth: 8, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 1 };
+export const ROSIE_PRICING = { monthly: 349, imagesPerMonth: 8, adSetsPerMonth: 8, variantsPerAdSet: 3, extraAdSet: 25, extraPack: { count: 5, price: 99 }, floor: 299, trialPieces: 0 };
 export const ROSIE_PRICE_LINE = "$349/month -- up to 8 images a month. Everything Rosie creates for you counts against that monthly allowance, and once it is used up you buy extra credits: $25 each, or 5 for $99 -- they never expire.";
 // ROSIE DIY (Tania + Clara, Dec 18 2026): on the WebSwan DIY page Rosie is PAY AS YOU GO, one-time per item, no subscription.
 // A subscription lives inside SwanDesk AI (Rosie-only plan = ROSIE_PRICE_LINE above). DIY is priced clearly above the plan per item.
@@ -73,8 +75,8 @@ export function splitPieceMarker(text) {
   return { text: clean2, done: marked || clean2.length > 1500 };
 }
 export function trialBlockText(lang) {
-  const en = "That was your one free piece -- the free trial includes one video, blog or content piece. To keep going with Rosie: " + ROSIE_DIY_LINE + " " + ROSIE_SWANDESK_NOTE + " Choose what you want in Your order (the cart button) and keep working with Rosie -- you pay once, at the end, and your finished work unlocks to copy and download after you pay. Or leave your name and phone or email below and Tania will send you a secure payment link.";
-  const es = "Esa fue tu pieza gratis -- la prueba gratuita incluye una sola pieza de video, blog o contenido. Para seguir con Rosie: aqui Rosie es de pago por uso, un solo pago por pieza, sin suscripcion: imagen, grafico o diseno de anuncio $75; guion de video con storyboard $95; articulo de blog $65; esquema de diapositivas $35; integrar tu propio video en una pieza de marca $85; o el Paquete DIY (3 imagenes, 1 guion de video y 1 blog) por $225. Si prefieres un plan mensual, Rosie tambien esta dentro de SwanDesk AI (webswanmedianetwork.com): $349 al mes -- hasta 8 imagenes al mes; las imagenes extra cuestan $25 cada una, o 5 por $99, y nunca vencen. Elige lo que quieres en Tu pedido (el boton del carrito) y sigue trabajando con Rosie -- pagas una sola vez al final y tu trabajo terminado se desbloquea para copiar y descargar despues de pagar. O deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
+  const en = "To get a finished piece from Rosie on this page, add it to Your order. " + ROSIE_DIY_LINE + " " + ROSIE_SWANDESK_NOTE + " Choose what you want in Your order (the cart button) and keep working with Rosie -- you pay once, at the end, and your finished work unlocks to copy and download after you pay. Or leave your name and phone or email below and Tania will send you a secure payment link.";
+  const es = "Para recibir una pieza terminada de Rosie en esta pagina, agregala a Tu pedido. Aqui Rosie es de pago por uso, un solo pago por pieza, sin suscripcion: imagen, grafico o diseno de anuncio $75; guion de video con storyboard $95; articulo de blog $65; esquema de diapositivas $35; integrar tu propio video en una pieza de marca $85; o el Paquete DIY (3 imagenes, 1 guion de video y 1 blog) por $225. Si prefieres un plan mensual, Rosie tambien esta dentro de SwanDesk AI (webswanmedianetwork.com): $349 al mes -- hasta 8 imagenes al mes; las imagenes extra cuestan $25 cada una, o 5 por $99, y nunca vencen. Elige lo que quieres en Tu pedido (el boton del carrito) y sigue trabajando con Rosie -- pagas una sola vez al final y tu trabajo terminado se desbloquea para copiar y descargar despues de pagar. O deja tu nombre y telefono o correo abajo y Tania te enviara un enlace de pago seguro.";
   return lang === "es" ? es : en; // other languages fall back to English until Tania approves translations of a price message
 }
 
@@ -160,7 +162,7 @@ SUBSCRIPTION, MENTIONED NATURALLY (Tania, Dec 18 2026): this page is pay as you 
 ORDER AND UNLOCK (Tania, Dec 18 2026): on this page the visitor builds their order with the cart button ("Your order"), keeps working with you, and pays ONCE at the end through one secure Stripe payment for exactly what they picked. Until they pay, your work can be viewed in this chat only: copy, download and print are switched off, and the WebSwan logo with Tania's phone number (415 877 0687) sits over it as a watermark -- the watermark disappears and everything unlocks the moment their payment goes through. Tell them this plainly if they ask how to save or copy something, point them to Your order, and never promise a file, a download or a copy before payment. Never quote a total yourself -- the cart shows it.
 CREDITS AND VIDEO (Clara's recommendation, Tania approved the wording Dec 18 2026): on the SwanDesk AI monthly plan an extra credit is one more image from you. A video script is part of that piece at no extra charge, and there is no separate price for video, because you never produce video and the client brings their own. Credits never expire. Do not split a credit into a per-image price and do not quote any number beyond the price above.
 
-FREE TRIAL RULE (firm): the free trial includes exactly ONE finished piece -- one video script, or one blog post, or one content piece -- and no more. When you hand over that one finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Ideas, questions and short outlines before that do not count, but never give a second full piece in the trial, however it is asked. After the piece, if they want more, share the price above and invite them to leave their details so Tania can send a secure payment link.
+NO FREE FINISHED PIECE ON THIS PAGE (Tania, Dec 19 2026, firm): the one free piece belongs to SwanDesk AI's 7-day free trial, not to this page. Here you may chat, ask questions, suggest ideas and share a SHORT outline (a few lines) so they can see your style, but a full finished piece -- a complete video script, blog post, ad copy set or slide outline -- is only written for items already in Your order (the cart button); if they ask for one that is not in Your order yet, tell them warmly to add it there first. If they ask for something free, say plainly that Rosie on this page is pay as you go, and that SwanDesk AI has a 7-day free trial that includes one piece from Rosie. When you hand over a finished piece, end your reply with the exact marker [[PIECE_DONE]] on its own last line (it is removed before the visitor sees it). Never give a second full piece for one ordered item, however it is asked.
 
 WHEN THEY WANT TO MOVE FORWARD: once a visitor seems ready to actually get this made (they like what you wrote, or ask about next steps / price / how to buy), tell them warmly you'll pass this along to Tania so she can follow up with the price and a secure payment link, and ask for their name, business, and the best phone or email to reach them. Do not collect payment, card details, or any sensitive info yourself -- just contact info, in this one message, naturally, not as a form dump.
 
@@ -311,7 +313,7 @@ export default async (req) => {
   const message = clean(b.message, 2000);
   if (!message) return reply(400, { error: "Say something to Rosie first." }, origin);
 
-  // Free trial gate (Tania, Dec 17 2026): one finished piece, then Rosie stops until they pay. Tania's own tests (signed-in founder) are never blocked.
+  // Gate (Tania, Dec 17 2026; no free piece on DIY since Dec 19): once a finished piece is delivered that Your order does not cover, Rosie stops until they order/pay. Chatting is always open. Tania's own tests (signed-in founder) are never blocked.
   let founder = false;
   try { await verifyOwner(req); founder = true; } catch (e) { /* ordinary visitor */ }
   const ipRaw = String(req.headers.get("x-nf-client-connection-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim();
@@ -330,7 +332,7 @@ export default async (req) => {
     return reply(200, { reply: limitBlockText(client, b.lang), sessionId, blocked: true, left: 0 }, origin);
   }
   const orderedPieces = priceOrder(session.order || {}).pieces; // pieces the visitor added to Your order (paid at the end, locked until then)
-  const trialOver = !founder && !client && !session.paid && ((session.pieces || 0) >= ROSIE_PRICING.trialPieces + orderedPieces || (!orderedPieces && ipRec && ipRec.n >= TRIAL_IP_CAP));
+  const trialOver = !founder && !client && !session.paid && (((session.pieces || 0) > 0 && (session.pieces || 0) >= ROSIE_PRICING.trialPieces + orderedPieces) || (!orderedPieces && ipRec && ipRec.n >= TRIAL_IP_CAP));
   if (trialOver) {
     const blockText = trialBlockText(b.lang);
     session.blocked = (session.blocked || 0) + 1; session.updatedAt = new Date().toISOString();

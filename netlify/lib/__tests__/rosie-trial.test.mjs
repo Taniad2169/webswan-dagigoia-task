@@ -11,7 +11,7 @@ test("Rosie's price, allowance and credits are exactly what Tania and Clara sett
   assert.equal(ROSIE_PRICING.variantsPerAdSet, 3);
   assert.equal(ROSIE_PRICING.extraAdSet, 25);
   assert.deepEqual(ROSIE_PRICING.extraPack, { count: 5, price: 99 });
-  assert.equal(ROSIE_PRICING.trialPieces, 1, "the free trial is ONE piece, no more");
+  assert.equal(ROSIE_PRICING.trialPieces, 0, "Rosie DIY has NO free finished piece (Tania, Dec 19 2026) -- the one free piece is SwanDesk AI's 7-day trial");
   assert.match(ROSIE_PRICE_LINE, /\$349\/month/);
   assert.match(ROSIE_PRICE_LINE, /up to 8 images/);
   assert.match(ROSIE_PRICE_LINE, /extra credits/);
@@ -33,14 +33,15 @@ test("once the trial piece is used the visitor is blocked with the price, in Eng
     assert.match(t, /\$349/); assert.match(t, /\$25/); assert.match(t, /\$99/);
     assert.match(t, /Tania/);
   }
-  assert.match(trialBlockText("en"), /one free piece/);
+  assert.match(trialBlockText("en"), /add it to Your order/);
+  assert.doesNotMatch(trialBlockText("en"), /free piece/i, "DIY must never promise a free piece");
 });
 
 test("the gate runs BEFORE the AI is called, never blocks a signed-in founder, and counts only non-founder pieces", () => {
   const gate = src.indexOf("trialOver"), ai = src.indexOf("askAI(ROSIE_PROVIDER");
   assert.ok(gate > 0 && ai > gate, "block check must come before the AI call so a blocked visitor costs nothing");
   // Dec 18 2026: a paying client (private code) is counted by the plan limit instead of the trial; a founder is never either.
-  assert.match(src, /!founder && !client && !session\.paid && \(\(session\.pieces \|\| 0\) >= ROSIE_PRICING\.trialPieces/);
+  assert.match(src, /!founder && !client && !session\.paid && \(\(\(session\.pieces \|\| 0\) > 0 && \(session\.pieces \|\| 0\) >= ROSIE_PRICING\.trialPieces/);
   assert.match(src, /const clientCode = founder \? "" : cleanCode\(b\.client\)/);
   assert.match(src, /else if \(sp\.done && !founder\)/);
   assert.match(src, /TRIAL_IP_CAP/);
@@ -48,7 +49,7 @@ test("the gate runs BEFORE the AI is called, never blocks a signed-in founder, a
 
 test("Rosie's prompt states the real price and the one-piece rule, and no longer says the price is unknown", () => {
   assert.ok(!/you do not know a price yet/.test(src));
-  assert.match(src, /FREE TRIAL RULE \(firm\)/);
+  assert.match(src, /NO FREE FINISHED PIECE ON THIS PAGE/);
   assert.match(src, /never mention it, and never offer a discount/);
 });
 
