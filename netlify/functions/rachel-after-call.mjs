@@ -7,6 +7,7 @@ import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
 import { validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { recordPromptVersion } from "../lib/prompt-history.mjs";
+import { addMessages } from "../lib/team.mjs";
 
 // Tania, Nov 14: pulled off 24/7 to cut Netlify credit burn — we're not a plumber, nothing needs round-the-clock
 // monitoring yet. Rachel's own cutoff is 6pm Eastern (stricter than the rest of the team's 8pm), Mon-Fri, no weekends.
@@ -293,11 +294,18 @@ export default async () => {
     done.add(id);
     const t = c.telephony_params || {};
     const said = (Array.isArray(c.transcript) ? c.transcript : []).filter((x) => x.role === "user" && x.text).map((x) => x.text).join(" ");
-    if (!said.trim()) continue; // nobody spoke
     const start = c.start_time ? new Date(c.start_time) : new Date(), end = c.end_time ? new Date(c.end_time) : start;
     const mins = Math.max(1, Math.ceil((end - start) / 60000));
     const when = start.toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" }) + " PT";
     const summary = String(c.summary || "").trim() || "No summary was generated for this call.";
+    // Tania, Dec 19 2026: "make sure Rachel relate any any ANY call she answers to Mariska" -- so EVERY call Rachel answered
+    // leaves one line in Mariska's chat (the green dot), whether or not the caller said anything and whether or not the email
+    // below goes out. `done` (above) already guarantees one line per call. Never blocks the email: a failure here is ignored.
+    try {
+      const flag = isTaniaMessage(c.transcript, summary) ? " ⚠️ MESSAGE FOR TANIA: they asked for you and need a call back." : "";
+      await addMessages("mariska", [{ role: "user", kind: "handoff", from: "rachel", text: "📨 From Rachel (automatic): I answered a call from " + pretty(t.from) + " on " + when + " (" + mins + " min)." + flag + " " + (said.trim() ? summary.slice(0, 600) : "Nobody spoke on this call.") }]);
+    } catch (e) { /* the email and Voice Studio's call records still have it */ }
+    if (!said.trim()) continue; // nobody spoke: no email, but Mariska was already told above
     const lines = (Array.isArray(c.transcript) ? c.transcript : []).filter((x) => x.text && x.role !== "system").map((x) => (x.role === "user" ? "Caller: " : "Rachel: ") + x.text).join("\n").slice(0, 6000);
     // Tania, Dec 7 2026: Rachel never transfers to Tania -- she takes a message. Flag those calls loudly so the message is not missed.
     const forTania = isTaniaMessage(c.transcript, summary);

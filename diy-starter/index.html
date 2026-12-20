@@ -1754,15 +1754,11 @@
     if (v) sendMsg(v);
   });
 
-  // Tania, Dec 15 2026: "we are not ready to have her to the public yet with no price" --
-  // Rosie stays hidden from ordinary visitors. She shows only for Tania herself (the same
-  // founder sign-in already on this page for Sentinel) or anyone she sends a private preview
-  // link to (?rosiepreview=1), so she, Clara and Gips can test her before tomorrow's pricing call.
+  // Tania, Dec 19 2026: "LAUNCH HER PLEASE RIGHT NOW ... MAKE HER VISIBLE ON THE DIY LINK" -- Rosie is public now.
+  // (Dec 15 she was hidden from ordinary visitors until pricing was set; pricing, the one free piece, the order cart,
+  // the locked-until-paid watermark and the client limits are all in place.) Kept as a function so the same call sites work.
   function maybeRevealRosie() {
-    try {
-      const preview = new URLSearchParams(location.search).get('rosiepreview') === '1';
-      if (preview || window.__isFounder) launch.hidden = false;
-    } catch (e) {}
+    try { launch.hidden = false; } catch (e) {}
   }
   maybeRevealRosie();
   window.addEventListener('founderauth', maybeRevealRosie);
