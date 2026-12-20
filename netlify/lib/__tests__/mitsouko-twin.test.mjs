@@ -41,3 +41,13 @@ test("scene scripts are labeled so the Send to Video Maker button can cut them, 
 test("Rosie's shop stays out of Mitsouko: no cart, watermark, trial gate or prices copied in", () => {
   assert.ok(!/\$349|\$75|watermark|Your order|PIECE_DONE/.test(brain));
 });
+
+test("the only free offer is the SwanDesk AI 7-day trial with one Rosie piece; no 'free demo' promises", () => {
+  assert.match(brain, /THE ONLY FREE OFFER/);
+  assert.match(brain, /NO free website demo, free audit, free design/);
+  assert.match(brain, /SwanDesk AI 7-day free trial/);
+  assert.match(brain, /Rosie creates ONE design\/piece/);
+  assert.match(brain, /all the agents, or just one of them, or two/);
+  assert.match(brain, /never quote a price or a package that was not given to you/);
+  assert.match(brain, /Try SwanDesk AI free for 7 days/);
+});
