@@ -59,7 +59,7 @@ export async function scheduleAssignment({ agents, runAt, task }) {
   return id;
 }
 // "2026-11-17 09:00" (Pacific wall-clock) -> the correct UTC instant, without a timezone library.
-function ptToUtc(dateStr, timeStr) {
+export function ptToUtc(dateStr, timeStr) {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
   if (isNaN(guess)) return null;
   const asPT = new Date(guess.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
