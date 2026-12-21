@@ -4,6 +4,7 @@ import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
 import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { DISPATCH_JOB_SEARCH_BRIEF } from "./job-search-knowledge.mjs";
+import { DISPATCH_LOAN_FINDER_BRIEF, DISPATCH_PROSPECT_SIGNALS_BRIEF } from "./funding-and-prospecting-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
@@ -2025,6 +2026,11 @@ AGENTS.sentinel.system += COMPLIANCE_METHOD_BRIEF;
 
 // Tania, Dec 20 2026: Dispatch runs any job search she sends him (Perplexity is his engine) -- method from the Jobright page source she pasted.
 AGENTS.dispatch.system += DISPATCH_JOB_SEARCH_BRIEF;
+
+// Tania, Dec 2026: Dispatch finds loans for any situation (emergency, business, personal, bad or no credit) and finds clients who need her services by
+// signals (method from the Nav, Lendio, Boundless AI, Uplyft, Clay, BuiltWith, Harmonic and Signal page sources she pasted). Dispatch only.
+AGENTS.dispatch.system += DISPATCH_LOAN_FINDER_BRIEF;
+AGENTS.dispatch.system += DISPATCH_PROSPECT_SIGNALS_BRIEF;
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
