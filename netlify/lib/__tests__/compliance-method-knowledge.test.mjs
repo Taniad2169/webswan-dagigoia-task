@@ -41,10 +41,16 @@ test("Sentinel DIY carries the customer-safe compliance-check section, with no v
   assert.ok(!/comp ?ai|trycomp/i.test(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE));
   assert.match(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE, /Never say a site is "HIPAA certified,"/);
 });
-test("Dispatch alone carries the job-search method (license keywords, honest match, no auto-apply)", () => {
+test("Dispatch alone carries the job-search method (license keywords, honest match, resumes, apply-on-command with no invented facts)", () => {
   assert.ok(AGENTS.dispatch.system.includes("JOB SEARCH, WHEN TANIA"));
   for (const k of ["linda", "sentinel", "mariska", "rosie"]) if (AGENTS[k]) assert.ok(!AGENTS[k].system.includes("JOB SEARCH, WHEN TANIA"), k);
   assert.match(DISPATCH_JOB_SEARCH_BRIEF, /LICENSE AND CERTIFICATION KEYWORDS, EXACT/);
-  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /You do NOT apply for anyone/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /ASK FIRST, THEN BRING THE BEST/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /C-10/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /WRITE OUTSTANDING, PUNCHY RESUMES/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /APPLYING, WHEN TANIA TELLS YOU TO/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /never write that it was submitted unless/); // never claims a submit that did not happen
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /Do not create accounts, type passwords/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /NEVER INVENT/);
   assert.ok(!/3,000,000|8,000,000/.test(DISPATCH_JOB_SEARCH_BRIEF.replace(/none of its marketing numbers[^.]*\./, "")), "their numbers are not ours");
 });
