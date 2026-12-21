@@ -56,3 +56,12 @@ test("he writes emails, texts and letters for Aleksander, never pretends to see 
     "never invent facts, dates, amounts or promises for him",
   ]) assert.ok(t.includes(k), "missing: " + k);
 });
+
+test("his brain can cook: international recipes, allergy-safe, food safety, no invented nutrition", () => {
+  assert.match(ALEK_ASSISTANT_SYSTEM, /COOKING: RECIPES FROM ANYWHERE IN THE WORLD/);
+  assert.match(ALEK_ASSISTANT_SYSTEM, /any cuisine/);
+  assert.match(ALEK_ASSISTANT_SYSTEM, /Never guess an allergy/);
+  assert.match(ALEK_ASSISTANT_SYSTEM, /165 F/);
+  assert.match(ALEK_ASSISTANT_SYSTEM, /Do not invent calorie or nutrition numbers/);
+  assert.doesNotMatch(ALEK_ASSISTANT_SYSTEM, /DishGen/i);
+});
