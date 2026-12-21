@@ -25,3 +25,20 @@ test("he keeps what Tania asked for: job search, resumes, loans, plans and free 
 test("it is a library only: it is not an agent in Tania's office", () => {
   assert.ok(!Object.values(AGENTS).some((a) => a.system && a.system.includes("You are Aleksander's Assistant")));
 });
+
+test("electrician exam prep and on-the-job safety are in his brain, safety first, never 'it is safe'", () => {
+  const t = ALEK_ASSISTANT_SYSTEM;
+  for (const k of [
+    "ELECTRICIAN: STATE EXAM PREP AND STAYING SAFE ON THE JOB",
+    "Never assume an edition",
+    "Treat every conductor and part as live until you have proved it dead yourself",
+    "Lockout and tagout",
+    "Test the meter on a known live source first",
+    "stopping to ask is the professional move",
+    "authority having jurisdiction",
+    "call 911",
+    "You never tell him a live task is safe",
+    "confirm them in his own book",
+  ]) assert.ok(t.includes(k), "missing: " + k);
+  assert.ok(!/\bC-10\b/.test(t), "no state-specific license assumed");
+});
