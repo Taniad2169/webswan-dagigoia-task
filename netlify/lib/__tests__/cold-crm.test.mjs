@@ -117,3 +117,14 @@ test("Tatiana: the name means the new email-outreach agent, the retired Tatiana 
   assert.ok(fs.existsSync(new URL("../../../team/img/tatiana-email.gif", import.meta.url)));
   assert.ok(fs.existsSync(new URL("../../../team/img/tatiana.jpg", import.meta.url)), "the retired agent's own picture is untouched");
 });
+
+test("no agent sells or points to a social-media Tatiana any more: Mitsouko (the swans) and Rosie (SwanDesk AI) carry that work", async () => {
+  const cs = fs.readFileSync(new URL("../call-scripts.mjs", import.meta.url), "utf8");
+  assert.ok(!/Tatiana \(social media\)/.test(cs), "the SwanDesk price line must not name Tatiana");
+  assert.ok(cs.includes("Rosie (ads, video and social content) from 349/mo"));
+  const { actionsHelp } = await import("../agent-actions.mjs");
+  const help = actionsHelp("eva");
+  assert.ok(!/a post from Tatiana/.test(help) && /a post or video from Mitsouko/.test(help) && /an email campaign from Tatiana/.test(help));
+  assert.match(AGENTS.campaign.system, /Mitsouko makes content for the swans/);
+  assert.ok(!/SwanDesk AI's social-media persona/.test(AGENTS.campaign.system));
+});
