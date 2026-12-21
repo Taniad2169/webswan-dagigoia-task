@@ -5,6 +5,7 @@ import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
 import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { DISPATCH_JOB_SEARCH_BRIEF } from "./job-search-knowledge.mjs";
 import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
+import { DISPATCH_SEARCH_LISTENING_BRIEF } from "./search-listening-knowledge.mjs";
 import { DISPATCH_LOAN_FINDER_BRIEF, DISPATCH_PROSPECT_SIGNALS_BRIEF, DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF } from "./funding-and-prospecting-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
@@ -2035,6 +2036,7 @@ AGENTS.dispatch.system += DISPATCH_JOB_SEARCH_BRIEF;
 AGENTS.dispatch.system += DISPATCH_LOAN_FINDER_BRIEF;
 AGENTS.dispatch.system += DISPATCH_PROSPECT_SIGNALS_BRIEF;
 AGENTS.dispatch.system += DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF;
+AGENTS.dispatch.system += DISPATCH_SEARCH_LISTENING_BRIEF;
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
