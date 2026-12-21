@@ -89,3 +89,10 @@ test("brain: meal cards, fasting/log awareness, and text drafts addressed from h
   assert.match(S, /do not ask for or invent a phone number/);
   assert.doesNotMatch(S, /\b\d{3}[- .]?\d{3}[- .]?\d{4}\b/, "no phone numbers in his brain");
 });
+
+test("brain: picture and GIF cards, with honest limits", () => {
+  const S = ALEK_ASSISTANT_SYSTEM;
+  assert.match(S, /===GRAPHIC picture===/); assert.match(S, /===GRAPHIC gif===/);
+  assert.match(S, /banner \(a blinking banner/); assert.match(S, /lipsync/); assert.match(S, /not a realistic voice match/);
+  assert.match(S, /cannot make video/);
+});
