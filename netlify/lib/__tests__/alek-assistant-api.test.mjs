@@ -170,3 +170,10 @@ test("phone book: Tania can fill Alek's in, nobody else can; names reach the AI,
   const sys = asked[asked.length - 1].system;
   assert.match(sys, /PEOPLE IN HIS PHONE BOOK[^\n]*Mom \(Tania\); Foreman Mike/); assert.ok(!/\+1415877|4158770687|925-?555/.test(sys), "no numbers go to the AI");
 });
+
+test("phone book holds a real address book (60 people) and no more", async () => {
+  mem.clear(); mem.set("job-key", "k"); who = "alekreid45@gmail.com";
+  const many = Array.from({ length: 80 }, (_, i) => ({ name: "Person " + i, phone: "415555" + String(1000 + i) }));
+  const r = await call({ action: "contacts_set", contacts: many });
+  assert.equal(r.status, 200); assert.equal(r.contacts.length, 60); assert.equal(r.contacts[59].name, "Person 59");
+});

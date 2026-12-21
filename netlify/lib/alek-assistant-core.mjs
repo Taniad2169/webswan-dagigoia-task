@@ -17,7 +17,7 @@
 
 export const ALEK_EMAIL = "alekreid45@gmail.com";
 export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20, chats: 60, titleChars: 60,
-  images: 3, imageChars: 900000, docChars: 14000, imagesPerDay: 20, contacts: 12, healthChars: 60000 };
+  images: 3, imageChars: 900000, docChars: 14000, imagesPerDay: 20, contacts: 60, healthChars: 60000 };
 
 const em = (email) => String(email).toLowerCase();
 export const userTurnPrefix = (email) => "t:" + em(email) + ":";
