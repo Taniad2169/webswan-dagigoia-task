@@ -77,3 +77,18 @@ test("a free mailbox is never treated as the lead's website; a business address 
   assert.equal(site("look at drsmith@gmail.com"), undefined);
   assert.equal(site("look at dr.lee@leedental.com"), "leedental.com");
 });
+
+test("the Task menu and How to use panel exist on Dispatch's chat, and Dispatch knows every starter the menu writes", () => {
+  const page = fs.readFileSync(new URL("../../../team/index.html", import.meta.url), "utf8");
+  assert.ok(page.includes('if (k === "dispatch") dispatchBar();'), "the bar must be wired for Dispatch only");
+  assert.ok(page.includes('id="taskSel"') && page.includes('id="howBtn"') && page.includes("function howPanel()"));
+  assert.ok(/max-width:100%;min-width:0/.test(page), "the select must not push the phone layout wider than the screen");
+  const starters = [...page.matchAll(/\["[^"]+", "(TASK: [A-Z ]+?)\\n/g)].map((m) => m[1]);
+  assert.equal(starters.length, 7, "seven task starters: " + starters.join(", "));
+  const brief = AGENTS.dispatch.system;
+  for (const st of starters) assert.ok(brief.includes(st), "Dispatch does not know the starter " + st);
+  for (const k of ["THE TASK MENU IN YOUR CHAT", "ONE short round", "you do not edit the file yourself", "Never say you edited, made or sent a file you did not"]) assert.ok(brief.includes(k), "missing: " + k);
+  assert.ok(!AGENTS.campaign.system.includes("THE TASK MENU IN YOUR CHAT"));
+  // the panel never promises what Dispatch cannot do
+  assert.ok(page.includes("never says he edited a file he did not") && page.includes("He never sends an email"));
+});

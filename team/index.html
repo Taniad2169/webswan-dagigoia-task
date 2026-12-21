@@ -368,6 +368,50 @@ const TOOLS = {
   mariska: [["🎵 Session music", () => musicPanel()], ["📺 Open YouTube", () => window.open("https://www.youtube.com/", "_blank")], ["🗺️ Open Google Maps", () => window.open("https://www.google.com/maps", "_blank")]]
 };
 
+// --- Dispatch's Task menu and "How to use" panel (Tania, Dec 21 2026: "a button that opens a modal or side panel that gives
+// instruction on how to use dispatch ... and one button with a drop down menu ... the button name would be Task, like we have
+// tools"). Picking a task only fills the chat box with a starter (it never sends anything); Tania fills in the lines and sends.
+// Dispatch's own instructions (netlify/lib/outreach-knowledge.mjs, section G) tell him how to read each "TASK:" starter.
+const DTASKS = {
+  prompt: ["✍️ Prompt (image, video, storyboard, phone agent)", "TASK: PROMPT\nWhat is the prompt for (image, video, storyboard, phone agent, email)?\nWhy I need it and who it is for:\nMust include / must avoid (words on screen, audio, tone):\n"],
+  script: ["📞 Script (cold call, gatekeeper, voicemail)", "TASK: SCRIPT\nKind of script (cold call, gatekeeper, voicemail, follow-up):\nWho it is for (website or practice name):\nThe goal of the call:\n"],
+  email: ["✉️ Email draft (inspect a site, write it)", "TASK: EMAIL DRAFT\nWebsite or business email to inspect:\nSocial links (optional):\nOffer (compliance, advertising, redesign, Sentinel DIY, Rosie DIY, SwanDesk AI):\nState:\n"],
+  inspect: ["🔎 Inspect a lead (website, email, social)", "TASK: INSPECT A LEAD\nWebsite, business email or social links:\nWhat I want to know (fit, best offer, what to say):\n"],
+  plan: ["🗓 Campaign plan", "TASK: CAMPAIGN PLAN\nWho it is for (segment, state):\nThe offer:\nMy goal:\n"],
+  image: ["🎨 Create image (Jimmy makes it)", "TASK: CREATE IMAGE\nWhat the picture is of:\nWhere it will be used (post, ad, website; square, story or wide):\nWords that must appear in it:\n"],
+  edit: ["🖼 Edit a picture (attach it first)", "TASK: EDIT A PICTURE\n(attach the picture with the paperclip first)\nWhat to change:\n"]
+};
+function dispatchBar() {
+  $("tools").insertAdjacentHTML("beforeend", '<select class="btn" id="taskSel" aria-label="Start a task" style="max-width:100%;min-width:0;width:170px;text-overflow:ellipsis"><option value="">➕ Task…</option>' + Object.keys(DTASKS).map((t) => '<option value="' + t + '">' + esc(DTASKS[t][0]) + '</option>').join("") + '</select><button class="btn" id="howBtn" type="button">📖 How to use</button>');
+  $("taskSel").onchange = (e) => {
+    const t = DTASKS[e.target.value]; e.target.value = ""; if (!t) return;
+    $("txt").value = t[1]; $("txt").focus(); try { $("txt").setSelectionRange($("txt").value.length, $("txt").value.length); } catch (er) {}
+    toast(t[1].indexOf("attach") >= 0 ? "Attach the picture with the paperclip, fill in the lines, then Send." : "Fill in the lines, then Send.");
+  };
+  $("howBtn").onclick = howPanel;
+}
+function howPanel() {
+  if (document.getElementById("howOv")) return;
+  const ov = document.createElement("div"); ov.id = "howOv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "How to use Dispatch");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(6,24,44,.6);z-index:60;display:flex;justify-content:flex-end";
+  ov.innerHTML = '<div style="background:#fff;width:min(460px,100%);height:100%;overflow-y:auto;padding:18px 18px 28px;box-shadow:-8px 0 30px rgba(0,0,0,.25)">'
+    + '<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:18px">📖 How to use Dispatch</b><button class="btn" type="button" id="howX" aria-label="Close">✕ Close</button></div>'
+    + '<h3 style="margin:14px 0 4px">1. Just talk to him</h3><p>Type, or press the 🎙️ to talk. Ask for anything: find a lead, write something, check a website, explain a plan. Pick his brain in the <b>Brain</b> list at the top (Perplexity is his default for live research).</p>'
+    + '<h3 style="margin:14px 0 4px">2. The Task menu</h3><p>Open <b>➕ Task…</b>, pick one, and the chat box fills with a few labeled lines. Fill them in and press Send. Nothing is sent until you press it.</p>'
+    + '<ul style="padding-left:18px;line-height:1.5"><li><b>Prompt</b>: the best prompt for an image, a video, a storyboard or a phone agent. Say why you need it.</li><li><b>Script</b>: a cold call, gatekeeper, voicemail or follow-up script, built from what he reads on their website.</li><li><b>Email draft</b>: give him the website or a business email. He inspects it first, then the Campaign Builder writes the email and Eva saves it in your Gmail drafts. You read it and press send.</li><li><b>Inspect a lead</b>: website, business email or social links. He scores the fit from 1 to 10 for each service, shows what he saw, and says what to offer.</li><li><b>Campaign plan</b>: who, which offer, the rhythm, who does what this week.</li><li><b>Create image</b>: he writes the picture prompt and asks Jimmy to make it.</li><li><b>Edit a picture</b>: attach it with the 📎 first.</li></ul>'
+    + '<h3 style="margin:14px 0 4px">3. Websites, emails and social pages</h3><p>Paste a website, or a business email like <i>name@practice.com</i> (he reads practice.com). A Gmail or Yahoo address tells him nothing about the business, so he will ask for the website. Social sites often block him: if so, paste the about text, the last few posts and the review stars, or attach a screenshot.</p>'
+    + '<h3 style="margin:14px 0 4px">4. Pictures, graphics and editing</h3><p><b>New picture:</b> use Task, then Create image. Jimmy makes it.<br><b>Editing a picture you already have</b> (filters, text on it, a collage, a talking-photo GIF): Dispatch tells you what to change, and the tools are in <a href="https://taniad2169.github.io/Aleksander-s-assistant/" target="_blank" rel="noopener">Aleksander\'s assistant</a>, Tools, then Create. Sign in with your Google account, add the picture, choose what to do, then save or share it.</p>'
+    + '<h3 style="margin:14px 0 4px">5. Your attachments</h3><p>The 📎 takes a PDF, a Word file, a text file or a picture. He reads it and works from it.</p>'
+    + '<h3 style="margin:14px 0 4px">6. Handing work to the team</h3><p>He asks teammates himself: the Campaign Builder for email campaigns, Eva for Gmail drafts, Jimmy for pictures, Kobe for call coaching. He tells you who has what. He also works your WorkPilot leads and the dialer when you ask.</p>'
+    + '<h3 style="margin:14px 0 4px">What he will not do</h3><p>He never sends an email (you press send), never makes up an address, a number or a lawsuit, never calls a practice "compliant", and never says he edited a file he did not. If he could not read a page, he says so.</p>'
+    + '</div>';
+  const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  document.body.appendChild(ov); $("howX").onclick = close; $("howX").focus();
+}
+
 // --- Mariska's Session music tool (Tania, Nov 28): a little player she can keep running in the background while
 // she's in a Reiki/sound-therapy/chakra session with Mariska -- upload her own track (saved right in this browser,
 // via IndexedDB, so it's still there next time -- no server, no upload limit WebSwan pays for) or paste a YouTube
@@ -465,6 +509,7 @@ async function openAgent(k) {
     .concat(k === "mitsouko" ? [["🎯 Open SwanDesk Mitsouko", () => window.open("https://swandesk-mitsouko.onrender.com", "_blank", "noopener")]] : []);
   $("tools").innerHTML = tl.map((t, i) => `<button class="btn" data-t="${i}">${esc(t[0])}</button>`).join("");
   $("tools").querySelectorAll("[data-t]").forEach((b) => b.onclick = tl[b.dataset.t][1]);
+  if (k === "dispatch") dispatchBar();
   // Tania, Nov 25: this used to be a hand-picked placeholder for 6 agents only -- every other agent (Dispatch,
   // Mariska, Sebastien, Jenna, Monica, George, Rebecca, Alek...) fell through to `undefined`, and setting
   // .placeholder to undefined renders the literal text "undefined" in the box. Added a generic fallback so any
