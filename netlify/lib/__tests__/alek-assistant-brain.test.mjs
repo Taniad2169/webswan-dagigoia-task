@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ALEK_ASSISTANT_SYSTEM, ALEK_ASSISTANT_NAME } from "../alek-assistant-brain.mjs";
+import { AGENTS } from "../team.mjs";
+
+// Tania, Dec 2026: Aleksander's assistant keeps the job search, resumes, loans, plans/funding, consumer help and any other search,
+// and NOTHING about the WebSwan business, WorkPilot or the team.
+test("no WebSwan / WorkPilot / team / client content anywhere in his brain", () => {
+  const banned = /WebSwan|Web Swan|WorkPilot|Work Pilot|Tania|Mariska|Eva\b|Sebastien|Jonathan|Jenna|Rebecca|Rachel|Rosie|Kobe|Sentinel|SwanDesk|Dispatch|Lead Prospector|Voice Studio|dialer|Cartesia|Netlify|compliance check|Comp AI|C-10|Haitian|Mache|Gampolo|Campolo/i;
+  const m = ALEK_ASSISTANT_SYSTEM.match(banned);
+  assert.equal(m, null, "found: " + (m && m[0]));
+  assert.equal(ALEK_ASSISTANT_NAME, "Aleksander's Assistant");
+});
+test("he keeps what Tania asked for: job search, resumes, loans, plans and free funding, consumer help, any other search", () => {
+  const s = ALEK_ASSISTANT_SYSTEM;
+  for (const h of ["JOB SEARCH AND RESUMES", "LOANS AND QUICK MONEY", "BUSINESS PLANS AND FREE FUNDING", "CONSUMER RIGHTS SELF-HELP", "ANY OTHER SEARCH"]) assert.ok(s.includes(h), h);
+  assert.match(s, /NEVER INVENT a job, a date, a skill, a license or a number/);
+  assert.match(s, /BEFORE money is paid out/);
+  assert.match(s, /total payback = amount x factor/);
+  assert.match(s, /not a lawyer, a financial advisor, a doctor or a licensed lender/);
+  assert.match(s, /You never submit an application|you never submit an application/i);
+  assert.match(s, /check on him first/);
+  assert.match(s, /grants\.gov/);
+});
+test("it is a library only: it is not an agent in Tania's office", () => {
+  assert.ok(!Object.values(AGENTS).some((a) => a.system && a.system.includes("You are Aleksander's Assistant")));
+});

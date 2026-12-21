@@ -4,6 +4,7 @@ import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
 import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { DISPATCH_JOB_SEARCH_BRIEF } from "./job-search-knowledge.mjs";
+import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
 import { DISPATCH_LOAN_FINDER_BRIEF, DISPATCH_PROSPECT_SIGNALS_BRIEF, DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF } from "./funding-and-prospecting-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
@@ -2021,6 +2022,8 @@ AGENTS.linda.system += AUDIT_KNOWLEDGE;
 
 // Tania, Dec 20 2026: the compliance-check method from the Comp AI page source -- Jonathan (code key "linda"), Dispatch and Sentinel all carry it.
 AGENTS.linda.system += COMPLIANCE_METHOD_BRIEF;
+// Tania, Dec 2026: the DoNotPay page source (consumer-rights self-help: legal information, never legal advice) goes to Jonathan.
+AGENTS.linda.system += CONSUMER_RIGHTS_BRIEF;
 AGENTS.dispatch.system += COMPLIANCE_METHOD_BRIEF;
 AGENTS.sentinel.system += COMPLIANCE_METHOD_BRIEF;
 
