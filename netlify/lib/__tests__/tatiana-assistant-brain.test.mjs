@@ -53,3 +53,24 @@ test("the Lead Finder is a search-only sub-agent with the same boolean method an
 test("no vendor names leak into her prompt that the other agent brains keep out", () => {
   assert.ok(!/\b(cartesia|elevenlabs|twilio|vapi|bland)\b/i.test(TATIANA_SYSTEM));
 });
+
+test("she keeps the prompt-writer, cold-call-script and campaign-plan craft Dispatch has, and reads both inboxes", () => {
+  assert.match(TATIANA_SYSTEM, /HOW TO WRITE THE BEST PROMPT FOR ANY AI/, "the prompt creator");
+  assert.match(TATIANA_SYSTEM, /COLD CALL SCRIPTS \(the method behind the generators\)/, "the cold-call script writer");
+  assert.match(TATIANA_SYSTEM, /BE THE STRATEGIST: THE OUTREACH PLAN/, "the campaign plan");
+  assert.match(TATIANA_SYSTEM, /you never change what a calling agent says by yourself/, "she writes scripts for review, she does not rewrite the callers");
+  assert.match(TATIANA_SYSTEM, /taniadomingue373@gmail\.com/); assert.match(TATIANA_SYSTEM, /thewebswann@gmail\.com/);
+  assert.match(TATIANA_SYSTEM, /Eva can only save drafts in the BUSINESS inbox/, "no promise of a draft in the personal inbox");
+  assert.match(TATIANA_SYSTEM, /You cannot send, reply to, delete or move any email/);
+});
+
+test("she knows Indeed, LinkedIn Jobs and Base44, and is honest about what she cannot do on them", () => {
+  assert.match(TATIANA_SYSTEM, /Career Scout/); assert.match(TATIANA_SYSTEM, /Easily apply/);
+  assert.match(TATIANA_SYSTEM, /linkedin\.com\/jobs/); assert.match(TATIANA_SYSTEM, /f_TPR=r86400/); assert.match(TATIANA_SYSTEM, /fromage=3/);
+  assert.match(TATIANA_SYSTEM, /Open To Work/); assert.match(TATIANA_SYSTEM, /BASE44 \(base44\.com\)/);
+  assert.match(TATIANA_SYSTEM, /Do not promise features you have not seen on the page/);
+  assert.match(TATIANA_SYSTEM, /YOU CANNOT sign in to Indeed, LinkedIn or Base44, apply for a job, submit anything or publish an app/);
+  assert.match(TATIANA_SYSTEM, /Never say you applied for her/);
+  assert.match(TATIANA_SYSTEM, /never invent a posting, a company or a pay figure/);
+  assert.doesNotMatch(TATIANA_SYSTEM, /hashedAccountId|hashedEmail|Hello, Tania|Barrel Roll|RoadRunner/, "nothing personal or from her live logged-in Indeed page leaked into the brain");
+});

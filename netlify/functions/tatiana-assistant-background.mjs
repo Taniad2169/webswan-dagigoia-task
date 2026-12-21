@@ -4,13 +4,13 @@
 import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { askAI, addMessages, history, providerReady } from "../lib/team.mjs";
-import { scriptCall } from "../lib/team-jobs.mjs";
+import { scriptCall, scriptCallPersonal } from "../lib/team-jobs.mjs";
 import { coldEmailContext, defaultTellMariska } from "../lib/cold-email.mjs";
 import { scheduleMariskaNote, deliverySlot, ptToUtc } from "../lib/agent-actions.mjs";
 import { TATIANA_SYSTEM, LEAD_FINDER_SYSTEM, TATIANA_PEOPLE_LABEL } from "../lib/tatiana-assistant-brain.mjs";
 import {
   STORE_NAME, WORKSPACE, tasksKey, parseActions, parseAsk, parseNotify, cleanReport, cleanFind, cleanTasks, addTask, openTasksLine, pickTatianaBrain, MAX_REPORTS, MAX_TASKS, MAX_ASKS,
-  turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, buildMessages, clipAnswer, LIMITS,
+  turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, buildMessages, clipAnswer, LIMITS, INBOX_ASK, formatInbox, isJobSearch,
 } from "../lib/tatiana-assistant-core.mjs";
 import { pickBrain } from "../lib/alek-assistant-core.mjs";
 
@@ -87,12 +87,23 @@ export default async (req) => {
     if (/\b(cold|outreach|campaign|prospect|lead|email|e-?mail|follow[- ]?up|draft)\b/i.test(turn.ask) || /https?:\/\/|@[a-z0-9-]+\./i.test(turn.ask)) {
       try { office = await coldEmailContext(turn.ask, { scriptCall, site: true }); } catch (e) { office = "\n\n(Could not load the prospect's site or Gmail history: " + String(e.message || e).slice(0, 100) + ". Say so and ask Tania for the page text; never guess.)"; }
     }
+    // Tania, Dec 22 2026: when she asks to check her email she is shown BOTH inboxes (business thewebswann, personal taniadomingue373), read-only.
+    let inbox = "";
+    if (INBOX_ASK.test(turn.ask)) {
+      const grab = (fn, ms) => Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms))]).then((r) => r || { emails: [] }).catch((e) => ({ ok: false, why: String(e && e.message || e) }));
+      const q = { action: "inbox", query: "in:inbox newer_than:3d", max: 18 };
+      const [biz, per] = await Promise.all([grab(() => scriptCall(q), 14000), grab(() => scriptCallPersonal(q), 14000)]);
+      inbox = formatInbox("BUSINESS INBOX (thewebswann@gmail.com)", biz);
+      inbox += /only one Gmail bridge/.test(String(per.why || "")) ? "\n\nPERSONAL INBOX (taniadomingue373@gmail.com): not connected as a separate inbox yet. Say so in one line and tell Tania a second Gmail bridge for that account is needed." : formatInbox("PERSONAL INBOX (taniadomingue373@gmail.com: LinkedIn, Alignable, job alerts)", per);
+    }
     const system = TATIANA_SYSTEM + "\n\nToday is " + today + " (Pacific time)."
       + (tasks.some((t) => !t.done) ? "\n\nTANIA'S OPEN TASKS (her Tasks tab):\n" + openTasksLine(tasks) : "")
-      + (people.length ? "\n\n" + TATIANA_PEOPLE_LABEL + " (names only; the app adds the number): " + people.join("; ") + "." : "") + office;
+      + (people.length ? "\n\n" + TATIANA_PEOPLE_LABEL + " (names only; the app adds the number): " + people.join("; ") + "." : "") + office + inbox;
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
     const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickTatianaBrain(turn.ask, pickBrain);
-    const out = await askAI(brain, system, messages, 4000);
+    let out = await askAI(brain, system, messages, 4000);
+    // A job search answered by a model that cannot browse would be made-up postings: say so instead.
+    if (brain === "perplexity" && isJobSearch(turn.ask) && (!out || out.provider !== "perplexity")) out = { ...(out || {}), text: "I could not reach the live job search just now, so I did not make up any postings. Please ask me again in a minute. Meanwhile you can search yourself: indeed.com or linkedin.com/jobs, with the job title and your city." };
     const acts = parseActions(out && out.text);
     const notes = [];
     // 1. her Tasks list

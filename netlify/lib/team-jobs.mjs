@@ -41,6 +41,18 @@ export async function scriptCallBiz(body) {
   return callMailScript(cal, secret, body);
 }
 
+// Tania, Dec 22 2026: Tatiana reads BOTH of Tania's inboxes (read-only). The original bridge is her personal Gmail (taniadomingue373:
+// LinkedIn, Alignable, job alerts); the second deployment (mailScriptUrl) is the business one (thewebswann). When no second bridge is set,
+// both are the same inbox, so this refuses (the caller then shows one inbox and says so) instead of listing the same mail twice.
+export async function scriptCallPersonal(body) {
+  const vs = getStore({ name: "voice-studio", consistency: "strong" });
+  const cal = sanitizeCal(await vs.get("calendar", { type: "json" })), secret = await vs.get("cal-secret");
+  if (!cal.scriptUrl || !secret) throw new Error("Google isn't connected yet: set up the Calendar Bridge in Voice Studio first.");
+  if (!cal.mailScriptUrl) throw new Error("only one Gmail bridge is set up, so the personal inbox is not separate");
+  if (body && body.action !== "inbox") throw new Error("the personal inbox is read-only here");
+  return callScript(cal, secret, body);
+}
+
 const ptDate = (d = new Date()) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
 const ptHour = () => Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Los_Angeles" }));
 

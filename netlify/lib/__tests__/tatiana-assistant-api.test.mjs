@@ -21,14 +21,16 @@ mock.module(new URL("../auth.mjs", import.meta.url).href, { namedExports: {
 
 // the office: Eva's chat, Mariska, the team helpers
 const chats = { eva: [] }; const asked = []; const mariska = []; const notes = []; const started = []; let ready = { perplexity: true }; let finderProvider = "perplexity"; let answer = "ok";
-let evaMute = false;
+let evaMute = false; let forceProvider = ""; let bizMail = { emails: [] }; let personalMail = { emails: [] }; let personalErr = "";
 let evaReply = "✅ Draft saved in your Gmail to **dr@x.com**: \"Hi\" (draft d1).";
 mock.module(new URL("../team.mjs", import.meta.url).href, { namedExports: {
-  askAI: async (provider, system, messages) => { asked.push({ provider, system, messages }); const isFinder = /^You are the Lead Finder/.test(system); return { text: isFinder ? "1. Smile Dental | Dr. Ann Lee, owner | ann@smile.com | 619 | smile.com | smile.com/contact | confirmed" : answer, provider: isFinder ? finderProvider : provider }; },
+  askAI: async (provider, system, messages) => { asked.push({ provider, system, messages }); const isFinder = /^You are the Lead Finder/.test(system); return { text: isFinder ? "1. Smile Dental | Dr. Ann Lee, owner | ann@smile.com | 619 | smile.com | smile.com/contact | confirmed" : answer, provider: isFinder ? finderProvider : (forceProvider || provider) }; },
   addMessages: async (agent, msgs) => { chats[agent] = chats[agent] || []; for (const m of msgs) chats[agent].push({ id: "m" + chats[agent].length + Math.random().toString(36).slice(2, 5), at: new Date().toISOString(), ...m }); return chats[agent].slice(); },
   history: async (agent) => (chats[agent] || []).slice(),
   providerReady: () => ready } });
-mock.module(new URL("../team-jobs.mjs", import.meta.url).href, { namedExports: { scriptCall: async () => ({ emails: [] }) } });
+mock.module(new URL("../team-jobs.mjs", import.meta.url).href, { namedExports: {
+  scriptCall: async () => bizMail,
+  scriptCallPersonal: async () => { if (personalErr) throw new Error(personalErr); return personalMail; } } });
 mock.module(new URL("../cold-email.mjs", import.meta.url).href, { namedExports: {
   coldEmailContext: async (t) => "\n\nCOLD EMAILS TODAY: 2 of 10 already handed to Eva, 8 left.",
   defaultTellMariska: async (text) => { mariska.push(text); } } });
@@ -45,7 +47,7 @@ const worker = (await import("../../functions/tatiana-assistant-background.mjs")
 const call = async (body) => { const r = await api(new Request("https://x/.netlify/functions/tatiana-assistant", { method: "POST", headers: { origin: "https://taniad2169.github.io" }, body: JSON.stringify(body) })); return { status: r.status, ...(await r.json()) }; };
 globalThis.fetch = async (url, init) => { if (String(url).includes("tatiana-assistant-background")) { bg.push(JSON.parse(init.body)); return new Response(null, { status: 202 }); } return realFetch(url, init); };
 const run = async (payload) => worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(payload) }));
-const reset = () => { stores.clear(); stores.set("team", new Map([["job-key", "k"]])); bg.length = 0; asked.length = 0; mariska.length = 0; notes.length = 0; started.length = 0; chats.eva = []; ready = { perplexity: true }; finderProvider = "perplexity"; who = "thewebswann@gmail.com"; };
+const reset = () => { forceProvider = ""; bizMail = { emails: [] }; personalMail = { emails: [] }; personalErr = ""; stores.clear(); stores.set("team", new Map([["job-key", "k"]])); bg.length = 0; asked.length = 0; mariska.length = 0; notes.length = 0; started.length = 0; chats.eva = []; ready = { perplexity: true }; finderProvider = "perplexity"; who = "thewebswann@gmail.com"; };
 const ask = async (text, extra = {}) => { const s = await call({ action: "send", text, ...extra }); await run(bg[bg.length - 1]); return { s, list: await call({ action: "list", chat: s.chat }) }; };
 
 test("she answers, shows the green dot, and her chats are the same for either of Tania's two Google accounts", async () => {
@@ -147,4 +149,44 @@ test("her phone push keys and alerts are her own (workspace-scoped)", async () =
   reset(); const k = await call({ action: "push_key" }); assert.ok(k.publicKey);
   assert.equal((await call({ action: "push_subscribe", subscription: { endpoint: "https://push.example/abc", keys: { p256dh: "a", auth: "b" } } })).ok, true);
   assert.ok(stores.get("tatiana-assistant").has("push:tania"));
+});
+
+test("check my email: she is shown the latest mail of BOTH inboxes, labeled, so LinkedIn and Alignable in the personal one are seen", async () => {
+  reset(); answer = "Digest.";
+  bizMail = { emails: [{ date: "Dec 22", from: "Dr Lee <lee@x.com>", subject: "Re: your audit", snippet: "Thanks, call me" }] };
+  personalMail = { emails: [{ date: "Dec 22", from: "LinkedIn <jobs@linkedin.com>", subject: "5 new jobs for you", snippet: "Marketing manager" }, { date: "Dec 21", from: "Alignable <hi@alignable.com>", subject: "New message", snippet: "Hello" }] };
+  await ask("Check my email, anything from LinkedIn or Alignable?");
+  const sys = asked[asked.length - 1].system;
+  assert.match(sys, /BUSINESS INBOX \(thewebswann@gmail\.com\)/); assert.match(sys, /Re: your audit/);
+  assert.match(sys, /PERSONAL INBOX \(taniadomingue373@gmail\.com/); assert.match(sys, /5 new jobs for you/); assert.match(sys, /Alignable/);
+  assert.equal(asked[asked.length - 1].provider, "claude", "an inbox check is not a web search");
+  // not asked about email: nothing is read
+  asked.length = 0; await ask("Plan my week"); assert.doesNotMatch(asked[0].system, /BUSINESS INBOX|PERSONAL INBOX/);
+});
+
+test("the personal inbox not being connected, or an inbox failing, is said plainly and the other inbox still shows", async () => {
+  reset(); bizMail = { emails: [{ date: "Dec 22", from: "a@b.com", subject: "Hello there", snippet: "" }] };
+  personalErr = "only one Gmail bridge is set up, so the personal inbox is not separate";
+  await ask("check my inbox");
+  let sys = asked[asked.length - 1].system;
+  assert.match(sys, /Hello there/); assert.match(sys, /not connected as a separate inbox yet/);
+  reset(); personalErr = "timed out"; personalMail = { emails: [] };
+  await ask("anything new from linkedin?");
+  sys = asked[asked.length - 1].system; assert.match(sys, /PERSONAL INBOX[^\n]*did not load \(timed out\)/); assert.match(sys, /BUSINESS INBOX[^\n]*no emails/);
+});
+
+test("a job search always runs on the live web engine, even when it also says email or resume; inbox and prospect work does not", async () => {
+  reset(); answer = "Postings.";
+  for (const t of ["Find me marketing jobs in Oakland and email me the best ones", "Search Indeed for remote SEO jobs and then write my resume for them", "Any new hiring for graphic designers?"]) {
+    await ask(t); assert.equal(asked[asked.length - 1].provider, "perplexity", t);
+  }
+  for (const t of ["Check my email for LinkedIn job alerts", "Write a cold email to a dentist who is hiring a receptionist"]) {
+    await ask(t); assert.equal(asked[asked.length - 1].provider, "claude", t);
+  }
+});
+
+test("a job search that fell back to a model that cannot browse is thrown away, never shown as made-up postings", async () => {
+  reset(); answer = "1. Acme Corp - Marketing Manager - $90k (made up)"; forceProvider = "claude";
+  const { list } = await ask("Find me marketing jobs in Oakland");
+  assert.match(list.turns[0].answer, /did not make up any postings/); assert.doesNotMatch(list.turns[0].answer, /Acme/);
 });
