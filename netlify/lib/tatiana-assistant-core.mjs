@@ -19,7 +19,19 @@ const JOB_WORD = /\b(jobs?|hiring|openings?|vacanc\w*|positions?|gigs?|work from
 const FIND_VERB = /\b(find|search|look(?:ing)?|show|any|new|latest|open|near|nearby|remote|full[- ]?time|part[- ]?time|available|apply)\b/i;
 const NOT_JOB_SEARCH = /\b(inbox|gmail|unread|check my e-?mail|drafts?|reply|cold|prospect|campaign|alerts?)\b/i;
 export const isJobSearch = (t) => { const x = String(t || ""); return JOB_WORD.test(x) && FIND_VERB.test(x) && !NOT_JOB_SEARCH.test(x); };
+// Tania, Dec 22 2026: she pastes a job link ("tailor my resume to this", "write the cover letter for this job"). Those links are READ and
+// worked on by the writing brain; they are not a search (the live-web brain) and not a prospect to cold-email.
+const JOB_HOST = /indeed\.|linkedin\.com\/(?:comm\/)?jobs|glassdoor\.|ziprecruiter\.|monster\.|careerbuilder\.|simplyhired\.|snagajob\.|greenhouse\.io|lever\.co|smartrecruiters|myworkdayjobs|workable\.com|jobs\./i;
+const JOB_LINK_ASK = /\b(resume|r\u00e9sum\u00e9|cv|cover letter|apply|application|job posting|this job|this position|this role|tailor|qualif\w*)\b/i;
+const NOT_JOB_LINK = /\b(cold e-?mail|outreach|campaign|prospect)\b/i;
+export function jobLinks(text) {
+  const t = String(text || "");
+  const urls = [...new Set((t.match(/https?:\/\/[^\s<>")\]]+/gi) || []).map((u) => u.replace(/[.,;!?]+$/, "")))].slice(0, 2);
+  if (!urls.length || NOT_JOB_LINK.test(t)) return [];
+  return urls.some((u) => JOB_HOST.test(u)) || JOB_LINK_ASK.test(t) ? urls : [];
+}
 export function pickTatianaBrain(text, pick) {
+  if (jobLinks(text).length) return "claude";
   if (isJobSearch(text)) return "perplexity";
   if (OFFICE.test(String(text || ""))) return "claude";
   return pick(text);

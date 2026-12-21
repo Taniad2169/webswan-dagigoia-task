@@ -21,12 +21,13 @@ mock.module(new URL("../auth.mjs", import.meta.url).href, { namedExports: {
 
 // the office: Eva's chat, Mariska, the team helpers
 const chats = { eva: [] }; const asked = []; const mariska = []; const notes = []; const started = []; let ready = { perplexity: true }; let finderProvider = "perplexity"; let answer = "ok";
-let evaMute = false; let forceProvider = ""; let bizMail = { emails: [] }; let personalMail = { emails: [] }; let personalErr = "";
+let pageText = "Marketing Coordinator at Bay Dental. Must have: Canva, SEO, email campaigns."; let pageFail = false; let evaMute = false; let forceProvider = ""; let bizMail = { emails: [] }; let personalMail = { emails: [] }; let personalErr = "";
 let evaReply = "✅ Draft saved in your Gmail to **dr@x.com**: \"Hi\" (draft d1).";
 mock.module(new URL("../team.mjs", import.meta.url).href, { namedExports: {
   askAI: async (provider, system, messages) => { asked.push({ provider, system, messages }); const isFinder = /^You are the Lead Finder/.test(system); return { text: isFinder ? "1. Smile Dental | Dr. Ann Lee, owner | ann@smile.com | 619 | smile.com | smile.com/contact | confirmed" : answer, provider: isFinder ? finderProvider : (forceProvider || provider) }; },
   addMessages: async (agent, msgs) => { chats[agent] = chats[agent] || []; for (const m of msgs) chats[agent].push({ id: "m" + chats[agent].length + Math.random().toString(36).slice(2, 5), at: new Date().toISOString(), ...m }); return chats[agent].slice(); },
   history: async (agent) => (chats[agent] || []).slice(),
+  readPage: async (u) => { if (pageFail) throw new Error("HTTP 403"); return { url: u, title: "Marketing Coordinator - Bay Dental", text: pageText }; },
   providerReady: () => ready } });
 mock.module(new URL("../team-jobs.mjs", import.meta.url).href, { namedExports: {
   scriptCall: async () => bizMail,
@@ -47,7 +48,7 @@ const worker = (await import("../../functions/tatiana-assistant-background.mjs")
 const call = async (body) => { const r = await api(new Request("https://x/.netlify/functions/tatiana-assistant", { method: "POST", headers: { origin: "https://taniad2169.github.io" }, body: JSON.stringify(body) })); return { status: r.status, ...(await r.json()) }; };
 globalThis.fetch = async (url, init) => { if (String(url).includes("tatiana-assistant-background")) { bg.push(JSON.parse(init.body)); return new Response(null, { status: 202 }); } return realFetch(url, init); };
 const run = async (payload) => worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(payload) }));
-const reset = () => { forceProvider = ""; bizMail = { emails: [] }; personalMail = { emails: [] }; personalErr = ""; stores.clear(); stores.set("team", new Map([["job-key", "k"]])); bg.length = 0; asked.length = 0; mariska.length = 0; notes.length = 0; started.length = 0; chats.eva = []; ready = { perplexity: true }; finderProvider = "perplexity"; who = "thewebswann@gmail.com"; };
+const reset = () => { forceProvider = ""; pageFail = false; bizMail = { emails: [] }; personalMail = { emails: [] }; personalErr = ""; stores.clear(); stores.set("team", new Map([["job-key", "k"]])); bg.length = 0; asked.length = 0; mariska.length = 0; notes.length = 0; started.length = 0; chats.eva = []; ready = { perplexity: true }; finderProvider = "perplexity"; who = "thewebswann@gmail.com"; };
 const ask = async (text, extra = {}) => { const s = await call({ action: "send", text, ...extra }); await run(bg[bg.length - 1]); return { s, list: await call({ action: "list", chat: s.chat }) }; };
 
 test("she answers, shows the green dot, and her chats are the same for either of Tania's two Google accounts", async () => {
@@ -189,4 +190,23 @@ test("a job search that fell back to a model that cannot browse is thrown away, 
   reset(); answer = "1. Acme Corp - Marketing Manager - $90k (made up)"; forceProvider = "claude";
   const { list } = await ask("Find me marketing jobs in Oakland");
   assert.match(list.turns[0].answer, /did not make up any postings/); assert.doesNotMatch(list.turns[0].answer, /Acme/);
+});
+
+test("a pasted job link is read for her and goes to the writing brain, not the job search and not the cold-email prospect reader", async () => {
+  reset(); answer = "Tailored resume.";
+  await ask("Tailor my resume to this job https://www.indeed.com/viewjob?jk=abc123");
+  const a = asked[asked.length - 1];
+  assert.equal(a.provider, "claude");
+  assert.match(a.system, /JOB POSTING READ from https:\/\/www\.indeed\.com\/viewjob\?jk=abc123/);
+  assert.match(a.system, /Canva, SEO, email campaigns/);
+  assert.doesNotMatch(a.system, /STYLE READ/);
+});
+
+test("a job link that cannot be read says so and never guesses the posting", async () => {
+  reset(); answer = "Please paste the job text."; pageFail = true;
+  await ask("Write a cover letter for https://www.linkedin.com/jobs/view/123456");
+  const a = asked[asked.length - 1];
+  assert.match(a.system, /Could not read the job link https:\/\/www\.linkedin\.com\/jobs\/view\/123456/);
+  assert.match(a.system, /paste the job text/);
+  assert.doesNotMatch(a.system, /JOB POSTING READ from /);
 });
