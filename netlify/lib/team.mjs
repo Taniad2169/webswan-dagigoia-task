@@ -2,6 +2,7 @@ import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
+import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
@@ -2015,6 +2016,11 @@ export const LIKE_JONATHAN = "\nHOW TO TALK WITH TANIA (like Jonathan): listen t
 
 // Jonathan knows Tania's audit software.
 AGENTS.linda.system += AUDIT_KNOWLEDGE;
+
+// Tania, Dec 20 2026: the compliance-check method from the Comp AI page source -- Jonathan (code key "linda"), Dispatch and Sentinel all carry it.
+AGENTS.linda.system += COMPLIANCE_METHOD_BRIEF;
+AGENTS.dispatch.system += COMPLIANCE_METHOD_BRIEF;
+AGENTS.sentinel.system += COMPLIANCE_METHOD_BRIEF;
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
