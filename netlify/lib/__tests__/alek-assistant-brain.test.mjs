@@ -42,3 +42,17 @@ test("electrician exam prep and on-the-job safety are in his brain, safety first
   ]) assert.ok(t.includes(k), "missing: " + k);
   assert.ok(!/\bC-10\b/.test(t), "no state-specific license assumed");
 });
+
+test("he writes emails, texts and letters for Aleksander, never pretends to see his inbox, never sends, uses the draft markers", () => {
+  const t = ALEK_ASSISTANT_SYSTEM;
+  for (const k of [
+    "WRITING FOR HIM: EMAILS, TEXT MESSAGES AND LETTERS",
+    "You cannot see his inbox, his texts or his phone, and you must never pretend you can",
+    "You never send anything",
+    "===DRAFT email===",
+    "===DRAFT text===",
+    "===DRAFT letter===",
+    "===END===",
+    "never invent facts, dates, amounts or promises for him",
+  ]) assert.ok(t.includes(k), "missing: " + k);
+});

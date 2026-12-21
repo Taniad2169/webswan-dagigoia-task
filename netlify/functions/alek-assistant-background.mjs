@@ -1,0 +1,54 @@
+// Background worker (up to 15 minutes) for Aleksander's Assistant: answers one turn, then tells his phone.
+// Only the API function can start it (shared job key), so nobody can trigger it from outside.
+import { getStore } from "@netlify/blobs";
+import webpush from "web-push";
+import { askAI } from "../lib/team.mjs";
+import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
+import { turnPrefix, turnKey, isTurnId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
+
+const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
+
+async function tellPhone(s, email, ask) {
+  try {
+    const subs = (await s.get("push:" + email, { type: "json" })) || [];
+    if (!subs.length) return;
+    const k = await s.get("vapid", { type: "json" });
+    if (!k) return;
+    webpush.setVapidDetails("mailto:thewebswann@gmail.com", k.publicKey, k.privateKey);
+    const body = JSON.stringify({ title: "Aleksander's Assistant", body: "Your answer is ready: " + String(ask).replace(/\s+/g, " ").slice(0, 70), tag: "alek-answer", url: "./" });
+    const keep = [];
+    for (const sub of subs) {
+      try { await webpush.sendNotification(sub, body, { TTL: 86400 }); keep.push(sub); }
+      catch (e) { if (!(e && (e.statusCode === 404 || e.statusCode === 410))) keep.push(sub); }
+    }
+    if (keep.length !== subs.length) await s.setJSON("push:" + email, keep);
+  } catch (e) { console.log("push skipped:", String(e && e.message || e).slice(0, 120)); }
+}
+
+export default async (req) => {
+  const team = getStore({ name: "team", consistency: "strong" });
+  const key = await team.get("job-key");
+  if (!key || req.headers.get("x-job-key") !== key) return new Response("no", { status: 403 });
+  let b = {}; try { b = await req.json(); } catch {}
+  const email = String(b.email || "").toLowerCase();
+  if (!email || !isTurnId(b.id)) return new Response("bad", { status: 400 });
+  const s = store(); const k = turnKey(email, b.id);
+  const turn = await s.get(k, { type: "json" });
+  if (!turn || turn.status !== "pending") return new Response("ok");
+  try {
+    const { blobs } = await s.list({ prefix: turnPrefix(email) });
+    const prior = await Promise.all(blobs.map((x) => x.key).sort().slice(-(LIMITS.context + 4)).map((x) => s.get(x, { type: "json" }).catch(() => null)));
+    const messages = buildMessages(prior.filter(Boolean), turn);
+    const today = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", year: "numeric", month: "long", day: "numeric" });
+    const system = ALEK_ASSISTANT_SYSTEM + "\n\nToday is " + today + ".";
+    const out = await askAI(pickBrain(turn.ask), system, messages, 3500);
+    const text = clipAnswer(out && out.text);
+    if (!text.trim()) throw new Error("empty answer");
+    await s.setJSON(k, { ...turn, status: "done", answer: text, provider: (out && out.provider) || "", doneAt: new Date().toISOString(), seen: false });
+  } catch (e) {
+    console.log("alek turn failed:", String(e && e.message || e).slice(0, 200));
+    await s.setJSON(k, { ...turn, status: "error", answer: "I could not finish that one just now. Please ask me again.", doneAt: new Date().toISOString(), seen: false });
+  }
+  await tellPhone(s, email, turn.ask);
+  return new Response("ok");
+};
