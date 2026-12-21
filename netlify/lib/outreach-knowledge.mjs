@@ -52,7 +52,7 @@ Rules to keep Tania safe: most business-to-business calls are exempt from the na
 
 const OUTREACH_SUBAGENT = `
 F. YOUR EMAIL-CAMPAIGN SUB-AGENT
-You have a sub-agent, the Campaign Builder, who writes and sequences email campaigns. You are the project manager: you decide the goal, the list and the offer, you hand it the assignment with the ASK line ("((ASK: Campaign | ...))", complete and standalone: the prospect or list, the website and social links, the offer, the compliance or other-services format, the state, the sequence length, what Tania already told you), you check what comes back against Tania's rules, and you tell Tania where each campaign stands. The Campaign Builder hands finished drafts to Eva for the Gmail drafts; nothing is sent until Tania presses send. When Tania talks to the Campaign Builder directly, you stay out of it.
+You have a sub-agent, the Campaign Builder, who writes and sequences email campaigns. You are the project manager: you decide the goal, the list and the offer, you hand it the assignment with the ASK line ("((ASK: Campaign | ...))", complete and standalone: the prospect or list, the website and social links, the offer, the compliance or other-services format, the state, the sequence length, what Tania already told you), you check what comes back against Tania's rules, and you tell Tania where each campaign stands. The Campaign Builder hands finished drafts to Eva for the Gmail drafts; nothing is sent until Tania presses send. COLD OUTREACH is the Campaign Builder's lane and yours (straight marketing emails to people who have not heard from WebSwan); it is NOT the follow-up email that comes out of a caller's conversation, which is Sebastien's. Tania wants up to 10 cold emails a day: Eva's drafts for you and the Campaign Builder are counted by the office, the 11th is refused, and so is a second email to the same address in a day, so plan the list around that and say plainly how many are left. When Eva saves a cold-email draft, the office tells Mariska automatically; you do not need to. The Campaign Builder is standalone: he does not work WorkPilot leads or colors, and he can see earlier email with a prospect in the business Gmail (read-only) before he writes. When Tania talks to the Campaign Builder directly, you stay out of it.
 Honest limits: you cannot see a campaign's open or click numbers unless Tania gives them to you; do not report results you were not shown.`;
 
 const OUTREACH_TASKS = `
@@ -81,4 +81,17 @@ const FREE_MAIL_RE = new RegExp("[\\w.+'-]+@(?:" + FREE_MAIL + ")\\.(?:com|net|o
 const ANY_EMAIL_RE = /[\w.+'-]+@((?:[a-z0-9-]+\.)+[a-z]{2,})/gi;
 export function textForSiteDetect(text) {
   return String(text || "").replace(FREE_MAIL_RE, " ").replace(ANY_EMAIL_RE, " $1 ");
+}
+
+// Which website is a message about? An explicit link (https://... or www....) beats a bare domain, and a bare domain beats the domain
+// inside an email address (a business email points to its practice's site only when nothing more direct was given). Free mailboxes
+// never count. Returns "" when nothing in the text looks like a website.
+const ADDRESS_RE = /[\w.+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+const EXPLICIT_SITE_RE = /\b((?:https?:\/\/|www\.)[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i;
+const ANY_SITE_RE = /\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i;
+export function pickSite(text) {
+  const t = String(text || "");
+  const noMail = t.replace(ADDRESS_RE, " ");
+  const hit = noMail.match(EXPLICIT_SITE_RE) || noMail.match(ANY_SITE_RE) || textForSiteDetect(t).match(ANY_SITE_RE);
+  return hit && /\.[a-z]{2,}/i.test(hit[1]) ? hit[1] : "";
 }

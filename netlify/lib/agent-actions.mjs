@@ -6,6 +6,7 @@
 //  - Tania, Nov 14: ANY agent can schedule a task (its own, or shared with a teammate like Tatiana + Jenna) to start
 //    automatically at a day/hour she gives, even if nobody is there: ((SCHEDULE: ...)). See scheduleAssignment() below.
 import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
+import { COLD_DAILY_LIMIT, COLD_CAP_SENDERS, COLD_NOTIFY_SENDERS, coldDecide, coldRecord, coldLeft, defaultColdStore, defaultTellMariska } from "./cold-email.mjs";
 
 // Tania, Nov 13: never touch starred/important mail, clients, leads, banks, invoices or appointments.
 const SAFE = " -is:starred -is:important -subject:(invoice OR receipt OR payment OR statement OR appointment OR contract OR audit OR proposal) -from:(bank OR chase OR wellsfargo OR stripe OR paypal OR netlify OR google.com)";
@@ -152,8 +153,25 @@ export async function runActions(agent, text, ctx) {
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { done.push("❌ No draft saved: \"" + clean(to, 80) + "\" isn't a valid email address."); continue; }
           if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
+          // Tania, Dec 21 2026: cold-email drafts from the Campaign Builder or Dispatch (handed to Eva with an ASK) are limited to 10 a day and never twice
+          // to the same address in a day; and Mariska is told automatically when Eva saves one of theirs (or Kobe's). Drafts Tania asks Eva for herself are not limited.
+          const from = ctx && ctx.from, capped = COLD_CAP_SENDERS.includes(from);
+          const store = (ctx && ctx.coldStore) || defaultColdStore;
+          let coldState = null;
+          if (capped) {
+            coldState = await store.get();
+            const d = coldDecide(coldState, to);
+            if (!d.ok) { done.push("⚠️ No draft saved to **" + to + "**: " + d.reason); continue; }
+          }
           const r = await scriptCall({ action: "draft", to, subject, text: body, html, fromName: "Tania | WebSwan" });
           done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\" (draft " + (r.draftId || "id n/a") + "). Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
+          if (r && r.ok) {
+            let note = "";
+            if (capped) { try { coldState = coldRecord(coldState, to); await store.set(coldState); note = " Cold emails today: " + (COLD_DAILY_LIMIT - coldLeft(coldState)) + " of " + COLD_DAILY_LIMIT + "."; } catch (e) { /* the draft is saved either way */ } }
+            if (COLD_NOTIFY_SENDERS.includes(from)) {
+              try { await ((ctx && ctx.tellMariska) || defaultTellMariska)("📨 From Eva (automatic): I added the cold email **\"" + subject + "\"** to **" + to + "** (written by " + first(from) + ") to your Gmail drafts, ready for you to review and send." + note); } catch (e) { /* the draft is saved either way */ }
+            }
+          }
         } else if (op === "reply") {
           const tid = clean(parts[1] || "", 100), body = clean(parts.slice(2).join("|"), 30000).trim();
           if (containsToolArtifact(body)) { done.push("❌ No reply draft saved: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }

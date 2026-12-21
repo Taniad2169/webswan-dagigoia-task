@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { AGENTS, DEFAULT_BRAINS } from "../team.mjs";
-import { DISPATCH_OUTREACH_BRIEF as B, OUTREACH_EMAILS, OUTREACH_RESEARCH, textForSiteDetect } from "../outreach-knowledge.mjs";
+import { DISPATCH_OUTREACH_BRIEF as B, OUTREACH_EMAILS, OUTREACH_RESEARCH, textForSiteDetect, pickSite } from "../outreach-knowledge.mjs";
 import { CAMPAIGN_BUILDER_SYSTEM as C } from "../campaign-builder-brain.mjs";
 import { agentKeyByName, actionsHelp } from "../agent-actions.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../alek-assistant-brain.mjs";
@@ -68,14 +68,14 @@ test("a free mailbox is never treated as the lead's website; a business address 
   assert.ok(textForSiteDetect("inspect dr.lee@leedental.com").includes("leedental.com") && !textForSiteDetect("inspect dr.lee@leedental.com").includes("dr.lee"));
   assert.ok(textForSiteDetect("x@mail.practice.com now").includes("practice.com"));
   assert.ok(textForSiteDetect("bob@outlook.com and www.bobsplumbing.com").includes("www.bobsplumbing.com"));
-  // the exact website-detection regex used in functions/team.mjs
+  // the website finder used in functions/team.mjs
   const src = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
-  assert.ok(src.includes('agent === "campaign"') && src.includes("textForSiteDetect(text).match("));
-  const RE = /\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i;
-  assert.ok(src.includes(RE.source.replace(/\\\//g, "/")) || src.includes(RE.source), "website regex changed; update this test");
-  const site = (t) => (textForSiteDetect(t).match(RE) || [])[1];
-  assert.equal(site("look at drsmith@gmail.com"), undefined);
-  assert.equal(site("look at dr.lee@leedental.com"), "leedental.com");
+  assert.ok(src.includes('agent === "campaign"') && src.includes("&& pickSite(text);"));
+  assert.equal(pickSite("look at drsmith@gmail.com"), "");
+  assert.equal(pickSite("look at dr.lee@leedental.com"), "leedental.com");
+  assert.equal(pickSite("dr.lee@leedental.com and https://www.leedental.net/about"), "https://www.leedental.net/about", "an explicit link beats the domain inside an email");
+  assert.equal(pickSite("replied@x.com and also leedental.com"), "leedental.com", "a bare domain beats the domain inside an email");
+  assert.equal(pickSite("nothing here"), "");
 });
 
 test("the Task menu and How to use panel exist on Dispatch's chat, and Dispatch knows every starter the menu writes", () => {

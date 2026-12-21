@@ -11,7 +11,8 @@ import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
 import { leadsBrief } from "../lib/call-data.mjs";
 import { readNumbers } from "../lib/activity-stats.mjs";
-import { textForSiteDetect } from "../lib/outreach-knowledge.mjs";
+import { pickSite } from "../lib/outreach-knowledge.mjs";
+import { coldEmailContext } from "../lib/cold-email.mjs";
 import { planDialerAdds, planDialerSettings, dialerSummary } from "../lib/dispatch-dialer.mjs";
 import { cleanLinks, queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
@@ -595,7 +596,9 @@ export default async (req) => {
       // Tania, Nov 25: Mariska's site-read also skips voice/roleplay turns (same reason as her research
       // trigger right below) -- a live page fetch mid-call is exactly the kind of delay that makes a voice
       // conversation feel broken.
-      const site = (agent === "linda" || agent === "sdr" || agent === "sentinel" || agent === "jenna" || agent === "sebastien" || agent === "dispatch" || agent === "campaign" || agent === "mitsouko" || (agent === "mariska" && !b.roleplay && !b.voice)) && (textForSiteDetect(text).match(/\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s]*)?)/i) || [])[1];
+      const site = (agent === "linda" || agent === "sdr" || agent === "sentinel" || agent === "jenna" || agent === "sebastien" || agent === "dispatch" || agent === "campaign" || agent === "mitsouko" || (agent === "mariska" && !b.roleplay && !b.voice)) && pickSite(text);
+      // Tania, Dec 21 2026: today's cold-email count and any earlier email with this prospect in the business Gmail (read-only) for the Campaign Builder, and for Dispatch on an email-draft task.
+      if ((agent === "campaign" || (agent === "dispatch" && /\b(email draft|cold email|campaign|outreach)\b/i.test(text))) && !b.roleplay && !b.voice) { try { extra += await coldEmailContext(text, { scriptCall, site: false }); } catch (e) { /* optional context */ } }
       const siteIsVideo = site && /(?:youtube\.com|youtu\.be)\//i.test(site);
       if (site && siteIsVideo) {
         // Bug fix, Tania Nov 20: this used to fall into readSite() below, which only works on a normal
