@@ -42,20 +42,20 @@ test("no vendor or product names appear inside the prompt text", () => {
   }
 });
 
-test("the Campaign Builder exists as Dispatch's sub-agent and Dispatch can assign it by name", () => {
+test("Tatiana exists as Dispatch's sub-agent and Dispatch can assign it by name", () => {
   const a = AGENTS.campaign;
-  assert.ok(a && a.name === "Campaign Builder" && a.photo === "img/campaign.svg");
-  assert.equal(agentKeyByName("Campaign"), "campaign");
-  assert.ok(actionsHelp("dispatch").includes("Campaign (Email-campaign builder"));
-  assert.ok(B.includes("((ASK: Campaign |"));
+  assert.ok(a && a.name === "Tatiana" && a.photo === "img/tatiana-email.gif");
+  assert.equal(agentKeyByName("Campaign"), "campaign"); assert.equal(agentKeyByName("Tatiana"), "campaign"); assert.equal(agentKeyByName("tatiana lambert"), "campaign");
+  assert.ok(actionsHelp("dispatch").includes("Tatiana (Email-campaign builder"));
+  assert.ok(B.includes("((ASK: Tatiana |"));
   assert.equal(DEFAULT_BRAINS.campaign, "claude");
-  assert.ok(fs.existsSync(new URL("../../../team/img/campaign.svg", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../../../team/img/tatiana-email.gif", import.meta.url)));
   const page = fs.readFileSync(new URL("../../../team/index.html", import.meta.url), "utf8");
-  assert.ok(/"dispatch", "campaign", "mariska"/.test(page) && /campaign: \{ name: "Campaign Builder"/.test(page));
+  assert.ok(/"dispatch", "campaign", "mariska"/.test(page) && /campaign: \{ name: "Tatiana"/.test(page));
 });
 
-test("the Campaign Builder never sends, hands drafts to Eva with the same line Kobe uses, and follows the Mariska rule", () => {
-  const ASK = "((ASK: Eva | to: <email>; subject: <subject>; body: <the full email exactly as written>; attach: <PDF or none>; links: <links in the body or none>; practice: <name>; website: <url>; state: <state>; phone: <phone>))";
+test("Tatiana never sends, hands drafts to Eva with the same line Kobe uses, and follows the Mariska rule", () => {
+  const ASK = "((ASK: Eva | to: <email>; subject: <subject>; body: <the full email exactly as written>; attach: <PDF or none>; links: <links in the body or none>; practice: <business name>; contact: <the person's name, or none>; website: <url>; state: <state>; phone: <phone or none>))";
   assert.ok(C.includes(ASK));
   assert.ok(AGENTS.sdr.system.includes(ASK), "Kobe's hand-off line changed; keep the two identical");
   for (const k of ["NEVER send an email", "Tania reads them and presses send herself", "REPORT TO MARISKA ONLY WHEN TANIA NAMES HER, NEVER ON CONVERSATION OR ORDINARY TASKS", "never invent an address", "no signature", "never say a practice is \"compliant\" or \"certified\"", "do not touch Alek's or anyone's personal assistant"]) assert.ok(C.toLowerCase().includes(k.toLowerCase()), "missing: " + k);

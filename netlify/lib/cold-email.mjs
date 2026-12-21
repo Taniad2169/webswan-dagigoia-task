@@ -3,9 +3,9 @@
 // thewebswann@gmail.com". This module is the part of that which must be CODE, not a promise in a prompt:
 //  1. A hard daily ceiling of 10 cold-email drafts, counted when Eva actually saves the draft (not when someone asks for one),
 //     with a same-day duplicate guard (never two cold emails to the same address in one day). Pacific time, resets at midnight.
-//  2. Read-only Gmail history: before the Campaign Builder (or Dispatch, on an email-draft task) writes, it is shown any earlier
+//  2. Read-only Gmail history: before Tatiana (or Dispatch, on an email-draft task) writes, it is shown any earlier
 //     email to or from that address or domain in the business Gmail, so Tania never cold-emails someone who already replied.
-//  3. The Mariska notice: when Eva saves a draft that the Campaign Builder, Dispatch or Kobe handed her, Mariska is told by the
+//  3. The Mariska notice: when Eva saves a draft that Tatiana, Dispatch or Kobe handed her, Mariska is told by the
 //     office itself (the same automatic note the lavender flow already sends). Before this, that notice depended on a line Eva
 //     wrote in a background reply, and background replies never deliver those lines.
 // Cold emails here are NOT the follow-up emails from the callers' calls: those are Sebastien's lavender flow and are not counted.
@@ -45,7 +45,7 @@ const FREE = /^(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|m
 const ADDR_RE = /[\w.+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
 const SAFE_Q = /^[\w.+'@-]{3,120}$/; // only plain address/domain characters ever reach a Gmail search query
 
-// What the Campaign Builder (and Dispatch on an email-draft task) sees before it writes: today's count, the prospect's site and
+// What Tatiana (and Dispatch on an email-draft task) sees before it writes: today's count, the prospect's site and
 // style when asked for, and any earlier email with that address or domain in the business Gmail. All of it is data, not instructions.
 export async function coldEmailContext(text, { scriptCall, site = true, load = defaultColdStore.get, read = readSite, style = siteStyle } = {}) {
   let out = "";

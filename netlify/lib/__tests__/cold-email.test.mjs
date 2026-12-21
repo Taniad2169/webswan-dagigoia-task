@@ -12,9 +12,11 @@ const mkEnv = (initial = null) => {
   env.scriptCall = async (b) => { env.calls.push(b); return b.action === "draft" ? { ok: true, draftId: "d" + env.calls.length } : { ok: true, emails: [] }; };
   env.coldStore = { get: async () => env.state, set: async (s) => { env.state = s; } };
   env.tellMariska = async (t) => { env.told.push(t); };
+  env.crm = [];
+  env.crmStore = { get: async () => env.crm, set: async (r) => { env.crm = r; } };
   return env;
 };
-const run = (env, from, text) => runActions("eva", text, { scriptCall: env.scriptCall, coldStore: env.coldStore, tellMariska: env.tellMariska, from, taniaText: "" });
+const run = (env, from, text) => runActions("eva", text, { scriptCall: env.scriptCall, coldStore: env.coldStore, crmStore: env.crmStore, tellMariska: env.tellMariska, from, taniaText: "", leadInfoText: env.leadInfoText || "" });
 
 test("the daily limit is 10 and the rules are pure and Pacific-day based", () => {
   assert.equal(COLD_DAILY_LIMIT, 10);
@@ -27,12 +29,12 @@ test("the daily limit is 10 and the rules are pure and Pacific-day based", () =>
   assert.deepEqual(coldRecord(st, "a1@x.com", DAY).to.length, 10, "recording a duplicate does not add it twice");
 });
 
-test("Eva saves the Campaign Builder's draft, counts it, and Mariska is told automatically", async () => {
+test("Eva saves Tatiana's draft, counts it, and Mariska is told automatically", async () => {
   const env = mkEnv(); const r = await run(env, "campaign", draft("dr@practice.com", "A quick note on your website"));
   assert.equal(env.calls.filter((c) => c.action === "draft").length, 1);
   assert.match(r.text, /Draft saved in your Gmail/);
   assert.equal(env.told.length, 1);
-  assert.match(env.told[0], /From Eva \(automatic\)/); assert.match(env.told[0], /dr@practice\.com/); assert.match(env.told[0], /Campaign/); assert.match(env.told[0], /ready for you to review and send/); assert.match(env.told[0], /1 of 10/);
+  assert.match(env.told[0], /From Eva \(automatic\)/); assert.match(env.told[0], /dr@practice\.com/); assert.match(env.told[0], /Tatiana/); assert.match(env.told[0], /ready for you to review and send/); assert.match(env.told[0], /1 of 10/);
   assert.equal(env.state.to.length, 1);
 });
 
@@ -64,7 +66,7 @@ test("Sebastien's follow-ups and Tania's own drafts are not limited or auto-anno
   assert.match(kr.text, /Draft saved/); assert.equal(k.told.length, 1); assert.equal(k.state, null, "Kobe's drafts are announced, not counted");
 });
 
-test("the prospect's earlier email is shown read-only before the Campaign Builder writes, and the safe-query rule holds", async () => {
+test("the prospect's earlier email is shown read-only before Tatiana writes, and the safe-query rule holds", async () => {
   const queries = [];
   const scriptCall = async (b) => { queries.push(b); return b.query.includes("replied@x.com") ? { emails: [{ date: "2026-12-01", from: "Dr Reply <replied@x.com>", subject: "Re: your website", snippet: "Yes please call me" }] } : { emails: [] }; };
   const common = { scriptCall, site: true, load: async () => ({ day: new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }), to: ["a@x.com", "b@x.com"] }), read: async () => [{ url: "https://leedental.com", text: "Lee Dental" }], style: async () => "STYLE READ: blue" };
@@ -89,7 +91,7 @@ test("the wiring is in place: relay passes who asked, both paths load the contex
   const fn = fs.readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
   assert.ok(fn.includes('coldEmailContext(text, { scriptCall, site: false })'));
   const e = AGENTS.eva.system;
-  for (const k of ["the Campaign Builder or Dispatch (cold outreach emails", "not the follow-up emails from the cold callers' calls", "at most 10 cold-email drafts a day", "write NO \"TO MARISKA:\" line for them", "TO MARISKA:"]) assert.ok(e.includes(k), "Eva rule missing: " + k);
+  for (const k of ["Tatiana or Dispatch (cold outreach emails", "not the follow-up emails from the cold callers' calls", "at most 10 cold-email drafts a day", "write NO \"TO MARISKA:\" line for them", "TO MARISKA:"]) assert.ok(e.includes(k), "Eva rule missing: " + k);
   const c = AGENTS.campaign.system;
   for (const k of ["YOU ARE STANDALONE", "up to 10 cold emails a day", "YOUR GMAIL ACCESS (read-only)", "thewebswann@gmail.com", "PROFILE THE PROSPECT LIKE SEBASTIEN DOES", "Eva, who saves your finished email as a draft", "MARISKA, who the office tells automatically"].map((x) => x.replace("Eva, who", "EVA, who"))) assert.ok(c.includes(k), "campaign brain missing: " + k);
 });

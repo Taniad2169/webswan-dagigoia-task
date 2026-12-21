@@ -968,7 +968,7 @@ async function agentReply(agent, hop = 0) {
         : "\n\n(WorkPilot hasn't sent its lead list yet: Tania just needs to open WorkPilot once, signed in, and it sends automatically. Say that in one line.)";
     } catch (e) {}
   }
-  // Tania, Dec 21 2026: the Campaign Builder (and Dispatch on an email-draft task) read the prospect's site and see any earlier email with them in the business Gmail,
+  // Tania, Dec 21 2026: Tatiana (and Dispatch on an email-draft task) read the prospect's site and see any earlier email with them in the business Gmail,
   // plus today's cold-email count, before they write -- also when the work arrives as a teammate message, which is how Dispatch hands it over.
   if (agent === "campaign" || (agent === "dispatch" && /\b(email draft|cold email|campaign|outreach)\b/i.test(String(last.text || "")))) {
     try { extra += await coldEmailContext(String(last.text || ""), { scriptCall, site: true }); } catch (e) { extra += "\n\n(Could not load the prospect's site or Gmail history: " + String(e.message || e).slice(0, 100) + ". Say so and ask Tania for the page text; never guess.)"; }
@@ -976,7 +976,7 @@ async function agentReply(agent, hop = 0) {
   const notes = (((await st.get("brain-notes", { type: "json" })) || {})[agent] || []).map((n) => "- " + n.note).join("\n");
   const ans = await askAI(brainFor(s, agent), AGENTS[agent].system + (notes ? "\n\nTANIA'S COACHING NOTES:\n" + notes : "") + actionsHelp(agent) + (last.kind === "agentmsg" ? "\n\nThe last message is from a TEAMMATE, not Tania. Answer them directly and completely (your answer goes back to them automatically). Do your part now; ask another teammate only if you truly need them." : "") + "\nToday is " + ptDate() + ".", [...past, { role: "user", content: String(last.text || "") + extra }]);
   let outText = ans.text;
-  try { const { startJobs } = await import("../functions/team-daily.mjs"); outText = (await runActions(agent, outText, { scriptCall, startJobs, hop, from: last.kind === "agentmsg" ? last.from : "" })).text; } catch (e) { outText += "\n\n❌ An action didn't go through (" + String(e.message || e).slice(0, 120) + ")."; }
+  try { const { startJobs } = await import("../functions/team-daily.mjs"); outText = (await runActions(agent, outText, { scriptCall, startJobs, hop, from: last.kind === "agentmsg" ? last.from : "", leadInfoText: last.kind === "agentmsg" ? String(last.text || "") : "" })).text; } catch (e) { outText += "\n\n❌ An action didn't go through (" + String(e.message || e).slice(0, 120) + ")."; }
   await addMessages(agent, [{ role: "agent", text: outText, provider: ans.provider }]);
   return outText;
 }

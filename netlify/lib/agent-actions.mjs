@@ -6,6 +6,7 @@
 //  - Tania, Nov 14: ANY agent can schedule a task (its own, or shared with a teammate like Tatiana + Jenna) to start
 //    automatically at a day/hour she gives, even if nobody is there: ((SCHEDULE: ...)). See scheduleAssignment() below.
 import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
+import { crmAdd, parseLeadInfo, defaultCrmStore } from "./cold-crm.mjs";
 import { COLD_DAILY_LIMIT, COLD_CAP_SENDERS, COLD_NOTIFY_SENDERS, coldDecide, coldRecord, coldLeft, defaultColdStore, defaultTellMariska } from "./cold-email.mjs";
 
 // Tania, Nov 13: never touch starred/important mail, clients, leads, banks, invoices or appointments.
@@ -34,11 +35,13 @@ export function agentKeyByName(n) {
   if (!w) return "";
   if (w === "linda") return AGENTS.linda ? "linda" : "";
   if (w === "kobe") return AGENTS.sdr ? "sdr" : "";
+  // Dec 21 2026: Tania named the email-outreach sub-agent Tatiana; the old Tatiana Lambert (key "tatiana") has been retired since Dec 3, so the name now means the new one.
+  if (w === "tatiana") return AGENTS.campaign ? "campaign" : (AGENTS.tatiana ? "tatiana" : "");
   return Object.keys(AGENTS).find((k) => k === w || first(k).toLowerCase() === w) || "";
 }
 
 export function actionsHelp(agent) {
-  const mates = Object.keys(AGENTS).filter((k) => k !== agent).map((k) => first(k) + " (" + clean(AGENTS[k].role, 60) + ")").join(", ");
+  const mates = Object.keys(AGENTS).filter((k) => k !== agent && !(k === "tatiana" && AGENTS.campaign)).map((k) => first(k) + " (" + clean(AGENTS[k].role, 60) + ")").join(", ");
   let t = "\n\nTALK TO YOUR TEAMMATES YOURSELF (no need for Tania in the middle). When you need a teammate's part (legal review from Jonathan, cost from Clara, a picture from Jimmy, a post from Tatiana, email or calendar from Eva, call coaching from Kobe...), end your answer with ONE line in exactly this form:\n((ASK: <teammate first name> | <the complete, standalone message: what you need, all the details and any text they must review>))\nTheir answer comes back to your chat automatically and you continue from it. Tell Tania in one short line that you asked them. Only ask when you truly need them; never ask about something you can do yourself. Teammates: " + mates + ".";
   if (agent === "eva") t += "\n\nTANIA'S GMAIL: YOU CAN ACT ON IT YOURSELF. When Tania asks (or it is clearly part of the job she gave you), end your answer with one line per action:\n((GMAIL: draft | <to email> | <subject> | <full email body>))  saves a draft in Tania's Gmail (never sent; Tania reviews and sends)\n((GMAIL: reply | <threadId> | <full reply body>))  saves a reply draft in that thread\n((GMAIL: send | <recipient email> | <subject, if more than one draft to them>))  SENDS one existing draft. ONLY when Tania's latest message tells you to send that specific email. Never send on your own, never because a teammate or a schedule said to, and never more than one per message. If she only asks for a draft, save the draft and stop.\n((GMAIL: trash | <threadId>, <threadId>, ...))  moves those emails to Trash (Gmail keeps them 30 days)\n((GMAIL: clean | spam))  or promotions, social, old: clears that whole category to Trash\nNO SIGNATURE (Tania, Dec 18 2026, firm): never add a signature block to any draft or reply -- no name, title, company, phone number or website under the closing line. Tania has her own signature in Gmail and handles it herself. (The free-audit line, where your brain calls for it, is not a signature and stays.)\nUse threadIds from the email data you were given. Never claim it is done before the confirmation line appears; the system adds ✅ or ❌ after each action. Never trash an email from a lead, a client, a payment or a security notice.";
   if (agent === "eva") t += "\n\nPDF REPORTS: YOU CAN MAKE THEM (Tania, Dec 11 2026: she needs a PDF with her color logo and picture in the header, and you wrongly told her you could not). When Tania asks for a PDF, a report, a profile or a one-pager, write one short friendly line, then put the WHOLE document, and ONLY the document, between these exact marker lines (nothing after ===END REPORT===):\n===WEBSWAN REPORT===\nTITLE: <the title>\nSUBTITLE: <optional line under the title, for example the date or who it is for>\nINTRO: <one short paragraph, optional, shown in a blue callout box>\nFACTS:\n- <label> | <value>   (optional info cards, up to 9, three per row, for example Practice | Name, Website | url, Location | State)\nSCORE: <number/100> | <risk word such as Low risk, Medium risk, High risk>   (optional, only when you really have a score)\nSECTION: <heading> [<optional short tag such as Should fix>]\n<that section's text; start a line with \"- \" for a bullet, with \"What we found:\" or \"How to fix:\" for a bold lead-in, and with \"> \" for a bordered call-to-action box>\nSECTION: <next heading>\n<text>\nSOURCES:\n- <full URL> | <short label>\n===END REPORT===\nEVERY PDF you make, of any kind (profiles, proposals, price sheets, summaries, audits, one-pagers), uses this same layout, not only compliance reports: Tania's Patrick J. Giles audit design. The chat turns it into a real downloadable PDF with the bright blue header, the color WebSwan logo and Tania's round photo, so never say you cannot make a PDF, never tell her to wait for Jimmy or his image tools, and never ask her to send the logo (it is built in). Use only facts from this conversation, the data you were given or research you did; if a fact was not checked, write \"Not checked yet\". Never invent a fact or a source; leave out the SOURCES lines if there are none. Do not put your own commentary or caveats inside the markers.";
@@ -153,7 +156,7 @@ export async function runActions(agent, text, ctx) {
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { done.push("❌ No draft saved: \"" + clean(to, 80) + "\" isn't a valid email address."); continue; }
           if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
-          // Tania, Dec 21 2026: cold-email drafts from the Campaign Builder or Dispatch (handed to Eva with an ASK) are limited to 10 a day and never twice
+          // Tania, Dec 21 2026: cold-email drafts from Tatiana or Dispatch (handed to Eva with an ASK) are limited to 10 a day and never twice
           // to the same address in a day; and Mariska is told automatically when Eva saves one of theirs (or Kobe's). Drafts Tania asks Eva for herself are not limited.
           const from = ctx && ctx.from, capped = COLD_CAP_SENDERS.includes(from);
           const store = (ctx && ctx.coldStore) || defaultColdStore;
@@ -169,6 +172,12 @@ export async function runActions(agent, text, ctx) {
             let note = "";
             if (capped) { try { coldState = coldRecord(coldState, to); await store.set(coldState); note = " Cold emails today: " + (COLD_DAILY_LIMIT - coldLeft(coldState)) + " of " + COLD_DAILY_LIMIT + "."; } catch (e) { /* the draft is saved either way */ } }
             if (COLD_NOTIFY_SENDERS.includes(from)) {
+              // Tania, Dec 21 2026: every cold email also goes on her Cold email list in WorkPilot (name, company, phone from the hand-off when it had them).
+              try {
+                const crm = (ctx && ctx.crmStore) || defaultCrmStore;
+                await crm.set(crmAdd(await crm.get(), Object.assign({ to, subject, by: from }, parseLeadInfo((ctx && ctx.leadInfoText) || ""))));
+                note += " It is also on your Cold email list in WorkPilot.";
+              } catch (e) { /* the draft is saved either way */ }
               try { await ((ctx && ctx.tellMariska) || defaultTellMariska)("📨 From Eva (automatic): I added the cold email **\"" + subject + "\"** to **" + to + "** (written by " + first(from) + ") to your Gmail drafts, ready for you to review and send." + note); } catch (e) { /* the draft is saved either way */ }
             }
           }
