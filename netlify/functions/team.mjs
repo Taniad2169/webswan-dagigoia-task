@@ -9,7 +9,7 @@ import { JOBS, scriptCall, scriptCallBiz, getPlan, savePlan, targetMonth, videoS
 import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } from "../lib/content360.mjs";
 import { startJobs } from "./team-daily.mjs";
 import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
-import { leadsBrief } from "../lib/call-data.mjs";
+import { leadsBrief, searchLeadsBrief } from "../lib/call-data.mjs";
 import { readNumbers } from "../lib/activity-stats.mjs";
 import { pickSite } from "../lib/outreach-knowledge.mjs";
 import { coldEmailContext } from "../lib/cold-email.mjs";
@@ -844,6 +844,8 @@ Never invent a source that is not in the research above. If the research above c
         try { extra += "\n\nLIVE VISITOR NUMBERS (read just now from the real counters; report them exactly, label each one -- Sentinel, Rosie, Rachel, Games, Digital Solutions -- with today / last 7 days / last 90 days and the most recent day and time. Never round up or invent a number, and say plainly that counting started Dec 18 2026 for the sources that had no counter before):\n" + await within(readNumbers(), 6000, "visitor numbers"); }
         catch (e) { extra += "\n\n(Could not read the visitor numbers right now: " + String(e.message || e).slice(0, 100) + ". Say so; do not guess any number.)"; }
       }
+      // Tania, Dec 22 2026: any name, doctor, owner or business word she types is searched across ALL her leads, every time, not only when a trigger word is present.
+      if (agent === "dispatch" && !b.roleplay && !b.voice) { try { const lm = await within(searchLeadsBrief(text), 5000, "WorkPilot lead search"); if (lm) extra += "\n\n" + lm + "\nThese are real matches from her WorkPilot leads. Offer them first; never ask her for a state, address or phone number to find a lead."; } catch (e) { /* the full brief below still runs */ } }
       if (agent === "dispatch" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospects?|pipeline|client|clients|customer|note|notes|who is|find|lookup|look up)\b/i.test(text)) {
         try {
           const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");
