@@ -141,3 +141,32 @@ test("photos per day are capped, and deleting a chat removes unsent attachments"
   await call({ action: "delete_chat", chat: first.chat });
   assert.ok(![...mem.keys()].some((k) => k.startsWith("a:") && k.includes(first.chat)));
 });
+
+test("fasting timer + food log are saved per person, cleaned, and never mixed", async () => {
+  mem.clear(); mem.set("job-key", "k"); who = "alekreid45@gmail.com";
+  const now = Date.now();
+  const r = await call({ action: "health_set", health: { fast: { start: now - 3600e3, goal: 16, label: "16:8<b>" }, history: [{ start: now - 90000e3, end: now - 30000e3, goal: 16, label: "16:8" }, { start: "x", end: 1 }],
+    log: { "2026-12-20": [{ id: "a1", t: "Rice & beans", kcal: 640.4, p: 22, c: 100, f: 9, fi: 12 }, { t: "", kcal: 5 }, { t: "bad", kcal: "NaN" }], "bad-date": [{ t: "x", kcal: 1 }] }, targets: { kcal: 2100, protein: 120 } } });
+  assert.equal(r.status, 200);
+  assert.equal(r.health.fast.label, "16:8b"); assert.equal(r.health.history.length, 1); assert.deepEqual(Object.keys(r.health.log), ["2026-12-20"]); assert.equal(r.health.log["2026-12-20"].length, 1); assert.equal(r.health.log["2026-12-20"][0].kcal, 640);
+  assert.deepEqual((await call({ action: "health_get" })).health.targets, { kcal: 2100, protein: 120 });
+  who = "thewebswann@gmail.com"; assert.equal((await call({ action: "health_get" })).health.fast, null, "Tania never sees Alek's log");
+  who = "alekreid45@gmail.com";
+  assert.equal((await call({ action: "health_set", health: { log: { "2026-12-20": Array.from({ length: 3000 }, (_, i) => ({ t: "x".repeat(70), kcal: i })) } } })).status, 413);
+});
+
+test("phone book: Tania can fill Alek's in, nobody else can; names reach the AI, numbers do not", async () => {
+  mem.clear(); mem.set("job-key", "k"); asked.length = 0; bgCalls.length = 0;
+  who = "thewebswann@gmail.com";
+  const set = await call({ action: "contacts_set", for: "alekreid45@gmail.com", contacts: [{ name: "Mom (Tania)", phone: "(415) 877-0687" }, { name: "Bad", phone: "12" }, { name: "mom (tania)", phone: "4158770687" }] });
+  assert.equal(set.status, 200); assert.deepEqual(set.contacts, [{ name: "Mom (Tania)", phone: "+14158770687" }], "normalized, bad and duplicate dropped");
+  assert.equal((await call({ action: "contacts_set", for: "someone@else.com", contacts: [] })).status, 403, "only Alek's book can be set for him");
+  who = "alekreid45@gmail.com";
+  assert.equal((await call({ action: "contacts_set", for: "alekreid45@gmail.com", contacts: [{ name: "X", phone: "4155550100" }] })).status, 403, "Alek cannot use the owner path");
+  assert.deepEqual((await call({ action: "contacts_get" })).contacts, [{ name: "Mom (Tania)", phone: "+14158770687" }]);
+  assert.equal((await call({ action: "contacts_set", contacts: [{ name: "Mom (Tania)", phone: "4158770687" }, { name: "Foreman Mike", phone: "925-555-0142" }] })).contacts.length, 2, "he can edit his own");
+  await call({ action: "send", text: "Text mom that I am running late" });
+  await worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(bgCalls[0]) }));
+  const sys = asked[asked.length - 1].system;
+  assert.match(sys, /PEOPLE IN HIS PHONE BOOK[^\n]*Mom \(Tania\); Foreman Mike/); assert.ok(!/\+1415877|4158770687|925-?555/.test(sys), "no numbers go to the AI");
+});

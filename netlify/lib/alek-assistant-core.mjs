@@ -10,12 +10,14 @@
 //   n:<email>:<day>          ->  number of photos sent that day (a small cost guard)
 //   p:<email>:<chat>:<turn>  ->  "1"   a turn is being worked on   (API creates, worker deletes)
 //   u:<email>:<chat>:<turn>  ->  "1"   an answer he has not seen   (worker creates, API deletes)
+//   k:<email>                ->  [ { name, phone } ]   his phone book (names only go to the AI; numbers stay on the server and his phone)
+//   h:<email>                ->  { fast, history, log, targets }   fasting timer, daily food log, daily targets
 //   push:<email>             ->  [ PushSubscription, ... ]
 //   vapid                    ->  { publicKey, privateKey }
 
 export const ALEK_EMAIL = "alekreid45@gmail.com";
 export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20, chats: 60, titleChars: 60,
-  images: 3, imageChars: 900000, docChars: 14000, imagesPerDay: 20 };
+  images: 3, imageChars: 900000, docChars: 14000, imagesPerDay: 20, contacts: 12, healthChars: 60000 };
 
 const em = (email) => String(email).toLowerCase();
 export const userTurnPrefix = (email) => "t:" + em(email) + ":";
@@ -26,6 +28,8 @@ export const metaKey = (email, chat) => metaPrefix(email) + chat;
 export const markerPrefix = (kind, email, chat) => kind + ":" + em(email) + ":" + (chat ? chat + ":" : "");
 export const attachKey = (email, chat, id) => "a:" + em(email) + ":" + chat + ":" + id;
 export const attachPrefix = (email, chat) => "a:" + em(email) + ":" + chat + ":";
+export const contactsKey = (email) => "k:" + em(email);
+export const healthKey = (email) => "h:" + em(email);
 export const imgCountKey = (email, day) => "n:" + em(email) + ":" + day;
 export const markerKey = (kind, email, chat, id) => markerPrefix(kind, email, chat) + id;
 
@@ -138,4 +142,48 @@ export function withAttachments(text, a) {
   if (a && a.doc) t += "\n\n[Attached document: " + a.doc.name + "]\n" + a.doc.text + "\n[End of document]";
   if (!a || !a.images || !a.images.length) return t;
   return [...a.images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.type, data: im.data } })), { type: "text", text: t || "Please look at this." }];
+}
+
+
+// ---- Phone book (so a text draft can open Messages already addressed) ----
+export function cleanPhone(p) {
+  let d = String(p == null ? "" : p).replace(/[^\d+]/g, ""); const plus = d.startsWith("+"); d = d.replace(/\+/g, "");
+  if (!plus && d.length === 10) d = "1" + d;
+  if (d.length < 8 || d.length > 15) return "";
+  return "+" + d;
+}
+export function cleanContacts(list) {
+  const out = []; const seen = new Set();
+  for (const c of Array.isArray(list) ? list : []) {
+    const name = String(c && c.name || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 40); const phone = cleanPhone(c && c.phone);
+    if (!name || !phone || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase()); out.push({ name, phone }); if (out.length >= LIMITS.contacts) break;
+  }
+  return out;
+}
+
+// ---- Fasting timer + daily food log (kept on the server, so clearing his phone does not lose it) ----
+const clampNum = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+const round1 = (n) => Math.round(n * 10) / 10;
+export function emptyHealth() { return { fast: null, history: [], log: {}, targets: { kcal: null, protein: null } }; }
+export function cleanHealth(h, now = Date.now()) {
+  const out = emptyHealth(); if (!h || typeof h !== "object") return out;
+  const T0 = Date.UTC(2020, 0, 1); const label = (x) => String(x == null ? "" : x).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 24);
+  const f = h.fast;
+  if (f && Number.isFinite(+f.start) && +f.start > T0 && +f.start <= now + 864e5) { const g = clampNum(f.goal, 1, 96); if (g) out.fast = { start: Math.round(+f.start), goal: g, label: label(f.label) }; }
+  for (const e of Array.isArray(h.history) ? h.history.slice(-60) : []) {
+    if (e && Number.isFinite(+e.start) && Number.isFinite(+e.end) && +e.start > T0 && +e.end >= +e.start) { const g = clampNum(e.goal, 1, 96); if (g) out.history.push({ start: Math.round(+e.start), end: Math.round(+e.end), goal: g, label: label(e.label) }); }
+  }
+  const days = Object.keys(h.log && typeof h.log === "object" ? h.log : {}).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(-45);
+  for (const d of days) {
+    const list = [];
+    for (const m of Array.isArray(h.log[d]) ? h.log[d].slice(0, 40) : []) {
+      const name = String(m && m.t || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80); const kcal = clampNum(m && m.kcal, 0, 5000);
+      if (!name || kcal == null) continue;
+      list.push({ id: String(m.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 24) || Math.random().toString(36).slice(2, 10), t: name, kcal: Math.round(kcal), p: round1(clampNum(m.p, 0, 500) || 0), c: round1(clampNum(m.c, 0, 800) || 0), f: round1(clampNum(m.f, 0, 500) || 0), fi: round1(clampNum(m.fi, 0, 200) || 0) });
+    }
+    if (list.length) out.log[d] = list;
+  }
+  const t = h.targets || {}; out.targets = { kcal: clampNum(t.kcal, 500, 10000), protein: clampNum(t.protein, 10, 600) };
+  return out;
 }

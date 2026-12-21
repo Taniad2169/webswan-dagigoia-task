@@ -8,7 +8,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { verifyOwner, reply, cors } from "../lib/auth.mjs";
 import {
-  ALEK_EMAIL, LIMITS, userTurnPrefix, turnPrefix, turnKey, metaPrefix, metaKey, markerPrefix, markerKey, attachKey, attachPrefix, imgCountKey, cleanAttachments, hasAttachments, attachNote,
+  ALEK_EMAIL, LIMITS, userTurnPrefix, turnPrefix, turnKey, metaPrefix, metaKey, markerPrefix, markerKey, attachKey, attachPrefix, imgCountKey, cleanAttachments, hasAttachments, attachNote, contactsKey, healthKey, cleanContacts, cleanHealth, emptyHealth,
   newTurnId, dayPart, isTurnId, isChatId, idFromKey, titleFrom, countMarkers, cleanText, summarize,
 } from "../lib/alek-assistant-core.mjs";
 
@@ -126,6 +126,29 @@ export default async (req) => {
       for (const kind of ["u", "p"]) for (const k of await keysOf(s, markerPrefix(kind, email, b.chat))) await s.delete(k);
       await s.delete(metaKey(email, b.chat));
       return reply(200, { ok: true }, origin);
+    }
+
+    if (b.action === "health_get") {
+      return reply(200, { ok: true, health: cleanHealth(await s.get(healthKey(email), { type: "json" }).catch(() => null)) }, origin);
+    }
+    if (b.action === "health_set") {
+      if (JSON.stringify(b.health || {}).length > LIMITS.healthChars) return reply(413, { error: "That is too much to save at once." }, origin);
+      const h = cleanHealth(b.health); await s.setJSON(healthKey(email), h);
+      return reply(200, { ok: true, health: h }, origin);
+    }
+    if (b.action === "contacts_get") {
+      return reply(200, { ok: true, contacts: cleanContacts(await s.get(contactsKey(email), { type: "json" }).catch(() => null)) }, origin);
+    }
+    if (b.action === "contacts_set") {
+      let target = email;
+      if (b.for) {
+        // Only the account owner can fill in his phone book for him (so the numbers never sit in a public file).
+        let owner = false; try { await verifyOwner(req); owner = true; } catch {}
+        if (!owner || String(b.for).toLowerCase() !== ALEK_EMAIL) return reply(403, { error: "not allowed" }, origin);
+        target = ALEK_EMAIL;
+      }
+      const list = cleanContacts(b.contacts); await s.setJSON(contactsKey(target), list);
+      return reply(200, { ok: true, contacts: list }, origin);
     }
 
     if (b.action === "push_key") {

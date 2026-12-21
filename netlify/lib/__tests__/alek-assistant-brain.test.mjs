@@ -77,6 +77,15 @@ test("nutrition brain: honest about photos, diabetes, fasting, belief-based diet
   assert.match(S, /not a licensed physician/);
   assert.match(S, /Never diagnose/);
   assert.match(S, /===DOCUMENT Title of the document===/);
-  assert.match(S, /Calculators button/);
+  assert.match(S, /Tools button/);
   assert.doesNotMatch(S, /SNAQ|EatDot|ChronoFast|Eat This Much|Etsy/i, "no vendor names in his brain");
+});
+
+test("brain: meal cards, fasting/log awareness, and text drafts addressed from his phone book", () => {
+  const S = ALEK_ASSISTANT_SYSTEM;
+  assert.match(S, /===MEAL Short name of the meal===/); assert.match(S, /kcal: 520-680/);
+  assert.match(S, /You cannot see his log or timer yourself/);
+  assert.match(S, /make the first line of the draft exactly "To: Name"/);
+  assert.match(S, /do not ask for or invent a phone number/);
+  assert.doesNotMatch(S, /\b\d{3}[- .]?\d{3}[- .]?\d{4}\b/, "no phone numbers in his brain");
 });
