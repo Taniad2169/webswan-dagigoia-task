@@ -4,7 +4,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { askAI } from "../lib/team.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
-import { turnPrefix, turnKey, isTurnId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
+import { turnPrefix, turnKey, metaKey, markerKey, isTurnId, isChatId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
 
@@ -31,12 +31,12 @@ export default async (req) => {
   if (!key || req.headers.get("x-job-key") !== key) return new Response("no", { status: 403 });
   let b = {}; try { b = await req.json(); } catch {}
   const email = String(b.email || "").toLowerCase();
-  if (!email || !isTurnId(b.id)) return new Response("bad", { status: 400 });
-  const s = store(); const k = turnKey(email, b.id);
+  if (!email || !isTurnId(b.id) || !isChatId(b.chat)) return new Response("bad", { status: 400 });
+  const s = store(); const k = turnKey(email, b.chat, b.id);
   const turn = await s.get(k, { type: "json" });
-  if (!turn || turn.status !== "pending") return new Response("ok");
+  if (!turn || turn.status !== "pending") { await s.delete(markerKey("p", email, b.chat, b.id)); return new Response("ok"); }
   try {
-    const { blobs } = await s.list({ prefix: turnPrefix(email) });
+    const { blobs } = await s.list({ prefix: turnPrefix(email, b.chat) });
     const prior = await Promise.all(blobs.map((x) => x.key).sort().slice(-(LIMITS.context + 4)).map((x) => s.get(x, { type: "json" }).catch(() => null)));
     const messages = buildMessages(prior.filter(Boolean), turn);
     const today = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", year: "numeric", month: "long", day: "numeric" });
@@ -49,6 +49,13 @@ export default async (req) => {
     console.log("alek turn failed:", String(e && e.message || e).slice(0, 200));
     await s.setJSON(k, { ...turn, status: "error", answer: "I could not finish that one just now. Please ask me again.", doneAt: new Date().toISOString(), seen: false });
   }
+  // If he deleted the chat while this was running, leave nothing behind (no orphan turn, no stuck green dot).
+  if (!(await s.get(metaKey(email, b.chat), { type: "json" }))) {
+    await s.delete(k); await s.delete(markerKey("p", email, b.chat, b.id)); return new Response("ok");
+  }
+  // The green dot: the answer is waiting (unseen), and the "working on it" marker goes away.
+  await s.set(markerKey("u", email, b.chat, b.id), "1");
+  await s.delete(markerKey("p", email, b.chat, b.id));
   await tellPhone(s, email, turn.ask);
   return new Response("ok");
 };

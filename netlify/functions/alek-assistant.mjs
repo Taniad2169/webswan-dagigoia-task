@@ -7,7 +7,10 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { verifyOwner, reply, cors } from "../lib/auth.mjs";
-import { ALEK_EMAIL, LIMITS, turnPrefix, turnKey, newTurnId, dayPart, isTurnId, cleanText, summarize } from "../lib/alek-assistant-core.mjs";
+import {
+  ALEK_EMAIL, LIMITS, userTurnPrefix, turnPrefix, turnKey, metaPrefix, metaKey, markerPrefix, markerKey,
+  newTurnId, dayPart, isTurnId, isChatId, idFromKey, titleFrom, countMarkers, cleanText, summarize,
+} from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
 
@@ -22,11 +25,15 @@ async function jobKey() {
   if (!key) { key = crypto.randomBytes(24).toString("base64url"); await t.set("job-key", key); }
   return key;
 }
-async function loadTurns(s, email) {
-  const { blobs } = await s.list({ prefix: turnPrefix(email) });
-  const keys = blobs.map((b) => b.key).sort().slice(-LIMITS.listLimit);
+const keysOf = async (s, prefix) => (await s.list({ prefix })).blobs.map((b) => b.key).sort();
+async function loadTurns(s, email, chat) {
+  const keys = (await keysOf(s, turnPrefix(email, chat))).slice(-LIMITS.listLimit);
   const rows = await Promise.all(keys.map((k) => s.get(k, { type: "json" }).catch(() => null)));
   return rows.filter(Boolean);
+}
+async function status(s, email) {
+  const [u, p] = await Promise.all([keysOf(s, markerPrefix("u", email)), keysOf(s, markerPrefix("p", email))]);
+  return countMarkers(u, p);
 }
 
 export default async (req) => {
@@ -39,44 +46,75 @@ export default async (req) => {
   let b = {}; try { b = await req.json(); } catch {}
   const s = store();
   try {
+    if (b.action === "status") {
+      return reply(200, { ok: true, ...(await status(s, email)) }, origin);
+    }
+
+    if (b.action === "chats") {
+      const keys = (await keysOf(s, metaPrefix(email))).slice(-LIMITS.chats);
+      const metas = (await Promise.all(keys.map((k) => s.get(k, { type: "json" }).catch(() => null)))).filter(Boolean);
+      const st = await status(s, email);
+      const chats = metas.map((m) => ({ id: m.id, title: m.title, last: m.last || m.at, unseen: st.byChat[m.id] || 0, pending: st.pendingByChat[m.id] || 0 }))
+        .sort((x, y) => (x.last < y.last ? 1 : -1));
+      return reply(200, { ok: true, chats, unseen: st.unseen, pending: st.pending }, origin);
+    }
+
     if (b.action === "list") {
-      return reply(200, { ok: true, ...summarize(await loadTurns(s, email)) }, origin);
+      if (!isChatId(b.chat)) return reply(400, { error: "bad chat" }, origin);
+      return reply(200, { ok: true, chat: b.chat, ...summarize(await loadTurns(s, email, b.chat)) }, origin);
     }
 
     if (b.action === "send") {
       const text = cleanText(b.text);
       if (!text) return reply(400, { error: "Type or paste something first." }, origin);
-      const today = await s.list({ prefix: turnPrefix(email) + dayPart() });
-      if (today.blobs.length >= LIMITS.perDay) return reply(429, { error: "That is the limit for today. Try again tomorrow." }, origin);
+      const day = dayPart();
+      const todayCount = (await keysOf(s, userTurnPrefix(email))).filter((k) => idFromKey(k).startsWith(day)).length;
+      if (todayCount >= LIMITS.perDay) return reply(429, { error: "That is the limit for today. Try again tomorrow." }, origin);
+      let chat = b.chat;
+      const now = new Date().toISOString();
+      if (chat) {
+        if (!isChatId(chat)) return reply(400, { error: "bad chat" }, origin);
+        const meta = await s.get(metaKey(email, chat), { type: "json" });
+        if (!meta) return reply(404, { error: "That chat is gone. Start a new one." }, origin);
+        await s.setJSON(metaKey(email, chat), { ...meta, last: now });
+      } else {
+        chat = newTurnId();
+        await s.setJSON(metaKey(email, chat), { id: chat, title: titleFrom(text), at: now, last: now });
+      }
       const id = newTurnId();
-      const turn = { id, ask: text, at: new Date().toISOString(), status: "pending", answer: "", provider: "", seen: false };
-      await s.setJSON(turnKey(email, id), turn);
+      const turn = { id, chat, ask: text, at: now, status: "pending", answer: "", provider: "", seen: false };
+      await s.setJSON(turnKey(email, chat, id), turn);
+      await s.set(markerKey("p", email, chat, id), "1");
       const base = process.env.URL || "https://webswan-billing.netlify.app";
       let started = false;
       try {
         const r = await fetch(base + "/.netlify/functions/alek-assistant-background", {
-          method: "POST", headers: { "x-job-key": await jobKey(), "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+          method: "POST", headers: { "x-job-key": await jobKey(), "Content-Type": "application/json" }, body: JSON.stringify({ email, chat, id }),
         });
         started = r.ok || r.status === 202;
       } catch {}
       if (!started) {
-        await s.setJSON(turnKey(email, id), { ...turn, status: "error", answer: "I could not start on that just now. Please send it again.", doneAt: new Date().toISOString() });
+        await s.setJSON(turnKey(email, chat, id), { ...turn, status: "error", answer: "I could not start on that just now. Please send it again.", doneAt: new Date().toISOString() });
+        await s.delete(markerKey("p", email, chat, id));
       }
-      return reply(200, { ok: true, id, started }, origin);
+      return reply(200, { ok: true, id, chat, started }, origin);
     }
 
     if (b.action === "seen") {
-      const ids = (Array.isArray(b.ids) ? b.ids : []).filter(isTurnId).slice(0, 80);
-      for (const id of ids) {
-        const k = turnKey(email, id); const t = await s.get(k, { type: "json" });
-        if (t && (t.status === "done" || t.status === "error") && !t.seen) await s.setJSON(k, { ...t, seen: true });
+      if (!isChatId(b.chat)) return reply(400, { error: "bad chat" }, origin);
+      for (const mk of await keysOf(s, markerPrefix("u", email, b.chat))) {
+        const id = idFromKey(mk); const k = turnKey(email, b.chat, id); const t = await s.get(k, { type: "json" });
+        if (t && !t.seen) await s.setJSON(k, { ...t, seen: true });
+        await s.delete(mk);
       }
       return reply(200, { ok: true }, origin);
     }
 
-    if (b.action === "delete") {
-      if (!isTurnId(b.id)) return reply(400, { error: "bad id" }, origin);
-      await s.delete(turnKey(email, b.id));
+    if (b.action === "delete_chat") {
+      if (!isChatId(b.chat)) return reply(400, { error: "bad chat" }, origin);
+      for (const k of await keysOf(s, turnPrefix(email, b.chat))) await s.delete(k);
+      for (const kind of ["u", "p"]) for (const k of await keysOf(s, markerPrefix(kind, email, b.chat))) await s.delete(k);
+      await s.delete(metaKey(email, b.chat));
       return reply(200, { ok: true }, origin);
     }
 

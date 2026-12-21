@@ -1,25 +1,49 @@
 // Aleksander's Assistant: the small, testable pieces behind the API and the background worker.
 // Everything here is plain logic (no network), so the tests can run it.
 //
-// Storage model (Netlify Blobs store "alek-assistant"): one blob per exchange ("turn"), so the API (which creates
-// and marks seen) and the background worker (which fills in the answer) never overwrite each other's data.
-//   t:<email>:<YYYYMMDD>-<HHMMSS>-<rand>  ->  { id, ask, at, status: pending|done|error, answer, provider, doneAt, seen }
-//   push:<email>                          ->  [ PushSubscription, ... ]
-//   vapid                                 ->  { publicKey, privateKey }
+// Storage model (Netlify Blobs store "alek-assistant"). One blob per exchange ("turn"), grouped into chats, so the API (which
+// creates turns and marks them seen) and the background worker (which fills in the answer) never overwrite each other's data.
+// Counts for the green dot use tiny marker blobs, so checking for news is a key listing (no blob reads).
+//   t:<email>:<chat>:<turn>  ->  { id, chat, ask, at, status: pending|done|error, answer, provider, doneAt, seen }
+//   c:<email>:<chat>         ->  { id, title, at, last }          (written only by the API)
+//   p:<email>:<chat>:<turn>  ->  "1"   a turn is being worked on   (API creates, worker deletes)
+//   u:<email>:<chat>:<turn>  ->  "1"   an answer he has not seen   (worker creates, API deletes)
+//   push:<email>             ->  [ PushSubscription, ... ]
+//   vapid                    ->  { publicKey, privateKey }
 
 export const ALEK_EMAIL = "alekreid45@gmail.com";
-export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20 };
+export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20, chats: 60, titleChars: 60 };
 
-export const turnPrefix = (email) => "t:" + String(email).toLowerCase() + ":";
+const em = (email) => String(email).toLowerCase();
+export const userTurnPrefix = (email) => "t:" + em(email) + ":";
+export const turnPrefix = (email, chat) => "t:" + em(email) + ":" + chat + ":";
+export const turnKey = (email, chat, id) => turnPrefix(email, chat) + id;
+export const metaPrefix = (email) => "c:" + em(email) + ":";
+export const metaKey = (email, chat) => metaPrefix(email) + chat;
+export const markerPrefix = (kind, email, chat) => kind + ":" + em(email) + ":" + (chat ? chat + ":" : "");
+export const markerKey = (kind, email, chat, id) => markerPrefix(kind, email, chat) + id;
 
-// Sortable id: day, time, random. The day part lets us count "today's" turns with a prefix listing.
+// Sortable id: day, time, random. The day part lets us count "today's" turns from the keys alone.
 export function newTurnId(now = new Date(), rand = Math.random().toString(36).slice(2, 8)) {
   const p = (n, l = 2) => String(n).padStart(l, "0");
   return now.getUTCFullYear() + p(now.getUTCMonth() + 1) + p(now.getUTCDate()) + "-" + p(now.getUTCHours()) + p(now.getUTCMinutes()) + p(now.getUTCSeconds()) + "-" + rand;
 }
 export const dayPart = (now = new Date()) => newTurnId(now, "x").slice(0, 8);
-export const turnKey = (email, id) => turnPrefix(email) + id;
 export const isTurnId = (id) => /^\d{8}-\d{6}-[a-z0-9]{3,12}$/.test(String(id || ""));
+export const isChatId = isTurnId; // chats use the same sortable id format
+export const idFromKey = (key) => String(key).split(":").pop();
+export const chatFromKey = (key) => String(key).split(":").slice(-2, -1)[0] || "";
+export function idTime(id) { const m = String(id).match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN; }
+export const titleFrom = (text) => { const t = cleanText(text).replace(/\s+/g, " "); return t.length > LIMITS.titleChars ? t.slice(0, LIMITS.titleChars - 1).trimEnd() + "\u2026" : t; };
+
+// From marker KEYS only: how many answers are unseen, how many turns are still running (stale ones ignored), and per chat.
+export function countMarkers(unseenKeys, pendingKeys, now = Date.now()) {
+  const byChat = {};
+  for (const k of unseenKeys || []) { const c = chatFromKey(k); byChat[c] = (byChat[c] || 0) + 1; }
+  const live = (pendingKeys || []).filter((k) => { const t = idTime(idFromKey(k)); return Number.isFinite(t) && now - t < LIMITS.pendingMinutes * 60e3; });
+  const pendingByChat = {}; for (const k of live) { const c = chatFromKey(k); pendingByChat[c] = (pendingByChat[c] || 0) + 1; }
+  return { unseen: (unseenKeys || []).length, pending: live.length, byChat, pendingByChat };
+}
 
 export function cleanText(t) {
   return String(t == null ? "" : t).replace(/\u0000/g, "").replace(/\r\n/g, "\n").trim().slice(0, LIMITS.text);
