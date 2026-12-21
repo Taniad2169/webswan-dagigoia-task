@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AGENTS } from "../team.mjs";
 import { CALL_BLOCKS } from "../call-scripts.mjs";
-import { COMPLIANCE_METHOD_BRIEF, JONATHAN_DOCTOR_PHONE_KNOWLEDGE } from "../compliance-method-knowledge.mjs";
+import fs from "node:fs";
+import { COMPLIANCE_METHOD_BRIEF, JONATHAN_DOCTOR_PHONE_KNOWLEDGE, SENTINEL_DIY_COMPLIANCE_KNOWLEDGE } from "../compliance-method-knowledge.mjs";
+import { DISPATCH_JOB_SEARCH_BRIEF } from "../job-search-knowledge.mjs";
+import { withPhoneRules } from "../phone-rules.mjs";
+import { validateAssembledPrompt } from "../prompt-safeguards.mjs";
 
 // Tania, Dec 20 2026: the compliance-check method (from the Comp AI page source) goes to Jonathan, Dispatch and Sentinel, and the short
 // doctor-phone version to Jonathan's phone line -- and nobody else gets it unasked.
@@ -20,5 +24,27 @@ test("Jonathan's phone line has the doctor knowledge and still fits the internal
   const raw = CALL_BLOCKS.jonathanin.join("\n\n");
   assert.ok(raw.includes(JONATHAN_DOCTOR_PHONE_KNOWLEDGE));
   assert.match(raw, /HIPAA certified/);
-  assert.ok(!CALL_BLOCKS.jonathan.join("\n").includes("DOCTOR KNOWLEDGE:"), "the outbound prompt (at its cap) is untouched");
+  const v = validateAssembledPrompt(withPhoneRules(raw, "jonathanin"), { agentKey: "jonathanin" });
+  assert.equal(v.overTarget, false, v.reason);
+});
+test("Jonathan's OUTBOUND prompt carries it too and stays under Cartesia's hard cap", () => {
+  const out = CALL_BLOCKS.jonathan.join("\n\n");
+  assert.ok(out.includes(JONATHAN_DOCTOR_PHONE_KNOWLEDGE));
+  const v = validateAssembledPrompt(withPhoneRules(out, "jonathan"), { agentKey: "jonathan" });
+  assert.equal(v.overHardCap, false, v.reason);
+  assert.match(out, /AFTER THE CALL: save the consultation results/); // the after-call/orange/Mariska rule survived the trim
+  assert.match(out, /the lead turns orange automatically and Mariska is notified immediately/);
+});
+test("Sentinel DIY carries the customer-safe compliance-check section, with no vendor name and no certification claims", () => {
+  const src = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(src.includes("${SENTINEL_DIY_COMPLIANCE_KNOWLEDGE}"));
+  assert.ok(!/comp ?ai|trycomp/i.test(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE));
+  assert.match(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE, /Never say a site is "HIPAA certified,"/);
+});
+test("Dispatch alone carries the job-search method (license keywords, honest match, no auto-apply)", () => {
+  assert.ok(AGENTS.dispatch.system.includes("JOB SEARCH, WHEN TANIA"));
+  for (const k of ["linda", "sentinel", "mariska", "rosie"]) if (AGENTS[k]) assert.ok(!AGENTS[k].system.includes("JOB SEARCH, WHEN TANIA"), k);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /LICENSE AND CERTIFICATION KEYWORDS, EXACT/);
+  assert.match(DISPATCH_JOB_SEARCH_BRIEF, /You do NOT apply for anyone/);
+  assert.ok(!/3,000,000|8,000,000/.test(DISPATCH_JOB_SEARCH_BRIEF.replace(/none of its marketing numbers[^.]*\./, "")), "their numbers are not ours");
 });
