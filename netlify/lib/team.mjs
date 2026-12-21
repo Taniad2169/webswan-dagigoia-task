@@ -6,6 +6,8 @@ import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { DISPATCH_JOB_SEARCH_BRIEF } from "./job-search-knowledge.mjs";
 import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
 import { DISPATCH_SEARCH_LISTENING_BRIEF } from "./search-listening-knowledge.mjs";
+import { DISPATCH_OUTREACH_BRIEF } from "./outreach-knowledge.mjs";
+import { CAMPAIGN_BUILDER_SYSTEM, CAMPAIGN_NAME, CAMPAIGN_ROLE } from "./campaign-builder-brain.mjs";
 import { DISPATCH_LOAN_FINDER_BRIEF, DISPATCH_PROSPECT_SIGNALS_BRIEF, DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF } from "./funding-and-prospecting-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
@@ -1889,7 +1891,7 @@ export function phoneNotes(list) { return (list || []).filter((n) => n && n.note
 // and Jonathan-legal (legal research) -- since those models already have her strong prompts and the
 // page sources loaded into them, DeepSeek is fine for Eva, Jimmy, office George and office Alek (routine/templated work).
 // Tania, Dec 1 2026: "sentinel uses claude and sebastien jonathan everyone else is on deepseek" -- only Sentinel, Sebastien and Jonathan (code-key "linda") stay on Claude; every other agent defaults to DeepSeek.
-export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "deepseek", jimmy: "deepseek", linda: "claude", clara: "deepseek", rachel: "deepseek", sdr: "deepseek", jenna: "deepseek", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek", gips: "chatgpt" };
+export const DEFAULT_BRAINS = { eva: "deepseek", tatiana: "deepseek", jimmy: "deepseek", linda: "claude", clara: "deepseek", rachel: "deepseek", sdr: "deepseek", jenna: "deepseek", sebastien: "claude", sentinel: "claude", george: "deepseek", alek: "deepseek", gips: "chatgpt", campaign: "claude" };
 // Tania, Nov 25 ("put Jimmy on pause as well" -- part of a Netlify cost-cutting pass alongside the dialer
 // blackout): Jimmy's own ongoing conversation is unaffected (he can still talk), but the actual image/video
 // generation calls (the expensive Gemini/Veo part) stop while he's listed here. Open-ended, like TRAINING_FOCUS
@@ -2037,6 +2039,11 @@ AGENTS.dispatch.system += DISPATCH_LOAN_FINDER_BRIEF;
 AGENTS.dispatch.system += DISPATCH_PROSPECT_SIGNALS_BRIEF;
 AGENTS.dispatch.system += DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF;
 AGENTS.dispatch.system += DISPATCH_SEARCH_LISTENING_BRIEF;
+
+// Tania, Dec 21 2026: prompt writing, cold call scripts, cold emails, lead research and outreach strategy (method from the nine page sources she pasted),
+// plus a sub-agent for Dispatch that builds email-marketing campaigns. Dispatch only; NOT Alek's personal assistant.
+AGENTS.dispatch.system += DISPATCH_OUTREACH_BRIEF;
+AGENTS.campaign = { name: CAMPAIGN_NAME, role: CAMPAIGN_ROLE, photo: "img/campaign.svg", system: CAMPAIGN_BUILDER_SYSTEM };
 
 // Gips (CSO) carries the marketing-agent industry context Tania fed him, Dec 6 2026.
 AGENTS.gips.system += MARKETING_AGENT_KNOWLEDGE;
