@@ -8,7 +8,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { verifyOwner, reply, cors } from "../lib/auth.mjs";
 import {
-  ALEK_EMAIL, LIMITS, userTurnPrefix, turnPrefix, turnKey, metaPrefix, metaKey, markerPrefix, markerKey,
+  ALEK_EMAIL, LIMITS, userTurnPrefix, turnPrefix, turnKey, metaPrefix, metaKey, markerPrefix, markerKey, attachKey, attachPrefix, imgCountKey, cleanAttachments, hasAttachments, attachNote,
   newTurnId, dayPart, isTurnId, isChatId, idFromKey, titleFrom, countMarkers, cleanText, summarize,
 } from "../lib/alek-assistant-core.mjs";
 
@@ -65,11 +65,18 @@ export default async (req) => {
     }
 
     if (b.action === "send") {
-      const text = cleanText(b.text);
+      const att = cleanAttachments(b);
+      if (att.error) return reply(400, { error: att.error }, origin);
+      const text = cleanText(b.text) || (hasAttachments(att) ? "Please look at what I attached." : "");
       if (!text) return reply(400, { error: "Type or paste something first." }, origin);
       const day = dayPart();
       const todayCount = (await keysOf(s, userTurnPrefix(email))).filter((k) => idFromKey(k).startsWith(day)).length;
       if (todayCount >= LIMITS.perDay) return reply(429, { error: "That is the limit for today. Try again tomorrow." }, origin);
+      if (att.images.length) {
+        const n = Number(await s.get(imgCountKey(email, day), { type: "json" }).catch(() => 0)) || 0;
+        if (n + att.images.length > LIMITS.imagesPerDay) return reply(429, { error: "That is the photo limit for today. Try again tomorrow, or type what is on the plate." }, origin);
+        await s.setJSON(imgCountKey(email, day), n + att.images.length);
+      }
       let chat = b.chat;
       const now = new Date().toISOString();
       if (chat) {
@@ -82,7 +89,8 @@ export default async (req) => {
         await s.setJSON(metaKey(email, chat), { id: chat, title: titleFrom(text), at: now, last: now });
       }
       const id = newTurnId();
-      const turn = { id, chat, ask: text, at: now, status: "pending", answer: "", provider: "", seen: false };
+      const turn = { id, chat, ask: text, at: now, status: "pending", answer: "", provider: "", seen: false, att: attachNote(att) };
+      if (hasAttachments(att)) await s.setJSON(attachKey(email, chat, id), att);
       await s.setJSON(turnKey(email, chat, id), turn);
       await s.set(markerKey("p", email, chat, id), "1");
       const base = process.env.URL || "https://webswan-billing.netlify.app";
@@ -96,6 +104,7 @@ export default async (req) => {
       if (!started) {
         await s.setJSON(turnKey(email, chat, id), { ...turn, status: "error", answer: "I could not start on that just now. Please send it again.", doneAt: new Date().toISOString() });
         await s.delete(markerKey("p", email, chat, id));
+        await s.delete(attachKey(email, chat, id));
       }
       return reply(200, { ok: true, id, chat, started }, origin);
     }
@@ -113,6 +122,7 @@ export default async (req) => {
     if (b.action === "delete_chat") {
       if (!isChatId(b.chat)) return reply(400, { error: "bad chat" }, origin);
       for (const k of await keysOf(s, turnPrefix(email, b.chat))) await s.delete(k);
+      for (const k of await keysOf(s, attachPrefix(email, b.chat))) await s.delete(k);
       for (const kind of ["u", "p"]) for (const k of await keysOf(s, markerPrefix(kind, email, b.chat))) await s.delete(k);
       await s.delete(metaKey(email, b.chat));
       return reply(200, { ok: true }, origin);

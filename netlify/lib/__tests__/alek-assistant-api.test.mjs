@@ -93,3 +93,51 @@ test("strangers and bad input are refused", async () => {
   // the worker answers nobody without the job key
   const r = await worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "wrong" }, body: "{}" })); assert.equal(r.status, 403);
 });
+
+const JPG = "/9j/4AAQSkZJRgABAQEASABIAAD/" + "A".repeat(200);
+test("a photo and a document reach the model once, then are deleted; later turns never carry the photo", async () => {
+  mem.clear(); mem.set("job-key", "k"); asked.length = 0; bgCalls.length = 0;
+  const s = await call({ action: "send", text: "Estimate this meal", images: [{ type: "image/jpeg", data: JPG }], doc: { name: "labs.pdf", text: "Glucose 98 mg/dL" } });
+  assert.equal(s.status, 200); assert.ok(s.chat);
+  assert.ok([...mem.keys()].some((k) => k.startsWith("a:")), "attachment stored for the worker");
+  await worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(bgCalls[0]) }));
+  const q = asked[asked.length - 1];
+  assert.equal(q.provider, "claude-only", "a photo is only ever sent to Claude, with no fallback");
+  const last = q.messages[q.messages.length - 1];
+  assert.ok(Array.isArray(last.content)); assert.equal(last.content[0].type, "image"); assert.equal(last.content[0].source.media_type, "image/jpeg");
+  const textPart = last.content.find((c) => c.type === "text").text;
+  assert.match(textPart, /Estimate this meal/); assert.match(textPart, /\[Attached document: labs\.pdf\]/); assert.match(textPart, /Glucose 98/);
+  assert.ok(![...mem.keys()].some((k) => k.startsWith("a:")), "attachment deleted after the answer");
+  const l = await call({ action: "list", chat: s.chat });
+  assert.deepEqual(l.turns[0].att, { images: 1, doc: "labs.pdf" });
+  assert.ok(!JSON.stringify(l).includes(JPG) && !JSON.stringify(l).includes("Glucose 98"), "the list never hands the photo or document back");
+  // follow-up: history is plain text, no image blocks
+  const f = await call({ action: "send", chat: s.chat, text: "Now make it lower carb" });
+  await worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(bgCalls[1]) }));
+  const q2 = asked[asked.length - 1];
+  assert.ok(q2.messages.every((m) => typeof m.content === "string"), "photo is not resent");
+  assert.notEqual(q2.provider, "claude-only");
+});
+
+test("a document alone goes to Claude (never the web-search brain) and photos are checked", async () => {
+  mem.clear(); mem.set("job-key", "k"); asked.length = 0; bgCalls.length = 0;
+  await call({ action: "send", text: "find the best price for this", doc: { name: "plan.txt", text: "Monday: oats" } });
+  await worker(new Request("https://x/", { method: "POST", headers: { "x-job-key": "k" }, body: JSON.stringify(bgCalls[0]) }));
+  assert.equal(asked[asked.length - 1].provider, "claude");
+  assert.equal((await call({ action: "send", text: "x", images: [1, 2, 3, 4].map(() => ({ type: "image/jpeg", data: JPG })) })).status, 400, "max 3 photos");
+  assert.equal((await call({ action: "send", text: "x", images: [{ type: "image/gif", data: JPG }] })).status, 400, "only jpeg, png, webp");
+  assert.equal((await call({ action: "send", text: "x", images: [{ type: "image/jpeg", data: "<script>" + "A".repeat(200) }] })).status, 400, "not base64");
+  assert.equal((await call({ action: "send", text: "x", images: [{ type: "image/jpeg", data: "A".repeat(900001) }] })).status, 400, "too big");
+  assert.equal((await call({ action: "send", text: "", images: [{ type: "image/jpeg", data: JPG }] })).status, 200, "a photo with no words is fine");
+});
+
+test("photos per day are capped, and deleting a chat removes unsent attachments", async () => {
+  mem.clear(); mem.set("job-key", "k"); bgCalls.length = 0;
+  let last;
+  for (let i = 0; i < 7; i++) last = await call({ action: "send", text: "pic " + i, images: [JPG, JPG, JPG].map((data) => ({ type: "image/jpeg", data })) });
+  assert.equal(last.status, 429, "20 photos a day");
+  const first = await call({ action: "send", text: "one more", doc: { name: "a.txt", text: "hello" } });
+  assert.ok(first.chat);
+  await call({ action: "delete_chat", chat: first.chat });
+  assert.ok(![...mem.keys()].some((k) => k.startsWith("a:") && k.includes(first.chat)));
+});

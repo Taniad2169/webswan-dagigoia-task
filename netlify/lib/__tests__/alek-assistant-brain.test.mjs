@@ -65,3 +65,18 @@ test("his brain can cook: international recipes, allergy-safe, food safety, no i
   assert.match(ALEK_ASSISTANT_SYSTEM, /Do not invent calorie or nutrition numbers/);
   assert.doesNotMatch(ALEK_ASSISTANT_SYSTEM, /DishGen/i);
 });
+
+test("nutrition brain: honest about photos, diabetes, fasting, belief-based diets; documents use the PDF card format", () => {
+  const S = ALEK_ASSISTANT_SYSTEM;
+  assert.match(S, /NUTRITION AND MEAL PLANNING/);
+  assert.match(S, /Mifflin-St Jeor/);
+  assert.match(S, /Never calculate or suggest an insulin or medication dose/);
+  assert.match(S, /You cannot predict anyone's glucose without their own sensor data/);
+  assert.match(S, /a photo cannot see the oil, sugar or sauce/);
+  assert.match(S, /Do not invent fasting "stages" as facts/);
+  assert.match(S, /not a licensed physician/);
+  assert.match(S, /Never diagnose/);
+  assert.match(S, /===DOCUMENT Title of the document===/);
+  assert.match(S, /Calculators button/);
+  assert.doesNotMatch(S, /SNAQ|EatDot|ChronoFast|Eat This Much|Etsy/i, "no vendor names in his brain");
+});

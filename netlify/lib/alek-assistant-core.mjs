@@ -6,13 +6,16 @@
 // Counts for the green dot use tiny marker blobs, so checking for news is a key listing (no blob reads).
 //   t:<email>:<chat>:<turn>  ->  { id, chat, ask, at, status: pending|done|error, answer, provider, doneAt, seen }
 //   c:<email>:<chat>         ->  { id, title, at, last }          (written only by the API)
+//   a:<email>:<chat>:<turn>  ->  { images:[{type,data}], doc:{name,text} }  attachments for ONE turn (worker reads, then deletes)
+//   n:<email>:<day>          ->  number of photos sent that day (a small cost guard)
 //   p:<email>:<chat>:<turn>  ->  "1"   a turn is being worked on   (API creates, worker deletes)
 //   u:<email>:<chat>:<turn>  ->  "1"   an answer he has not seen   (worker creates, API deletes)
 //   push:<email>             ->  [ PushSubscription, ... ]
 //   vapid                    ->  { publicKey, privateKey }
 
 export const ALEK_EMAIL = "alekreid45@gmail.com";
-export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20, chats: 60, titleChars: 60 };
+export const LIMITS = { text: 6000, context: 10, listLimit: 40, perDay: 60, answerChars: 24000, pendingMinutes: 20, chats: 60, titleChars: 60,
+  images: 3, imageChars: 900000, docChars: 14000, imagesPerDay: 20 };
 
 const em = (email) => String(email).toLowerCase();
 export const userTurnPrefix = (email) => "t:" + em(email) + ":";
@@ -21,6 +24,9 @@ export const turnKey = (email, chat, id) => turnPrefix(email, chat) + id;
 export const metaPrefix = (email) => "c:" + em(email) + ":";
 export const metaKey = (email, chat) => metaPrefix(email) + chat;
 export const markerPrefix = (kind, email, chat) => kind + ":" + em(email) + ":" + (chat ? chat + ":" : "");
+export const attachKey = (email, chat, id) => "a:" + em(email) + ":" + chat + ":" + id;
+export const attachPrefix = (email, chat) => "a:" + em(email) + ":" + chat + ":";
+export const imgCountKey = (email, day) => "n:" + em(email) + ":" + day;
 export const markerKey = (kind, email, chat, id) => markerPrefix(kind, email, chat) + id;
 
 // Sortable id: day, time, random. The day part lets us count "today's" turns from the keys alone.
@@ -61,7 +67,7 @@ export function pickBrain(text) {
 }
 
 // The model's own context: the last few finished exchanges, oldest first, as chat messages.
-export function buildMessages(turns, thisTurn) {
+export function buildMessages(turns, thisTurn, att) {
   const done = (turns || []).filter((t) => t && t.status === "done" && t.id !== thisTurn.id && t.ask && t.answer)
     .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-LIMITS.context);
   const msgs = [];
@@ -69,7 +75,7 @@ export function buildMessages(turns, thisTurn) {
     msgs.push({ role: "user", content: String(t.ask).slice(0, 2500) });
     msgs.push({ role: "assistant", content: String(t.answer).slice(0, 3500) });
   }
-  msgs.push({ role: "user", content: cleanText(thisTurn.ask) });
+  msgs.push({ role: "user", content: att ? withAttachments(thisTurn.ask, att) : cleanText(thisTurn.ask) });
   return msgs;
 }
 
@@ -85,7 +91,7 @@ export function settleStale(turn, now = Date.now()) {
 export function summarize(turns, now = Date.now()) {
   const list = (turns || []).filter(Boolean).map((t) => settleStale(t, now)).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(-LIMITS.listLimit);
   return {
-    turns: list.map((t) => ({ id: t.id, ask: t.ask, at: t.at, status: t.status, answer: t.answer || "", provider: t.provider || "", seen: !!t.seen })),
+    turns: list.map((t) => ({ id: t.id, ask: t.ask, at: t.at, status: t.status, answer: t.answer || "", provider: t.provider || "", seen: !!t.seen, att: t.att || null })),
     unseen: list.filter((t) => (t.status === "done" || t.status === "error") && !t.seen).length,
     pending: list.filter((t) => t.status === "pending").length,
   };
@@ -99,3 +105,37 @@ export function parseDrafts(answer) {
 }
 
 export const clipAnswer = (t) => String(t || "").slice(0, LIMITS.answerChars);
+
+
+// ---- Attachments (a photo from the camera, a document he picked) ----
+// Photos are shrunk on his phone before they are sent, so a photo costs a small, fixed amount. Only JPEG, PNG and WebP.
+// Documents are turned into text on his phone (no AI credits spent reading them); only the text is sent.
+const IMG_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+export function cleanAttachments(b) {
+  const out = { images: [], doc: null };
+  const imgs = Array.isArray(b && b.images) ? b.images : [];
+  if (imgs.length > LIMITS.images) return { error: "You can send up to " + LIMITS.images + " photos at a time." };
+  for (const im of imgs) {
+    const type = String(im && im.type || "").toLowerCase(); const data = String(im && im.data || "");
+    if (!IMG_TYPES.has(type) || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length < 100) return { error: "That photo could not be read. Please try another." };
+    if (data.length > LIMITS.imageChars) return { error: "That photo is too big. Please take it again or pick a smaller one." };
+    out.images.push({ type, data });
+  }
+  if (b && b.doc && typeof b.doc === "object") {
+    const text = String(b.doc.text == null ? "" : b.doc.text).replace(/\u0000/g, "").replace(/\r\n/g, "\n").trim().slice(0, LIMITS.docChars);
+    const name = String(b.doc.name || "document").replace(/[^\w .()\-]/g, "").trim().slice(0, 80) || "document";
+    if (text) out.doc = { name, text };
+  }
+  return out;
+}
+export const hasAttachments = (a) => !!(a && ((a.images && a.images.length) || a.doc));
+export const attachNote = (a) => (hasAttachments(a) ? { images: a.images.length, doc: a.doc ? a.doc.name : "" } : null);
+
+// The last message of the conversation: his words, plus the document text and the photos for THIS turn only.
+// Earlier turns are sent as plain text, so a photo is paid for once and never again.
+export function withAttachments(text, a) {
+  let t = cleanText(text);
+  if (a && a.doc) t += "\n\n[Attached document: " + a.doc.name + "]\n" + a.doc.text + "\n[End of document]";
+  if (!a || !a.images || !a.images.length) return t;
+  return [...a.images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.type, data: im.data } })), { type: "text", text: t || "Please look at this." }];
+}

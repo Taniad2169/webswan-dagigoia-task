@@ -4,7 +4,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { askAI } from "../lib/team.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
-import { turnPrefix, turnKey, metaKey, markerKey, isTurnId, isChatId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
+import { turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, isTurnId, isChatId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
 
@@ -38,10 +38,13 @@ export default async (req) => {
   try {
     const { blobs } = await s.list({ prefix: turnPrefix(email, b.chat) });
     const prior = await Promise.all(blobs.map((x) => x.key).sort().slice(-(LIMITS.context + 4)).map((x) => s.get(x, { type: "json" }).catch(() => null)));
-    const messages = buildMessages(prior.filter(Boolean), turn);
+    const att = await s.get(attachKey(email, b.chat, b.id), { type: "json" }).catch(() => null);
+    const messages = buildMessages(prior.filter(Boolean), turn, att);
     const today = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const system = ALEK_ASSISTANT_SYSTEM + "\n\nToday is " + today + ".";
-    const out = await askAI(pickBrain(turn.ask), system, messages, 3500);
+    // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
+    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickBrain(turn.ask);
+    const out = await askAI(brain, system, messages, 4000);
     const text = clipAnswer(out && out.text);
     if (!text.trim()) throw new Error("empty answer");
     await s.setJSON(k, { ...turn, status: "done", answer: text, provider: (out && out.provider) || "", doneAt: new Date().toISOString(), seen: false });
@@ -49,6 +52,8 @@ export default async (req) => {
     console.log("alek turn failed:", String(e && e.message || e).slice(0, 200));
     await s.setJSON(k, { ...turn, status: "error", answer: "I could not finish that one just now. Please ask me again.", doneAt: new Date().toISOString(), seen: false });
   }
+  // The photos and the document text are only needed for this one answer: do not keep them.
+  await s.delete(attachKey(email, b.chat, b.id)).catch(() => {});
   // If he deleted the chat while this was running, leave nothing behind (no orphan turn, no stuck green dot).
   if (!(await s.get(metaKey(email, b.chat), { type: "json" }))) {
     await s.delete(k); await s.delete(markerKey("p", email, b.chat, b.id)); return new Response("ok");
