@@ -74,16 +74,23 @@ export async function leadsBrief(maxChars = 22000) {
 // This searches EVERY lead WorkPilot last sent, by any word: name, company, contact, phone digits, site, notes. Titles (Dr, MD, office, practice)
 // are ignored, a close spelling still matches (Darsine / Darcine), and the best few come back in full whatever their position in the list.
 const SEARCH_NOISE = /^(dr|doctor|doc|md|dds|dmd|do|office|offices|practice|the|of|and|at|in|on|for|inc|llc|pa|pc|please|find|lookup|look|up|lead|leads|number|phone|business|owner|attorney|lawyer|clinic|named|called|name|can|you|me|my|his|her|is|a|an|to|get|show|pull|open|who|what|where|about|that|this|with)$/;
-function nearOne(a, b) {
+function nearOne(a, b, max = 1) {
+  // edit distance of at most `max` (substitution, insert or delete); words of 7+ letters may be off by two ("Darsine" for "Dastine")
   if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, miss = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++miss > 1) return false;
-    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      cur.push(v);
+      if (v < best) best = v;
+    }
+    if (best > max) return false;
+    prev = cur;
   }
-  return miss + (a.length - i) + (b.length - j) <= 1;
+  return prev[b.length] <= max;
 }
 export function searchWords(query) {
   const ws = String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
@@ -97,7 +104,7 @@ export function scoreLead(l, words) {
   for (const w of words) {
     if (/^\d{4,}$/.test(w)) { if (dig.indexOf(w) > -1) sc += 3; continue; }
     if (hay.indexOf(w) > -1) sc += 2;
-    else if (w.length >= 5 && toks.some((t) => nearOne(t, w))) sc += 1;
+    else if (w.length >= 5 && toks.some((t) => nearOne(t, w, w.length >= 7 ? 2 : 1))) sc += 1;
   }
   return sc;
 }

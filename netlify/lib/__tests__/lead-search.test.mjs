@@ -18,3 +18,18 @@ test("any one word matches", () => { assert.equal(best("wells")[0], "2"); assert
 test("a close spelling still finds the lead", () => { assert.equal(best("darcine")[0], "1"); assert.equal(best("dr welles")[0], "2"); });
 test("part of the phone number finds it", () => { assert.equal(best("0142")[0], "1"); });
 test("a word that matches nothing returns nothing, not a random lead", () => { assert.deepEqual(best("zzzqx"), []); });
+
+test("Darsine finds Dastine: a word of 7+ letters may be off by two letters", () => {
+  const rw = { id: "9", company: "RW Family Practice", contact: "Wilnard Dastine", phone: "407-420-7374", website: "https://www.rwfamilypractice.com/" };
+  assert.ok(scoreLead(rw, searchWords("find dr darsine")) > 0);
+  assert.ok(scoreLead(rw, searchWords("RW family practice")) >= 4);
+  assert.equal(scoreLead(rw, searchWords("dardaine")), 0);
+});
+
+test("Dispatch has the real WorkPilot links and is told never to guess one", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../team.mjs", import.meta.url), "utf8");
+  assert.ok(src.includes("WORKPILOT BUTTONS AND THEIR REAL LINKS"));
+  assert.ok(src.includes("Compliance Audit https://taniad2169.github.io/Daily-task/webswan-audit-command-center.html"));
+  assert.ok(src.includes("NEVER web-search for it, NEVER guess a link"));
+});
