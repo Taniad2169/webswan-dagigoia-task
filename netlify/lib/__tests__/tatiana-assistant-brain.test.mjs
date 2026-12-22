@@ -74,3 +74,8 @@ test("she knows Indeed, LinkedIn Jobs and Base44, and is honest about what she c
   assert.match(TATIANA_SYSTEM, /never invent a posting, a company or a pay figure/);
   assert.doesNotMatch(TATIANA_SYSTEM, /hashedAccountId|hashedEmail|Hello, Tania|Barrel Roll|RoadRunner/, "nothing personal or from her live logged-in Indeed page leaked into the brain");
 });
+
+test("she keeps Tania's Caribbean mango and avocado salad exactly, plus the button link, and does not pass the other recipe names off as read", () => {
+  for (const s of ["CARIBBEAN MANGO AND AVOCADO SALAD", "1/2 avocado, diced", "1 mango, diced", "10 grapes, halved", "1 inch piece of ginger, minced", "1 teaspoon honey", "138 calories", "https://cookaifood.com/recipe/caribbean-mango-and-avocado-salad", "Caribbean Recipes button", "check allergens", "do not say it came from the site"]) assert.ok(TATIANA_SYSTEM.includes(s), "missing: " + s);
+  assert.equal((TATIANA_SYSTEM.match(/CARIBBEAN MANGO AND AVOCADO SALAD/g) || []).length, 1);
+});

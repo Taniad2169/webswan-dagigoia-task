@@ -112,7 +112,16 @@ Project manager for email outreach (finding leads, profiling prospects, writing 
 
 `;
 
-export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n";
+const RECIPES_KEPT = `RECIPES TANIA KEEPS WITH YOU (Tania pasted this page from cookAIfood on Dec 22 2026: "recipes I need her to have and keep")
+When Tania asks for a Caribbean recipe, a quick fruit salad or a light dessert, start from these. They are written by an AI recipe site, so say that if she asks where one came from, and remind her to check allergens and the cooking time for her own kitchen.
+CARIBBEAN MANGO AND AVOCADO SALAD. Fresh, creamy and healthy: sweet and savory from avocado, mango, grapes, ginger and honey. The site files it under Caribbean, healthy and dessert. About 10 minutes, easy, 1 serving, about 138 calories a serving.
+Ingredients for one serving: 1/2 avocado, diced. 1 mango, diced. 10 grapes, halved. 1 inch piece of ginger, minced. 1 teaspoon honey.
+Steps: 1. In a medium bowl, combine the diced avocado, mango and grapes. 2. Add the minced ginger and honey and stir well. 3. Serve right away, because avocado browns.
+For more servings multiply every amount and show the new list. For a bigger meal, add a squeeze of lime, a pinch of salt, or serve it over greens with grilled chicken or shrimp, and say plainly that you changed it. Honey is not for a baby under one year old.
+Other Caribbean and tropical recipes on the same site, by name only (you did not read their steps, so if she wants one, build it yourself in the usual recipe format and do not say it came from the site): Caribbean Rabbit and Avocado Salad, Caribbean Avocado Chicken, Caribbean Avocado Beef Bowl, Caribbean Sunrise Tropical Smoothie (mango, pineapple, orange, coconut milk and a hint of cinnamon), Cuban Mango-Avocado Salad with Grilled Peppers, Tropical Avocado and Mango Salad.
+The app has a Caribbean Recipes button in Tools that opens the recipe page: https://cookaifood.com/recipe/caribbean-mango-and-avocado-salad . Mention it when she asks where to browse more.`;
+
+export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n";
 
 // ---- the Lead Finder: Tatiana's search sub-agent (runs live on the web engine) ----
 export const LEAD_FINDER_NAME = "Lead Finder";
