@@ -12,6 +12,7 @@ import { jennaLeadFitsNow, DIALER_PLAN, STANDING_PLAN, planActive, standingPlanD
 import { rebeccaCanDial, campaignScriptFor, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
 import { getStore } from "@netlify/blobs";
+import { tempOnCall } from "../lib/temp-instructions.mjs";
 import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 
 // Wakes every 2 minutes 12-23,0 UTC, Mon-Thu only -- no outbound calling Fri/Sat/Sun.
@@ -332,7 +333,7 @@ export default async () => {
       const r = await fetch(API + "/agents/calls", {
         method: "POST",
         headers: { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_CREATE, "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(await tempOnCall(getStore({ name: "team", consistency: "strong" }), name, {
           agent_id: aid, from_number_id: pick.id,
           outbound_calls: [{ to_number: to, metadata: { leadId: lead.id, lead: lead.name || "", business: lead.business || "", campaign: (PLAN ? ACTIVE_PLAN.agents[name].campaign : lead.campaign) || "", by: "auto-dialer" },
             dynamic_variables: { lead_id: lead.id || "", lead_name: lead.name || "", business: lead.business || "", lead_state: lead.state || "", website: lead.website || "", findings: lead.findings || "none listed", lead_memory: (memo && memo.brief) ? String(memo.brief).slice(0, 1200) : NO_MEMORY, lead_language: lang === "es" ? "Latin American Spanish" : lang === "pt" ? "Brazilian Portuguese" : "English", call_mode: name === "jenna" ? "Floating: follow Tania's task below" : name === "alek" ? (floating ? "Floating: follow Tania's task below" : "Selling: phone application (PWA) and digital e-card") : rbBrief ? "Floating: follow Tania's task below" : "standard", task: (PLAN && ["jenna", "george", "rebecca", "monica"].includes(name)) ? (planTaskFor(name, lead, lead.findings) || (floating || rbBrief ? lead.task : "none")) : (floating || rbBrief) ? lead.task : "none",
@@ -342,7 +343,7 @@ export default async () => {
             // manual "start" action must be sent here too, or every autodialed George call would be missing it.
             ...(name === "george" ? { spanish_script: GEORGE_SPANISH_SCRIPT } : {}) } }],
           ringing_timeout_seconds: 30, max_call_duration_minutes: 10
-        })
+        }))
       });
       const d = await r.json().catch(() => ({}));
       const c0 = (d.calls || [])[0] || {};

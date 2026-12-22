@@ -2686,14 +2686,14 @@ async function tiAdd() {
   try {
     const r = await voiceApi({ action: 'temp_add', agent: k, text, until });
     TI.items = r.items || []; TI.draft = ''; TI.until = '';
-    const bad = r.sync && r.sync.errors && r.sync.errors.length;
-    TI.msg = bad ? 'Saved, but one language line did not update: ' + r.sync.errors[0] : 'On the phone line now. ' + (k[0].toUpperCase() + k.slice(1)) + ' uses it on her next call.';
+    const nm = k[0].toUpperCase() + k.slice(1);
+    TI.msg = r.delivery === 'call' ? 'Saved. ' + nm + ' uses it on every call she places from now on. A call that is already ringing keeps what it started with.' : 'On ' + nm + "'s phone line now. She uses it on her next call.";
   } catch (e) { TI.err = e.message; }
   TI.busy = false; render();
 }
 async function tiRemove(id) {
   const k = BR.agent; if (TI.busy) return; TI.busy = true; TI.err = ''; TI.msg = ''; render();
-  try { const r = await voiceApi({ action: 'temp_remove', agent: k, id }); TI.items = r.items || []; TI.msg = 'Removed. ' + (k[0].toUpperCase() + k.slice(1)) + ' stops using it on her next call.'; } catch (e) { TI.err = e.message; }
+  try { const r = await voiceApi({ action: 'temp_remove', agent: k, id }); TI.items = r.items || []; TI.msg = 'Removed. ' + (k[0].toUpperCase() + k.slice(1)) + ' stops using it ' + (r.delivery === 'call' ? 'on every call she places from now on.' : 'on her next call.'); } catch (e) { TI.err = e.message; }
   TI.busy = false; render();
 }
 function renderTempCard() {
@@ -2703,7 +2703,7 @@ function renderTempCard() {
   const list = TI.agent === k ? TI.items : [];
   const mine = TI.agent === k;
   return `<div class="card section" style="border:2px solid #cfe5f7;background:#f6fbff"><h2 style="margin:0 0 6px">⏳ Temporary instruction <small class="muted" style="font-weight:400">on top of her script, never instead of it</small></h2>
-    <p class="muted" style="margin:0 0 8px;font-size:13px">Anything ${esc(nm)} should do or say for a while: a day off, new hours, a special offer, a message for one person. She keeps her script, opening, rebuttals and safety rules exactly as they are, and uses this only where it fits. Optional end time; it comes off the phone line by itself after that. You can remove it any time.</p>
+    <p class="muted" style="margin:0 0 8px;font-size:13px">Anything ${esc(nm)} should do or say for a while: a day off, new hours, a special offer, a message for one person. She keeps her script, opening, rebuttals and safety rules exactly as they are, and uses this only where it fits. Optional end time; it stops by itself after that. You can remove it any time.${k === 'rachel' ? ' Rachel\'s phone prompt is nearly full, so keep it short: there is room for roughly 450 characters in all.' : ''}</p>
     <textarea id="tiText" maxlength="500" placeholder="e.g. We are closed this Friday. If Dr. Smith calls, tell her I got her message." style="width:100%;min-height:76px;font:14px/1.4 system-ui,sans-serif;padding:10px;border-radius:10px;border:1px solid #cfe0ec" oninput="TI.draft=this.value;$('tiCount').textContent=(500-this.value.length)+' characters left'">${esc(TI.draft)}</textarea>
     <div class="toolbar" style="margin-top:8px;align-items:center;flex-wrap:wrap;gap:10px"><label style="font-size:13px">Keep until (optional) <input id="tiUntil" type="datetime-local" value="${esc(TI.until)}" oninput="TI.until=this.value" style="margin-left:6px"></label><span id="tiCount" class="muted" style="font-size:12px">${500 - (TI.draft || '').length} characters left</span><button class="btn" ${TI.busy ? 'disabled' : ''} onclick="tiAdd()">${TI.busy ? 'Working…' : 'Add to ' + esc(nm)}</button></div>
     ${TI.err ? `<p style="color:#b3261e;font-size:13px;margin:8px 0 0">⚠️ ${esc(TI.err)}</p>` : ''}${TI.msg ? `<p style="color:#1b7f4c;font-size:13px;margin:8px 0 0">✅ ${esc(TI.msg)}</p>` : ''}

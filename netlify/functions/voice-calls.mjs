@@ -106,7 +106,7 @@ import { autoKeyMatches } from "../lib/rebecca-auto.mjs";
 import { REBECCA_COMPLIANCE_SCRIPT } from "../lib/rebecca-compliance-script.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
-import { TEMP_AGENTS, TEMP_MAX_ACTIVE, TEMP_MAX_DAYS, TEMP_MAX_CHARS, cleanTempText, activeTemp, tempBlock, stripTemp, withTemp, reconcileTemp } from "../lib/temp-instructions.mjs";
+import { TEMP_AGENTS, TEMP_PROMPT_AGENTS, TEMP_CALL_AGENTS, TEMP_MAX_ACTIVE, TEMP_MAX_DAYS, TEMP_MAX_CHARS, cleanTempText, activeTemp, tempBlock, withTemp, reconcileTemp, tempOnCall } from "../lib/temp-instructions.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
 import { recordVoiceVersion, getPreviousVoiceVersion, getVoiceVersionHistory, getOriginalVoiceVersion } from "../lib/voice-history.mjs";
@@ -230,6 +230,11 @@ function e164(p) {
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 async function cartesia(method, path, version, body) {
+  // Dec 22 2026: a call placed for Rebecca or Jenna carries Tania's active temporary instructions in its per-call notes (their prompts have no room; see lib/temp-instructions.mjs)
+  if (method === "POST" && path === "/agents/calls" && body && body.agent_id) {
+    const nm = TEMP_CALL_AGENTS.find((n) => ["en", "es", "pt"].some((l) => agentId(agentKey(n, l)) === body.agent_id));
+    if (nm) await tempOnCall(teamStore(), nm, body);
+  }
   const r = await fetch(API + path, {
     method,
     headers: { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": version, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -306,6 +311,7 @@ export async function sweepExpiredTemp() {
     const cur = Array.isArray(all[name]) ? all[name] : [];
     if (!cur.length) continue;
     const act = activeTemp(cur, now);
+    if (TEMP_CALL_AGENTS.includes(name)) { if (act.length !== cur.length) { all[name] = act; dirty = true; } continue; } // nothing on their prompts to clean up
     try {
       const r = await reconcileTemp([name], { [name]: act }, tempIo(), now);
       touched += r[name].updated;
@@ -1308,7 +1314,7 @@ export default async (req) => {
     }
     // Dec 22 2026: a full write must not drop Tania's temporary instructions either; strip any stale copy typed into the editor, then re-attach the live list.
     {
-      let tempList = []; try { const all = (await teamStore().get("temp-instructions", { type: "json" })) || {}; tempList = TEMP_AGENTS.includes(name) ? activeTemp(all[name]) : []; } catch (e) {}
+      let tempList = []; try { const all = (await teamStore().get("temp-instructions", { type: "json" })) || {}; tempList = TEMP_PROMPT_AGENTS.includes(name) ? activeTemp(all[name]) : []; } catch (e) {}
       ins = withTemp(ins, tempBlock(tempList));
     }
     // Tania, Dec 4 2026: "a manually edited prompt should not silently become an alternative source of truth."
@@ -1676,13 +1682,18 @@ export default async (req) => {
       list = activeTemp(before, now);
     }
     const changed = b.action !== "temp_list" || list.length !== before.length;
+    const delivery = TEMP_PROMPT_AGENTS.includes(name) ? "prompt" : "call";
     if (changed) {
-      try { sync = (await reconcileTemp([name], { [name]: list }, tempIo(), now))[name]; } catch (e) { sync = { updated: 0, skipped: 0, errors: [clean(e.message, 120)] }; }
-      const failedAll = sync.errors.length && !sync.updated && !sync.skipped;
-      if (b.action === "temp_add" && failedAll) return reply(502, { error: "I could not put that on " + name[0].toUpperCase() + name.slice(1) + "'s phone line, so nothing was saved: " + sync.errors[0] + "." }, origin);
+      if (delivery === "prompt") {
+        try { sync = (await reconcileTemp([name], { [name]: list }, tempIo(), now))[name]; } catch (e) { sync = { updated: 0, skipped: 0, errors: [clean(e.message, 120)] }; }
+        if (b.action === "temp_add" && sync.errors.length) { // all or nothing: put the live prompt back the way it was
+          try { await reconcileTemp([name], { [name]: activeTemp(before, now) }, tempIo(), now); } catch (e) {}
+          return reply(502, { error: "I could not put that on " + name[0].toUpperCase() + name.slice(1) + "'s phone line, so nothing was saved: " + sync.errors[0] + "." }, origin);
+        }
+      }
       all[name] = list; await st.setJSON("temp-instructions", all);
     }
-    return reply(200, { ok: true, agent: name, items: activeTemp(list, now).map((x) => ({ id: x.id, text: x.text, until: x.until || 0, at: x.at || 0 })), max: TEMP_MAX_ACTIVE, maxChars: TEMP_MAX_CHARS, sync }, origin);
+    return reply(200, { ok: true, agent: name, items: activeTemp(list, now).map((x) => ({ id: x.id, text: x.text, until: x.until || 0, at: x.at || 0 })), max: TEMP_MAX_ACTIVE, maxChars: TEMP_MAX_CHARS, delivery, sync }, origin);
   }
 
   // ---------- re-attach Tania's coaching notes to the live phone agents ----------
