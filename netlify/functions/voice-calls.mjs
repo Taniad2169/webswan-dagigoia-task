@@ -106,6 +106,7 @@ import { autoKeyMatches } from "../lib/rebecca-auto.mjs";
 import { REBECCA_COMPLIANCE_SCRIPT } from "../lib/rebecca-compliance-script.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
 import { CALL_BLOCKS, GEORGE_SPANISH_SCRIPT } from "../lib/call-scripts.mjs";
+import { TEMP_AGENTS, TEMP_MAX_ACTIVE, TEMP_MAX_DAYS, TEMP_MAX_CHARS, cleanTempText, activeTemp, tempBlock, stripTemp, withTemp, reconcileTemp } from "../lib/temp-instructions.mjs";
 import { readPromptCheckStatus, readPromptErrorHistory, isProblemState, correctiveAction, setProductionApproval, getProductionApprovals, PERMANENT_CHAR_TARGET, PERMANENT_CHAR_HARD_CAP, validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { getLastVerifiedVersion, recordPromptVersion } from "../lib/prompt-history.mjs";
 import { recordVoiceVersion, getPreviousVoiceVersion, getVoiceVersionHistory, getOriginalVoiceVersion } from "../lib/voice-history.mjs";
@@ -284,6 +285,35 @@ export async function sweepExpiredScripts() {
   }
   await st.setJSON("script-expiry", exp);
   return { cleared, checked: due.length };
+}
+
+// Tania, Dec 22 2026: temporary instructions for Rebecca, Jenna and Rachel (lib/temp-instructions.mjs explains the block). The list for each agent
+// lives in the AI Office store (key "temp-instructions"); the live phone prompt only holds a copy, so every change here re-writes that copy.
+function tempIo() {
+  return {
+    ids: (name) => ["en", "es", "pt"].map((l) => agentId(agentKey(name, l))).filter((x, i, a) => x && a.indexOf(x) === i),
+    get: async (id) => { const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ); return String(((d.config || (d.agent && d.agent.config)) || {}).instructions || ""); },
+    patch: async (id, text) => { await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: { instructions: text } }); }
+  };
+}
+// Run by team-schedule every 15 minutes (no new schedule). Takes an instruction off the phone prompt once its end time passes, and puts the block back
+// if a full prompt rewrite dropped it while an instruction is still active. Only touches an agent that has (or just had) instructions.
+export async function sweepExpiredTemp() {
+  const st = teamStore();
+  const all = (await st.get("temp-instructions", { type: "json" }).catch(() => null)) || {};
+  const now = Date.now(); let touched = 0, dirty = false;
+  for (const name of TEMP_AGENTS) {
+    const cur = Array.isArray(all[name]) ? all[name] : [];
+    if (!cur.length) continue;
+    const act = activeTemp(cur, now);
+    try {
+      const r = await reconcileTemp([name], { [name]: act }, tempIo(), now);
+      touched += r[name].updated;
+      if (!r[name].errors.length && act.length !== cur.length) { all[name] = act; dirty = true; }
+    } catch (e) { /* try again at the next sweep */ }
+  }
+  if (dirty) await st.setJSON("temp-instructions", all);
+  return { touched };
 }
 
 export default async (req) => {
@@ -1276,6 +1306,11 @@ export default async (req) => {
       if (notes.length) { ins = base + "\n\n" + NS + "\n" + notes.map((n) => "- " + n.note).join("\n") + "\n" + NE; notesKept = notes.length; }
       else ins = base;
     }
+    // Dec 22 2026: a full write must not drop Tania's temporary instructions either; strip any stale copy typed into the editor, then re-attach the live list.
+    {
+      let tempList = []; try { const all = (await teamStore().get("temp-instructions", { type: "json" })) || {}; tempList = TEMP_AGENTS.includes(name) ? activeTemp(all[name]) : []; } catch (e) {}
+      ins = withTemp(ins, tempBlock(tempList));
+    }
     // Tania, Dec 4 2026: "a manually edited prompt should not silently become an alternative source of truth."
     // For an agent with an automated baseline (CALL_BLOCKS -- monica/george/rebecca/jenna), a manual full-prompt
     // save here is never invisible: stamp it with who/when, so anyone looking at the live Cartesia prompt (or
@@ -1612,6 +1647,43 @@ export default async (req) => {
     return reply(200, { report: text, per, totals: T, budget: bud, sentToClara }, origin);
   }
 
+
+  // ---------- temporary instructions for Rebecca, Jenna and Rachel (Tania, Dec 22 2026) ----------
+  // Additive and separate from the script: one marked block at the end of the live phone prompt (see lib/temp-instructions.mjs).
+  if (b.action === "temp_list" || b.action === "temp_add" || b.action === "temp_remove") {
+    const name = String(b.agent || "").toLowerCase();
+    if (!TEMP_AGENTS.includes(name)) return reply(400, { error: "Temporary instructions are for Rebecca, Jenna and Rachel." }, origin);
+    const st = teamStore(), now = Date.now();
+    const all = (await st.get("temp-instructions", { type: "json" }).catch(() => null)) || {};
+    const before = Array.isArray(all[name]) ? all[name] : [];
+    let list = before, sync = null;
+    if (b.action === "temp_add") {
+      const text = cleanTempText(b.text);
+      if (text.length < 3) return reply(400, { error: "Type the instruction first." }, origin);
+      let until = 0;
+      if (b.until) {
+        until = Number(b.until);
+        if (!(until > now)) return reply(400, { error: "Pick an end time in the future, or leave it blank." }, origin);
+        if (until > now + TEMP_MAX_DAYS * 86400000) return reply(400, { error: "The end time can be at most " + TEMP_MAX_DAYS + " days away." }, origin);
+      }
+      const live = activeTemp(before, now);
+      if (live.length >= TEMP_MAX_ACTIVE) return reply(400, { error: name[0].toUpperCase() + name.slice(1) + " already has " + TEMP_MAX_ACTIVE + " temporary instructions. Remove one first." }, origin);
+      list = live.concat([{ id: "ti_" + crypto.randomBytes(5).toString("hex"), text, until, at: now }]);
+    } else if (b.action === "temp_remove") {
+      list = before.filter((x) => x && x.id !== String(b.id || ""));
+      if (list.length === before.length) return reply(404, { error: "That instruction is already gone." }, origin);
+    } else {
+      list = activeTemp(before, now);
+    }
+    const changed = b.action !== "temp_list" || list.length !== before.length;
+    if (changed) {
+      try { sync = (await reconcileTemp([name], { [name]: list }, tempIo(), now))[name]; } catch (e) { sync = { updated: 0, skipped: 0, errors: [clean(e.message, 120)] }; }
+      const failedAll = sync.errors.length && !sync.updated && !sync.skipped;
+      if (b.action === "temp_add" && failedAll) return reply(502, { error: "I could not put that on " + name[0].toUpperCase() + name.slice(1) + "'s phone line, so nothing was saved: " + sync.errors[0] + "." }, origin);
+      all[name] = list; await st.setJSON("temp-instructions", all);
+    }
+    return reply(200, { ok: true, agent: name, items: activeTemp(list, now).map((x) => ({ id: x.id, text: x.text, until: x.until || 0, at: x.at || 0 })), max: TEMP_MAX_ACTIVE, maxChars: TEMP_MAX_CHARS, sync }, origin);
+  }
 
   // ---------- re-attach Tania's coaching notes to the live phone agents ----------
   // The notes live in the AI Office store; the phone prompt only holds a copy, and any full write of the

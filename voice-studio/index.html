@@ -2538,7 +2538,9 @@ const BR_S0 = '### YOUR SCRIPT (WebSwan)', BR_S1 = '### END YOUR SCRIPT', BR_R0 
 // markers only count at the start of a line (rules may mention a block's name)
 function brAt(t, m, f) { const k = t.indexOf('\n' + m, f || 0); return k < 0 ? (!f && t.startsWith(m) ? 0 : -1) : k + 1; }
 function brTake(t, a, b) { const i = brAt(t, a), j = i >= 0 ? brAt(t, b, i + 1) : -1; if (i < 0 || j < i) return { rest: t, body: '' }; return { rest: (t.slice(0, i) + t.slice(j + b.length)).replace(/\n{3,}/g, '\n\n').trim(), body: t.slice(i + a.length, j).trim() }; }
-function brSplit(t) { const s1 = brTake(t, BR_S0, BR_S1), r1 = brTake(s1.rest, BR_R0, BR_R1); return { prompt: r1.rest.trim(), script: s1.body, rebuttals: r1.body }; }
+// Dec 22 2026: the Temporary instruction block is managed by its own card, so it stays out of the Prompt & personality box (the server puts it back on every save)
+function brNoTemp(t) { const A = '=== TEMPORARY INSTRUCTIONS FROM TANIA', Z = '=== END OF TEMPORARY INSTRUCTIONS ==='; const i = t.indexOf(A), j = i >= 0 ? t.indexOf(Z, i) : -1; return j > i ? (t.slice(0, i) + t.slice(j + Z.length)).replace(/\n{3,}/g, '\n\n') : t; }
+function brSplit(t) { const s1 = brTake(t, BR_S0, BR_S1), r1 = brTake(s1.rest, BR_R0, BR_R1); return { prompt: brNoTemp(r1.rest).trim(), script: s1.body, rebuttals: r1.body }; }
 function brJoin(p) {
   const blocks = [p.script ? BR_S0 + '\n' + p.script + '\n' + BR_S1 : '', p.rebuttals ? BR_R0 + '\n' + p.rebuttals + '\n' + BR_R1 : ''].filter(Boolean).join('\n\n');
   // script + rebuttals go right after HOW TO RUN YOUR CALL (near the top, so every tool reads them first)
@@ -2664,6 +2666,50 @@ function renderBrainSyncPanel() {
     ${panel.map(brainSyncRow).join('')}
   </div>`;
 }
+// ---- Temporary instructions (Rebecca, Jenna, Rachel): Tania, Dec 22 2026 ----
+const TI = { agent: '', items: [], loading: false, busy: false, err: '', msg: '', draft: '', until: '' };
+const TI_AGENTS = ['rebecca', 'jenna', 'rachel'];
+function tiFmt(ms) { const d = new Date(ms); return isNaN(d) ? '' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+async function tiLoad(k) {
+  if (TI.loading) return;
+  TI.agent = k; TI.loading = true; TI.err = ''; TI.msg = ''; TI.items = []; render();
+  try { const r = await voiceApi({ action: 'temp_list', agent: k }); TI.items = r.items || []; } catch (e) { TI.err = e.message; }
+  TI.loading = false; render();
+}
+async function tiAdd() {
+  const k = BR.agent; if (TI.busy) return;
+  const text = (TI.draft || '').trim();
+  if (text.length < 3) { TI.err = 'Type the instruction first.'; TI.msg = ''; render(); return; }
+  let until = 0;
+  if (TI.until) { until = new Date(TI.until).getTime(); if (isNaN(until) || until <= Date.now()) { TI.err = 'Pick an end time in the future, or leave it blank.'; TI.msg = ''; render(); return; } }
+  TI.busy = true; TI.err = ''; TI.msg = ''; render();
+  try {
+    const r = await voiceApi({ action: 'temp_add', agent: k, text, until });
+    TI.items = r.items || []; TI.draft = ''; TI.until = '';
+    const bad = r.sync && r.sync.errors && r.sync.errors.length;
+    TI.msg = bad ? 'Saved, but one language line did not update: ' + r.sync.errors[0] : 'On the phone line now. ' + (k[0].toUpperCase() + k.slice(1)) + ' uses it on her next call.';
+  } catch (e) { TI.err = e.message; }
+  TI.busy = false; render();
+}
+async function tiRemove(id) {
+  const k = BR.agent; if (TI.busy) return; TI.busy = true; TI.err = ''; TI.msg = ''; render();
+  try { const r = await voiceApi({ action: 'temp_remove', agent: k, id }); TI.items = r.items || []; TI.msg = 'Removed. ' + (k[0].toUpperCase() + k.slice(1)) + ' stops using it on her next call.'; } catch (e) { TI.err = e.message; }
+  TI.busy = false; render();
+}
+function renderTempCard() {
+  const k = BR.agent; if (!TI_AGENTS.includes(k)) return '';
+  if (TI.agent !== k && !TI.loading) setTimeout(() => tiLoad(k), 0);
+  const nm = k[0].toUpperCase() + k.slice(1);
+  const list = TI.agent === k ? TI.items : [];
+  const mine = TI.agent === k;
+  return `<div class="card section" style="border:2px solid #cfe5f7;background:#f6fbff"><h2 style="margin:0 0 6px">⏳ Temporary instruction <small class="muted" style="font-weight:400">on top of her script, never instead of it</small></h2>
+    <p class="muted" style="margin:0 0 8px;font-size:13px">Anything ${esc(nm)} should do or say for a while: a day off, new hours, a special offer, a message for one person. She keeps her script, opening, rebuttals and safety rules exactly as they are, and uses this only where it fits. Optional end time; it comes off the phone line by itself after that. You can remove it any time.</p>
+    <textarea id="tiText" maxlength="500" placeholder="e.g. We are closed this Friday. If Dr. Smith calls, tell her I got her message." style="width:100%;min-height:76px;font:14px/1.4 system-ui,sans-serif;padding:10px;border-radius:10px;border:1px solid #cfe0ec" oninput="TI.draft=this.value;$('tiCount').textContent=(500-this.value.length)+' characters left'">${esc(TI.draft)}</textarea>
+    <div class="toolbar" style="margin-top:8px;align-items:center;flex-wrap:wrap;gap:10px"><label style="font-size:13px">Keep until (optional) <input id="tiUntil" type="datetime-local" value="${esc(TI.until)}" oninput="TI.until=this.value" style="margin-left:6px"></label><span id="tiCount" class="muted" style="font-size:12px">${500 - (TI.draft || '').length} characters left</span><button class="btn" ${TI.busy ? 'disabled' : ''} onclick="tiAdd()">${TI.busy ? 'Working…' : 'Add to ' + esc(nm)}</button></div>
+    ${TI.err ? `<p style="color:#b3261e;font-size:13px;margin:8px 0 0">⚠️ ${esc(TI.err)}</p>` : ''}${TI.msg ? `<p style="color:#1b7f4c;font-size:13px;margin:8px 0 0">✅ ${esc(TI.msg)}</p>` : ''}
+    ${mine && TI.loading ? '<p class="muted" style="margin:10px 0 0">Loading…</p>' : mine && list.length ? `<div style="margin-top:12px"><b style="font-size:13px">${esc(nm)} has ${list.length} right now:</b>${list.map(x => `<div style="background:#fff;border:1px solid #d5e6f3;border-radius:10px;padding:9px 11px;margin-top:7px"><div style="white-space:pre-wrap">${esc(x.text)}</div><div class="toolbar" style="margin-top:6px;justify-content:space-between;align-items:center"><span class="muted" style="font-size:12px">${x.until ? 'Until ' + esc(tiFmt(x.until)) : 'Stays until you remove it'}</span><button class="btn outline small" ${TI.busy ? 'disabled' : ''} onclick="tiRemove('${esc(x.id)}')">Remove</button></div></div>`).join('')}</div>` : mine && !TI.err ? `<p class="muted" style="margin:10px 0 0;font-size:13px">Nothing temporary right now. ${esc(nm)} is following her normal script only.</p>` : ''}
+  </div>`;
+}
 function renderBrain(c) {
   if (!BR.text && !BR.loading && !BR.err) { setTimeout(() => brLoad(BR.agent), 0); }
   if (!brainSync && !brainSyncLoading) { brainSyncLoading = true; setTimeout(() => brainSyncLoad(), 0); }
@@ -2684,6 +2730,7 @@ function renderBrain(c) {
   ${BR.loading ? '<div class="card empty">Loading her brain…</div>' : BR.err ? `<div class="card empty">⚠️ ${esc(BR.err)}<br><br>Sign in with Google at the top, then press Refresh.</div>` : `
   ${box('💫 Personality', persona, 'How she sounds on every call (tone, confidence, natural delivery).')}
   ${BR.draft && BR.draft.agent === BR.agent && brDraftText() ? `<div class="card section" style="border:2px solid #f3d38a;background:#fffaf0" role="region" aria-label="Script coach suggestion"><h2 style="margin:0 0 6px">✦ Script coach suggestion <small class="muted" style="font-weight:400">not saved, not live</small></h2><p class="muted" style="margin:0 0 8px;font-size:13px">Compare it with her live script below. Putting it in the Script box does not save it. Her live script uses numbered lines in quotation marks with [PAUSE] between them, and Monica’s also holds the Spanish copy: “Replace” removes those unless you add them back.</p><div style="white-space:pre-wrap;font-size:14px;line-height:1.5;background:#fff;border:1px solid #f3d38a;border-radius:10px;padding:12px;max-height:260px;overflow:auto">${esc(brDraftText())}</div><div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn small" onclick="brDraftUse('add')">⬇ Add below her current script</button><button class="btn secondary small" onclick="brDraftUse('replace')">Replace the Script box with this</button><button class="btn outline small" onclick="brDraftDrop()">✕ Dismiss</button></div></div>` : ''}
+  ${renderTempCard()}
   <div class="card section"><h2 style="margin:0 0 6px">📜 Script <small class="muted" style="font-weight:400">only what she says</small></h2><p class="muted" style="margin:0 0 8px;font-size:13px">Her conversation, line by line. No instructions here: [PAUSE] = she stops and waits; (yes) / (no) = which line fits their answer. ${SP.script ? '' : '<b>No script block yet: it appears after the next sync.</b>'}</p>${ta('brScript', SP.script, 260)}<div class="actions" style="justify-content:flex-start;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap"><button class="btn small" onclick="brSaveScript()">💾 Save script</button><label style="font-size:13px;display:flex;align-items:center;gap:6px">Clears after:<select id="brScriptTtl" style="font-size:13px;padding:4px 6px;border-radius:6px;border:1px solid #cfe0ec">${BR_SCRIPT_TTL.map(([h, label]) => `<option value="${h}" ${h === (BR.scriptExpiry ? BR.scriptExpiry.hours : 0) ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${BR.scriptExpiry ? `<span class="chip" style="font-size:12px">⏳ Clears ${esc(new Date(BR.scriptExpiry.expiresAt).toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))} PT — back to no script</span>` : ''}</div></div>
   <div class="card section"><h2 style="margin:0 0 6px">🥊 Rebuttals <small class="muted" style="font-weight:400">her answers to questions and objections</small></h2><p class="muted" style="margin:0 0 8px;font-size:13px">One objection per paragraph: the objection in CAPS, then her answer. She uses the one that fits, then goes back to her script. Add any new rebuttal here. ${SP.rebuttals ? '' : '<b>No rebuttals block yet.</b>'}</p>${ta('brRebuttals', SP.rebuttals, 300)}<div class="actions" style="justify-content:flex-start;margin-top:8px"><button class="btn small" onclick="brSaveRebuttals()">💾 Save rebuttals</button></div></div>
   ${box('🤖 If asked "are you AI?"', ai)}

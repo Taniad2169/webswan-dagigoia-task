@@ -6,7 +6,7 @@
 // scheduleAssignment() and actionsHelp() in ../lib/agent-actions.mjs.
 import { AGENTS, addMessages, teamStore } from "../lib/team.mjs";
 import { startJobs } from "./team-daily.mjs";
-import { sweepExpiredScripts } from "./voice-calls.mjs";
+import { sweepExpiredScripts, sweepExpiredTemp } from "./voice-calls.mjs";
 import { ptClock, toMins } from "../lib/team-routines.mjs";
 import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
 
@@ -17,6 +17,8 @@ export default async () => {
   // prompt/rebuttals untouched). Runs every 15 min alongside the assignment sweep below.
   let scriptSweep = { cleared: 0, checked: 0 };
   try { scriptSweep = await sweepExpiredScripts(); } catch (e) {}
+  // Tania, Dec 22 2026: same sweep for the temporary instructions on Rebecca, Jenna and Rachel (no new schedule).
+  try { await sweepExpiredTemp(); } catch (e) {}
 
   const st = teamStore();
   // Tania, Nov 16: Eva's reminders. Anything due (or due in the next 30 minutes, since this runs every 30) is posted in
