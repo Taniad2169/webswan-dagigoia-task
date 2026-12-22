@@ -10,16 +10,20 @@ const ID_OK = /^[A-Za-z0-9_-]{4,40}$/;
 const THROTTLE_MS = 30 * 60 * 1000; // a re-open inside 30 minutes only bumps the count quietly
 const pt = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT";
 
-export function trialStatus(rec, now) {
-  const end = rec.first + TRIAL_DAYS * 86400000;
+// Tania, Dec 21 2026: Dr. Darsine could not start yet, so her trial gets 2 extra days and ends Thu Dec 31 at 11:59 PM Pacific
+// no matter when she first opens it. Only a link listed here is changed; every other link keeps the plain 7 days.
+export const TRIAL_ENDS = { lqfD1UuG: Date.parse("2026-12-31T23:59:00-08:00") };
+
+export function trialStatus(rec, now, id) {
+  const end = (id && TRIAL_ENDS[id]) || rec.first + TRIAL_DAYS * 86400000;
   const left = Math.max(0, Math.ceil((end - now) / 86400000));
   return { endsAt: new Date(end).toISOString(), daysLeft: left, expired: now >= end };
 }
 
 export function demoNote(id, rec, now, kind) {
   const who = DEMO_LABELS[id] || "an unlabelled demo link (" + id + ")";
-  const st = trialStatus(rec, now);
-  if (kind === "start") return "🟢 SwanDesk AI demo STARTED — " + who + " (" + pt(now) + ")\n7-day free trial starts now and ends " + pt(Date.parse(st.endsAt)) + ".";
+  const st = trialStatus(rec, now, id);
+  if (kind === "start") return "🟢 SwanDesk AI demo STARTED — " + who + " (" + pt(now) + ")\n" + (TRIAL_ENDS[id] ? "Extended free trial (Tania added 2 days) runs until " : "7-day free trial starts now and ends ") + pt(Date.parse(st.endsAt)) + ".";
   return "🔁 SwanDesk AI demo opened again — " + who + " (" + pt(now) + ")\nOpen #" + rec.opens + " · " + (st.expired ? "free trial has ENDED" : st.daysLeft + " day" + (st.daysLeft === 1 ? "" : "s") + " left");
 }
 
@@ -34,7 +38,7 @@ export async function handleDemoPing(b, now, io, newId) {
   rec.last = now;
   if (loud) rec.noted = now;
   await io.setRec(id, rec);
-  const st = trialStatus(rec, now);
+  const st = trialStatus(rec, now, id);
   if (loud) {
     try {
       const chat = (await io.getChat()) || [];
