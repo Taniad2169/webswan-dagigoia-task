@@ -179,9 +179,10 @@ export async function notifySyncProblemChange(agentKey, entry) {
   try {
     const isProblem = isProblemState(entry.state) || entry.ok === false;
     const action = entry.correctiveAction || (entry.state ? correctiveAction(entry.state) : "");
-    const text = isProblem
-      ? `⚠️ Prompt sync ${(entry.state || "FAILED").toUpperCase()} for "${agentKey}": ${entry.reason || "refused"} (attempted ${entry.length || entry.promptSize || "?"} chars; last verified-good version is still live, untouched).${action ? " Recommended: " + action : ""} This will keep failing silently every 10 minutes until it's fixed -- flagging once now, not again until it changes.`
-      : `✅ Prompt sync recovered for "${agentKey}": the live Cartesia agent is now in sync with the authoritative source again.`;
+    // Tania, Dec 21 2026 ("why mariska keeps sending me this"): a recovery is not news. It is already in the sync history
+    // (recordPromptCheck), so only a real problem reaches Mariska; the "recovered" notes only filled her chat and her notification dot.
+    if (!isProblem) return;
+    const text = `⚠️ Prompt sync ${(entry.state || "FAILED").toUpperCase()} for "${agentKey}": ${entry.reason || "refused"} (attempted ${entry.length || entry.promptSize || "?"} chars; last verified-good version is still live, untouched).${action ? " Recommended: " + action : ""} This will keep failing silently every 10 minutes until it's fixed -- flagging once now, not again until it changes.`;
     await addMessages("mariska", [{ role: "user", kind: "handoff", from: "voice-sync", text }]);
   } catch (e) { /* best-effort only */ }
 }

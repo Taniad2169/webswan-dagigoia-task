@@ -170,3 +170,11 @@ test("setProductionApproval: approval is independent of technical sync health --
   if (approvals[approvedKey]) assert.equal(approvals[approvedKey].approved, true, "a later sync problem must never silently clear production approval");
   if (approvals[unapprovedKey] !== undefined) assert.notEqual(approvals[unapprovedKey] && approvals[unapprovedKey].approved, true);
 });
+
+test("a recovered prompt sync is recorded in history but never posted to Mariska's chat", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../prompt-safeguards.mjs", import.meta.url), "utf8");
+  assert.ok(!src.includes("Prompt sync recovered"));
+  assert.ok(src.includes("if (!isProblem) return;"));
+  await assert.doesNotReject(notifySyncProblemChange("test-agent", { changed: true, ok: true, state: "verified" }));
+});
