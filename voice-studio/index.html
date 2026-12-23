@@ -55,7 +55,7 @@ dialog::backdrop{background:#12334d88}
 a{color:#137fae}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#12334d;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;z-index:50;display:none;max-width:90vw}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#12334d;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;z-index:50;display:none;max-width:90vw}
 .agentcard h2{margin:12px 0 4px}
 .script{white-space:pre-wrap;background:#f7fbfd;border:1px solid #e1eef4;border-radius:10px;padding:12px;font-size:14px;max-height:160px;overflow:auto}
 /* practice call */
@@ -67,18 +67,19 @@ a{color:#137fae}
 .mic{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3898f5,#48d6fa);color:#fff;font-size:28px;margin:0 auto 10px}
 .speaking .mic{animation:pulse 1s infinite}@keyframes pulse{50%{box-shadow:0 0 0 14px #48d6fa33}}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.callbox{grid-template-columns:1fr}.filters{grid-template-columns:1fr}}
-@media(max-width:800px){aside{position:static;width:auto;height:auto;padding:16px}.brand small{margin-bottom:10px}.nav{display:inline-block;width:auto;padding:9px}.asidefoot{display:none}main{margin:0;padding:24px 16px}.two{grid-template-columns:1fr}.banner{display:block}.banner .btn{margin-top:14px}.formgrid{grid-template-columns:1fr}}
+#vsMenuBtn{display:none}
+@media(max-width:800px){#vsMenuBtn{display:inline-block;background:#0b5c82;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;margin-bottom:8px}aside{display:none}aside.vsopen{display:block}aside{position:static;width:auto;height:auto;padding:16px}.brand small{margin-bottom:10px}.nav{display:inline-block;width:auto;padding:9px}.asidefoot{display:none}main{margin:0;padding:24px 16px}.two{grid-template-columns:1fr}.banner{display:block}.banner .btn{margin-top:14px}.formgrid{grid-template-columns:1fr}}
 .ws-left{display:flex;align-items:center;gap:14px}.ws-me{width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid #93e5fa;flex:none}.ws-logo{height:54px;width:auto;flex:none}.ws-ft{margin-top:48px;padding:18px 0 6px;border-top:1px solid var(--line);text-align:center;font-size:13px;color:#5c6b7a}@media(max-width:800px){.ws-me{width:46px;height:46px}.ws-logo{height:42px}}
 </style>
 <script src="../team/brain-master.js"></script>
 </head>
 <body class="vs-locked">
 <style>body.vs-locked>*:not(#vsGate){visibility:hidden!important}#vsGate{display:none}body.vs-locked #vsGate{display:flex;position:fixed;inset:0;z-index:2147483647;background:#0f1d2e;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:system-ui,sans-serif;text-align:center;padding:24px}#vsGate button{background:#fff;color:#0f1d2e;border:0;border-radius:10px;padding:12px 20px;font-size:16px;font-weight:600;cursor:pointer}</style>
-<div id="vsGate" role="dialog" aria-modal="true" aria-labelledby="vsGateT"><div style="font-size:42px" aria-hidden="true">🔒</div><h1 id="vsGateT" style="margin:0;font-size:24px">WebSwan Voice Studio</h1><p style="margin:0;max-width:360px;opacity:.85">Private workspace. Sign in with your WebSwan Google account to continue.</p><button type="button" onclick="window.cloudClick && window.cloudClick()">Sign in with Google</button><p id="vsGateMsg" role="status" style="margin:0;font-size:14px;opacity:.8"></p></div>
+<div id="vsGate" role="dialog" aria-modal="true" aria-labelledby="vsGateT"><div style="font-size:42px" aria-hidden="true">🔒</div><h1 id="vsGateT" style="margin:0;font-size:24px">WebSwan Voice Studio</h1><p style="margin:0;max-width:360px;opacity:.85">Private workspace. Sign in with your WebSwan Google account to continue.</p><button type="button" id="vsGateBtn" onclick="window.cloudGate && window.cloudGate()">Sign in with Google</button><p id="vsGateMsg" role="status" style="margin:0;font-size:14px;opacity:.8"></p></div>
 <a class="skip" href="#content">Skip to content</a>
-<aside><div class="brand">🦢 WebSwan<small>VOICE STUDIO</small></div><button type="button" id="vsHelpBtn" onclick="window.openVSHelp && window.openVSHelp()" style="display:block;width:100%;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0ea5e9;color:#fff;font-weight:800;border:none;cursor:pointer;font-size:14px">❔ Help &amp; cheatsheet</button><a href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Open your Cartesia account: agents, voices, phone numbers and usage" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#111827;color:#fff;font-weight:800;text-decoration:none">🎧 My Cartesia account</a><a href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer" title="Open Perplexity AI in a new tab" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#20808d;color:#fff;font-weight:800;text-decoration:none">🔎 Perplexity AI</a><a href="https://chat.deepseek.com/sign_in" target="_blank" rel="noopener noreferrer" title="Open DeepSeek in a new tab" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#4d6bfe;color:#fff;font-weight:800;text-decoration:none">🐋 DeepSeek</a><a href="../team/roleplay.html" title="Practice with Monica, George, Mariska, Alek or Rachel by voice, or let Kobe play the doctor or attorney" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;text-decoration:none">🎭 Role play room</a><a href="../team/meeting.html" title="Hold a live voice meeting with your whole team: invite Kobe, Eva, Sentinel, Jimmy, Jonathan, Rachel and your callers, pick who talks, and talk live yourself" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;text-decoration:none">🏢 Meeting room</a><a href="rachel.html" title="Listen to every call Rachel answered: call-backs and transfers, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0b5c8a;color:#fff;font-weight:800;text-decoration:none">📞 Rachel's calls</a><a href="jenna.html" title="Listen to every call Jenna made or answered, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#6a3d9a;color:#fff;font-weight:800;text-decoration:none">📞 Jenna's calls</a><a href="rebecca.html" title="Listen to every call Rebecca made from her outbound number or answered on her inbound line, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#be185d;color:#fff;font-weight:800;text-decoration:none">📞 Rebecca's calls</a><a href="jonathan.html" title="Listen to every compliance-review callback Jonathan placed, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f5132;color:#fff;font-weight:800;text-decoration:none">📞 Jonathan's calls</a><a href="sebastien.html" title="Listen to every inbound call Sebastien answered on WebSwan's main line, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9a3412;color:#fff;font-weight:800;text-decoration:none">📞 Sebastien's calls</a><a href="../team/#jenna-brief" title="Jenna briefs you on her own calls and who to call back first -- the same report Kobe gives for Monica, George, Mariska and Alek, scoped to Jenna's own line. Kobe stays the SDR trainer." style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9333ea;color:#fff;font-weight:800;text-decoration:none">🧭 SDR Outbound (Jenna)</a><a href="../team/" style="display:block;margin:6px 0 12px;padding:12px;border-radius:10px;background:#1182f0;color:#fff;font-weight:800;text-decoration:none">🏢 AI Office<br><small style="font-weight:600;opacity:.9">Eva · Sentinel · Jonathan · Rachel</small></a><a href="../team/#brief" style="display:block;margin:0 0 12px;padding:12px;border-radius:10px;background:#0b2f57;color:#fff;font-weight:800;text-decoration:none">🎙️ Voice briefing<br><small style="font-weight:600;opacity:.9">Talk with any agent by name</small></a><nav id="nav" aria-label="Sections"></nav><a href="../team/#sentinel" style="display:block;margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">📅 Content calendar (Sentinel)</a><a href="jennifer.html" style="display:block;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">👩‍💼 Jennifer Back Office</a><div class="asidefoot">YOUR PRIVATE WORKSPACE<br>Where your business takes flight.</div></aside>
+<aside id="vsAside"><div class="brand">🦢 WebSwan<small>VOICE STUDIO</small></div><button type="button" id="vsHelpBtn" onclick="window.openVSHelp && window.openVSHelp()" style="display:block;width:100%;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0ea5e9;color:#fff;font-weight:800;border:none;cursor:pointer;font-size:14px">❔ Help &amp; cheatsheet</button><a href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Open your Cartesia account: agents, voices, phone numbers and usage" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#111827;color:#fff;font-weight:800;text-decoration:none">🎧 My Cartesia account</a><a href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer" title="Open Perplexity AI in a new tab" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#20808d;color:#fff;font-weight:800;text-decoration:none">🔎 Perplexity AI</a><a href="https://chat.deepseek.com/sign_in" target="_blank" rel="noopener noreferrer" title="Open DeepSeek in a new tab" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#4d6bfe;color:#fff;font-weight:800;text-decoration:none">🐋 DeepSeek</a><a href="../team/roleplay.html" title="Practice with Monica, George, Mariska, Alek or Rachel by voice, or let Kobe play the doctor or attorney" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#7c3aed;color:#fff;font-weight:800;text-decoration:none">🎭 Role play room</a><a href="../team/meeting.html" title="Hold a live voice meeting with your whole team: invite Kobe, Eva, Sentinel, Jimmy, Jonathan, Rachel and your callers, pick who talks, and talk live yourself" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;text-decoration:none">🏢 Meeting room</a><a href="rachel.html" title="Listen to every call Rachel answered: call-backs and transfers, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0b5c8a;color:#fff;font-weight:800;text-decoration:none">📞 Rachel's calls</a><a href="jenna.html" title="Listen to every call Jenna made or answered, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#6a3d9a;color:#fff;font-weight:800;text-decoration:none">📞 Jenna's calls</a><a href="rebecca.html" title="Listen to every call Rebecca made from her outbound number or answered on her inbound line, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#be185d;color:#fff;font-weight:800;text-decoration:none">📞 Rebecca's calls</a><a href="jonathan.html" title="Listen to every compliance-review callback Jonathan placed, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#0f5132;color:#fff;font-weight:800;text-decoration:none">📞 Jonathan's calls</a><a href="sebastien.html" title="Listen to every inbound call Sebastien answered on WebSwan's main line, with the recording and the conversation" style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9a3412;color:#fff;font-weight:800;text-decoration:none">📞 Sebastien's calls</a><a href="../team/#jenna-brief" title="Jenna briefs you on her own calls and who to call back first -- the same report Kobe gives for Monica, George, Mariska and Alek, scoped to Jenna's own line. Kobe stays the SDR trainer." style="display:block;margin:6px 0 8px;padding:12px;border-radius:10px;background:#9333ea;color:#fff;font-weight:800;text-decoration:none">🧭 SDR Outbound (Jenna)</a><a href="../team/" style="display:block;margin:6px 0 12px;padding:12px;border-radius:10px;background:#1182f0;color:#fff;font-weight:800;text-decoration:none">🏢 AI Office<br><small style="font-weight:600;opacity:.9">Eva · Sentinel · Jonathan · Rachel</small></a><a href="../team/#brief" style="display:block;margin:0 0 12px;padding:12px;border-radius:10px;background:#0b2f57;color:#fff;font-weight:800;text-decoration:none">🎙️ Voice briefing<br><small style="font-weight:600;opacity:.9">Talk with any agent by name</small></a><nav id="nav" aria-label="Sections"></nav><a href="../team/#sentinel" style="display:block;margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">📅 Content calendar (Sentinel)</a><a href="jennifer.html" style="display:block;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#e8f5fc;color:#0b5c8a;font-weight:700;text-decoration:none">👩‍💼 Jennifer Back Office</a><div class="asidefoot">YOUR PRIVATE WORKSPACE<br>Where your business takes flight.</div></aside>
 <main>
-  <header><div class="ws-left"><img class="ws-me" src="../team/img/tania.jpg" alt="Tania Domingue"><div><div class="muted" style="font-size:13px">WEBSWAN VOICE STUDIO / <span id="crumb">OVERVIEW</span></div><h1 id="title">Overview</h1></div></div><div class="toolbar"><span class="pill" style="background:#e6f7ec;color:#17723a">● Live calling on · Cartesia</span><a class="btn outline small" href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Cartesia: your AI voice agents (Mariska, George), phone numbers, API keys and usage">🎧 Cartesia Agents</a><button type="button" id="cloudBtn" class="btn outline small" onclick="window.cloudClick && window.cloudClick()" title="Sync your workspace to your private WebSwan cloud">☁ Sign in to sync</button></div><img class="ws-logo" src="../team/img/webswan-logo.webp" alt="The WebSwan logo"></header>
+  <header><button type="button" id="vsMenuBtn" aria-controls="vsAside" aria-expanded="false">☰ Menu</button><div class="ws-left"><img class="ws-me" src="../team/img/tania.jpg" alt="Tania Domingue"><div><div class="muted" style="font-size:13px">WEBSWAN VOICE STUDIO / <span id="crumb">OVERVIEW</span></div><h1 id="title">Overview</h1></div></div><div class="toolbar"><span class="pill" style="background:#e6f7ec;color:#17723a">● Live calling on · Cartesia</span><a class="btn outline small" href="https://play.cartesia.ai/agents" target="_blank" rel="noopener noreferrer" title="Cartesia: your AI voice agents (Mariska, George), phone numbers, API keys and usage">🎧 Cartesia Agents</a><button type="button" id="cloudBtn" class="btn outline small" onclick="window.cloudClick && window.cloudClick()" title="Sync your workspace to your private WebSwan cloud">☁ Sign in to sync</button></div><img class="ws-logo" src="../team/img/webswan-logo.webp" alt="The WebSwan logo"></header>
   <div id="syncBanner"></div>
   <div id="content" tabindex="-1"></div>
   <footer class="ws-ft">© 2026 The WebSwan. All rights reserved. · Designed by Tania Domingue</footer>
@@ -229,6 +230,14 @@ function stopSpeech() { if (canSpeak) synth.cancel(); document.body.classList.re
 
 /* ---------- render ---------- */
 function nav(p) { stopSpeech(); if (p === 'SDR AI' && state.sdr) state.sdr.lead = ''; page = p; render(); $('content').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+/* Dec 23 2026 (Tania, Android): the page "danced" because every sync/poll rebuilt the whole screen and threw the scroll position away.
+   renderKeep() redraws and puts the scroll and the typing cursor back where they were. */
+function renderKeep() {
+  const y = window.scrollY, a = document.activeElement, id = a && a.id, st = a && a.selectionStart, en = a && a.selectionEnd;
+  render();
+  window.scrollTo(0, y);
+  if (id) { const e = document.getElementById(id); if (e && e.focus) { try { e.focus({ preventScroll: true }); if (st != null) e.setSelectionRange(st, en); } catch (_) {} } }
+}
 function render() {
   const cbN = typeof callbackList === 'function' ? callbackList().length : 0;
   $('nav').innerHTML = pages.map((p, i) => `<button class="nav ${page === p ? 'active' : ''}" type="button" ${page === p ? 'aria-current="page"' : ''} onclick="nav(&quot;${p}&quot;)">${icons[i]} &nbsp; ${p}${p === 'Tania call-back' && cbN ? ` <span class="pill ok" style="margin-left:6px;padding:1px 8px">${cbN}</span>` : ''}</button>`).join('');
@@ -1805,7 +1814,7 @@ async function livePoll() {
   if (!pend.length || !window.cloudUser) return;
   let changed = false;
   for (const x of pend) { try { const d = await voiceApi({ action: 'get', callId: x.live.callId }); if (d.call && liveApply(x, d.call)) changed = true; } catch (e) {} }
-  if (changed) { save(); if (page === 'Call records' || page === 'Leads' || page === 'Overview') render(); }
+  if (changed) { save(); if (page === 'Call records' || page === 'Leads' || page === 'Overview') { const ae = document.activeElement; if (!(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest('#content'))) renderKeep(); } }
   liveTimer = setTimeout(livePoll, 12000);
 }
 window.livePoll = livePoll;
@@ -1947,6 +1956,15 @@ window.liveAutoSync = liveAutoSync;
 
 </script>
 <style>.sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+<script>
+/* Dec 23 2026: on a phone the menu is hidden until you tap Menu, so the page itself is the first thing you see. */
+(function () {
+  const b = document.getElementById('vsMenuBtn'), a = document.getElementById('vsAside'); if (!b || !a) return;
+  const set = o => { a.classList.toggle('vsopen', o); b.setAttribute('aria-expanded', o ? 'true' : 'false'); b.textContent = o ? '✕ Close menu' : '☰ Menu'; };
+  b.addEventListener('click', () => { set(!a.classList.contains('vsopen')); if (a.classList.contains('vsopen')) window.scrollTo(0, 0); });
+  a.addEventListener('click', e => { if (e.target.closest('button,a')) setTimeout(() => { set(false); window.scrollTo(0, 0); }, 0); });
+})();
+</script>
 <script type="module">
 /* WebSwan cloud sync: Firebase project webswan-voice-studio.
    Only Tania's Google accounts can read or write (enforced by Firestore security rules). */
@@ -2030,7 +2048,7 @@ async function pull() {
   if (typeof ensureAllCallersAndDedupe === 'function') ensureAllCallersAndDedupe();
   if (cloud['meta/sdr']) { try { state.sdr = Object.assign(state.sdr || {}, JSON.parse(cloud['meta/sdr']), { lead: (state.sdr || {}).lead || '' }); } catch (e) {} }
   last = cloud; lastPull = Date.now();
-  localSave(); render(); await push();
+  localSave(); renderKeep(); await push();
 }
 const localSave = window.save;
 window.save = function () { localSave(); if (user) { clearTimeout(timer); status('☁ Saving…'); timer = setTimeout(push, 1200); } };
@@ -2043,12 +2061,31 @@ window.cloudClick = async () => {
     if (!/popup-closed|cancelled/.test(e.code || '')) toast('Sign-in didn’t work: ' + (e.code || e.message));
   }
 };
+/* Dec 23 2026 (Tania, Android: "I keep going in a loop to login"): if signing in worked but the first sync hiccuped
+   (slow mobile data), the page stayed locked and its button asked her to sign in AGAIN, or asked "sign out?" because she was
+   already signed in. Now: retry the sync on its own, say what failed, and the button becomes "Try again" (no new sign-in). */
+const gateMsg = t => { const gm = document.getElementById('vsGateMsg'); if (gm) gm.textContent = t; };
+const gateBtn = t => { const b = document.getElementById('vsGateBtn'); if (b) b.textContent = t; };
+async function syncIn() {
+  status('☁ Syncing…'); gateBtn('Syncing…'); gateMsg('');
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try { await pull(); document.body.classList.remove('vs-locked'); toast('☁ Synced with your WebSwan cloud.'); if (window.livePoll) window.livePoll(); if (window.liveAutoSync) window.liveAutoSync(); gateBtn('Sign in with Google'); return; }
+    catch (e) {
+      lastErr = e; console.error(e);
+      if (/permission/i.test(e.code || e.message)) { gateMsg('That Google account isn’t allowed. Use your WebSwan Google account.'); gateBtn('Sign in with Google'); toast('This Google account isn’t allowed in WebSwan Voice Studio. Use your WebSwan Google account.'); await signOut(auth); return; }
+      if (i < 2) await new Promise(r => setTimeout(r, 1200 * (i + 1)));
+    }
+  }
+  const why = String((lastErr && (lastErr.code || lastErr.message)) || 'unknown').slice(0, 90);
+  gateMsg('You are signed in as ' + (user ? user.email : '') + ', but the sync did not finish (' + why + '). Check your connection and tap Try again.');
+  gateBtn('Try again'); status('☁ Sync error', String((lastErr && lastErr.message) || lastErr));
+}
+window.cloudGate = () => { if (user) return syncIn(); return window.cloudClick(); };
 onAuthStateChanged(auth, async u => {
   user = u; window.cloudUser = u ? u.email : '';
-  if (!u) { document.body.classList.add('vs-locked'); last = {}; status('☁ Sign in to sync', 'Sync your workspace to your private WebSwan cloud'); return; }
-  status('☁ Syncing…');
-  try { await pull(); document.body.classList.remove('vs-locked'); toast('☁ Synced with your WebSwan cloud.'); if (window.livePoll) window.livePoll(); if (window.liveAutoSync) window.liveAutoSync(); }
-  catch (e) { console.error(e); if (/permission/i.test(e.code || e.message)) { const gm = document.getElementById('vsGateMsg'); if (gm) gm.textContent = 'That Google account isn’t allowed. Use your WebSwan Google account.'; toast('This Google account isn’t allowed in WebSwan Voice Studio. Use your WebSwan Google account.'); await signOut(auth); } else { const gm = document.getElementById('vsGateMsg'); if (gm) gm.textContent = 'Couldn’t reach your WebSwan cloud. Check your connection and reload the page.'; status('☁ Sync error', String(e.message || e)); } }
+  if (!u) { document.body.classList.add('vs-locked'); last = {}; gateBtn('Sign in with Google'); status('☁ Sign in to sync', 'Sync your workspace to your private WebSwan cloud'); return; }
+  await syncIn();
 });
 window.fbIdToken = async () => (user ? user.getIdToken() : null);
 getRedirectResult(auth).catch(e => { if (e && e.code) toast('Sign-in didn’t work: ' + e.code); });
