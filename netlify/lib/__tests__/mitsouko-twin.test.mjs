@@ -51,3 +51,14 @@ test("the only free offer is the SwanDesk AI 7-day trial with one Rosie piece; n
   assert.match(brain, /never quote a price or a package that was not given to you/);
   assert.match(brain, /Try SwanDesk AI free for 7 days/);
 });
+
+// Tania, Dec 23 2026: Mitsouko must search online on the same words that make Rosie DIY research (search, look up, research, find out).
+import { readFileSync } from "node:fs";
+test("Mitsouko's live research triggers on the same words as Rosie DIY", () => {
+  const src = readFileSync(new URL("../../functions/team.mjs", import.meta.url), "utf8");
+  const line = src.split("\n").find((l) => l.includes('agent === "mitsouko"') && l.includes("researchWeb") === false && /viral\|trend/.test(l));
+  assert.ok(line, "Mitsouko research trigger line not found");
+  const re = new RegExp(line.match(/\/(\\b\(.*?\)\\b)\/i\.test\(text\)/)[1], "i");
+  for (const w of ["search online for a blog topic", "look up trends", "please research this", "find out what is popular", "viral hooks"]) assert.ok(re.test(w), w);
+  assert.ok(!re.test("hello how are you"));
+});
