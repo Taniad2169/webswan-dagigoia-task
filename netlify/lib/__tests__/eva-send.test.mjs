@@ -69,3 +69,54 @@ test("Eva knows she can make PDFs (the marker format) and is told never to say s
   assert.ok(h.includes("FACTS:") && h.includes("SCORE:") && h.includes("Should fix"));
   assert.doesNotMatch(actionsHelp("kobe"), /WEBSWAN REPORT/);
 });
+
+// Tania, Dec 23 2026: read the email in chat, say "send it", Eva sends exactly that text.
+const seq = (replies) => { const calls = []; let i = 0; return { calls, scriptCall: async (b) => { calls.push(b); return replies[i++]; } }; };
+
+test("sendnew saves the approved text as a draft, then sends that exact draft", async () => {
+  const m = seq([{ ok: true, draftId: "r123abc456" }, { ok: true, to: "bruce@x.com", subject: "Hello" }]);
+  const r = await runActions("eva", "On it. ((GMAIL: sendnew | bruce@x.com | Hello | Hi Bruce,\n\nThanks for your time.))", { scriptCall: m.scriptCall, taniaText: "ok send it" });
+  assert.equal(m.calls.length, 2);
+  assert.equal(m.calls[0].action, "draft");
+  assert.equal(m.calls[0].text, "Hi Bruce,\n\nThanks for your time.");
+  assert.deepEqual(m.calls[1], { action: "send_draft", draftId: "r123abc456", to: "bruce@x.com" });
+  assert.match(r.text, /Sent to \*\*bruce@x\.com\*\*/);
+});
+
+test("sendnew does nothing unless Tania's own message says send", async () => {
+  for (const taniaText of [undefined, "", "write an email to bruce", "ok looks good", "don't send it yet"]) {
+    const m = seq([{ ok: true, draftId: "x" }]);
+    const r = await runActions("eva", "((GMAIL: sendnew | bruce@x.com | Hello | Hi Bruce))", { scriptCall: m.scriptCall, taniaText });
+    assert.equal(m.calls.length, 0, "must not touch Gmail for: " + taniaText);
+    assert.match(r.text, /Not sent/);
+  }
+});
+
+test("sendnew: one per message, only Eva, never cold senders, valid address and no markup", async () => {
+  const m = seq([{ ok: true, draftId: "d1" }, { ok: true, to: "a@x.com", subject: "S" }, { ok: true, draftId: "d2" }]);
+  await runActions("eva", "((GMAIL: sendnew | a@x.com | S | one)) ((GMAIL: sendnew | b@x.com | T | two))", { scriptCall: m.scriptCall, taniaText: "send both" });
+  assert.equal(m.calls.length, 2, "second email in the same message must not be touched");
+  const k = seq([{ ok: true, draftId: "d" }]);
+  await runActions("kobe", "((GMAIL: sendnew | a@x.com | S | hi))", { scriptCall: k.scriptCall, taniaText: "send it" });
+  assert.equal(k.calls.length, 0);
+  const c = seq([{ ok: true, draftId: "d" }]);
+  const rc = await runActions("eva", "((GMAIL: sendnew | a@x.com | S | hi))", { scriptCall: c.scriptCall, taniaText: "send it", from: "campaign" });
+  assert.equal(c.calls.length, 0); assert.match(rc.text, /cold emails/i);
+  const bad = seq([{ ok: true, draftId: "d" }]);
+  await runActions("eva", "((GMAIL: sendnew | not-an-email | S | hi))", { scriptCall: bad.scriptCall, taniaText: "send it" });
+  assert.equal(bad.calls.length, 0);
+});
+
+test("sendnew: if Gmail cannot save the draft or send it, nothing is reported as sent", async () => {
+  const a = seq([{ error: "boom" }]);
+  const ra = await runActions("eva", "((GMAIL: sendnew | a@x.com | S | hi))", { scriptCall: a.scriptCall, taniaText: "send it" });
+  assert.equal(a.calls.length, 1); assert.match(ra.text, /NOT sent/); assert.doesNotMatch(ra.text, /📨 Sent/);
+  const b = seq([{ ok: true, draftId: "d9" }, { error: "no matching draft found" }]);
+  const rb = await runActions("eva", "((GMAIL: sendnew | a@x.com | S | hi))", { scriptCall: b.scriptCall, taniaText: "send it" });
+  assert.match(rb.text, /NOT sent/); assert.match(rb.text, /Drafts/);
+});
+
+test("Eva is told the read-it-first flow for sendnew", () => {
+  const t = actionsHelp("eva");
+  assert.ok(t.includes("sendnew") && /Shall I send it/.test(t) && /Tatiana or Dispatch never use sendnew/.test(t));
+});
