@@ -56,7 +56,7 @@ test("Jennifer is told never to announce a lookup, to answer right away, and not
   assert.match(out, /NEVER THINK OUT LOUD, NEVER ANNOUNCE A LOOKUP/);
   assert.match(out, /never say "let me check," "one moment,"/);
   assert.match(out, /ANSWER RIGHT AWAY/);
-  assert.match(out, /Never send the caller to the website/);
+  assert.match(out, /never send the caller to the website/i);
   assert.match(out, /answers ONLY calls that come in on a connected office's own line|You answer ONLY calls that come in on a connected office's own line/);
 });
 
@@ -72,4 +72,13 @@ test("Other agents still get their own rules (Rachel inbound, George cold-caller
   const george = withPhoneRules("George's own script text. ".repeat(20), "george");
   assert.match(george, /TWO-MINUTE LIMIT/);
   assert.ok(!/NEVER ANNOUNCE A LOOKUP/.test(george));
+});
+
+test("Jennifer gives ONE fixed answer for anything she does not know, and never invents holiday dates (Dec 22 2026, Dr. Darsine's trial)", () => {
+  const out = withPhoneRules(JENNIFER_BODY, "jennifer");
+  const fixed = "I don't have that information. The office can confirm it for you: please call during regular office hours, or I can take your name and number so they can call you back.";
+  assert.ok(out.split(fixed).length - 1 >= 2, "the exact fixed answer must appear in both her rules and her script");
+  assert.match(out, /Holiday schedules and special closures work the same way/);
+  assert.match(out, /never give a different answer to the same question/);
+  assert.ok(!/The office will confirm that for you/.test(out), "the old, different wording must be gone so she cannot give two answers");
 });
