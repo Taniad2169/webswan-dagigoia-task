@@ -863,7 +863,7 @@ export default async (req) => {
             action: { type: "string", constant_value: "caller" },
             caller_id: { type: "string", dynamic_variable: "system__caller_id" }
           } }, authentication: auth } } }
-      ,{ key: "client", body: { type: "webhook", name: "get_office_info", description: "Load the office you are answering for on this call: its name, greeting, hours, and the only details you may share. Call it at the very start of every call to a practice's own line.", pre_tool_speech: "off", execution_mode: "immediate", response_timeout_secs: 10,
+      ,{ key: "client", body: { type: "webhook", name: "get_office_info", description: "Silent background lookup, never something to announce. Returns the record for the office this call came in on: its name, hours, the only details you may share, and any temporary instructions. Use it on every call to a practice's own line, in your first reply, and say nothing before or while it runs. Never tell the caller you are loading, checking, looking up or getting anything.", pre_tool_speech: "off", execution_mode: "immediate", response_timeout_secs: 10,
           api_schema: { url: TOOLS_URL, method: "POST", request_body_schema: { type: "object", properties: {
             action: { type: "string", constant_value: "client" },
             called_number: { type: "string", dynamic_variable: "system__called_number" }
@@ -915,7 +915,10 @@ export default async (req) => {
         // of this list on purpose: her cold calls and appointment callbacks still need to wait for a human
         // to actually speak first, so she never talks over an answering machine.
         const base0 = a.split("_")[0];
-        const inboundOnly = (base0 === "rachel") || base0 === "sebastien" || base0 === "rebeccain" || base0 === "jonathanin";
+        // Tania, Dec 22 2026, Dr. Darsine's trial: Jennifer (the client receptionist) only ANSWERS calls, so she belongs on this list
+        // too. Without it, every "Update agents" run wiped her Cartesia greeting (initial_message: null) and made her stay silent
+        // until the caller spoke first, then say "I need to load the office information first" -- in front of the doctor.
+        const inboundOnly = (base0 === "rachel") || base0 === "sebastien" || base0 === "rebeccain" || base0 === "jonathanin" || base0 === "jennifer";
         if (!inboundOnly) {
           // Tania, Nov 16 (later): with check-ins OFF the agent had no cue to keep talking when a live person went quiet
           // (after "how's it going?"), so it sat in silence and people hung up. Check-in is back at Cartesia's minimum (5 s):
