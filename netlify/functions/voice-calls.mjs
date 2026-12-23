@@ -1865,8 +1865,10 @@ export default async (req) => {
       let all = [];
       for (const pth of ["/agents/tools", "/v1/agents/tools"]) { try { const l = await cartesia("GET", pth, V_READ); all = Array.isArray(l) ? l : (l.data || l.tools || []); if (all.length) break; } catch (e) {} }
       const byId = {}; for (const t of all) byId[t.id] = t;
-      const out = ids.map((tid) => { const t = byId[tid] || {}; const body = JSON.stringify(t); return { id: tid, name: clean(t.name, 80), description: clean(t.description, 900), type: t.type || "", url: clean((t.webhook && t.webhook.url) || t.url || "", 160), pre_tool_speech: t.pre_tool_speech || (t.config && t.config.pre_tool_speech) || "", rawKeys: Object.keys(t).slice(0, 14), known: !!byId[tid], bodyChars: body.length }; });
-      return reply(200, { agent: name, tools: out, totalToolsInAccount: all.length }, origin);
+      for (const tid of ids) { if (byId[tid]) continue; for (const pth of ["/agents/tools/" + encodeURIComponent(tid), "/v1/agents/tools/" + encodeURIComponent(tid)]) { try { const one = await cartesia("GET", pth, V_READ); const t1 = (one && (one.data || one.tool)) || one; if (t1 && (t1.name || t1.id)) { byId[tid] = t1; break; } } catch (e) {} } }
+      const out = ids.map((tid) => { const t = byId[tid] || {}; const sch = t.api_schema || {}; return { id: tid, name: clean(t.name, 80), description: clean(t.description, 900), type: t.type || "", url: clean(sch.url || (t.webhook && t.webhook.url) || t.url || "", 200), method: clean(sch.method || "", 10), pre_tool_speech: t.pre_tool_speech || "", execution_mode: t.execution_mode || "", timeout_secs: t.response_timeout_secs == null ? "" : t.response_timeout_secs, known: !!byId[tid], updated_at: t.updated_at || "" }; });
+      const allTools = all.map((t) => ({ id: t.id, name: clean(t.name, 80), description: clean(t.description, 160), url: clean((t.api_schema && t.api_schema.url) || "", 160), updated_at: t.updated_at || "" }));
+      return reply(200, { agent: name, tools: out, allTools }, origin);
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
   }
 
