@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebSwan Translator (prototype)</title>
+<style>
+  :root { --blue: #1182f0; --ink: #1d2733; --muted: #6b7684; --line: #e6ebf2; --bg: #f6f8fb; --staff: #e9f3fe; --pat: #fff4e0; --red: #d32f2f; --green: #1b8a4b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 12px 16px 40px; }
+  .notice { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0; }
+  label { font-size: 14px; color: var(--muted); display: block; margin-bottom: 4px; }
+  select, button, textarea { font: inherit; }
+  select, textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 200px; }
+  button { border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 600; cursor: pointer; min-height: 48px; }
+  .go { background: var(--blue); color: #fff; }
+  .pat { background: #f5a623; color: #1d2733; }
+  .stop { background: var(--red); color: #fff; }
+  .ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #log { min-height: 160px; max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .msg { border-radius: 12px; padding: 10px 12px; max-width: 92%; }
+  .msg small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .msg.staff { background: var(--staff); align-self: flex-start; }
+  .msg.pat { background: var(--pat); align-self: flex-end; }
+  .msg .tr { font-weight: 600; margin-top: 4px; }
+  #status { min-height: 22px; font-size: 14px; color: var(--muted); }
+  #timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .hide { display: none !important; }
+  .stats { font-size: 14px; color: var(--muted); white-space: pre-line; }
+  .err { color: var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>WebSwan Translator <span style="font-weight:400;color:var(--muted)">prototype</span></h1>
+  <div><span id="who" class="stats"></span> <button id="signout" class="ghost hide" style="min-height:36px;padding:6px 12px">Sign out</button></div>
+</header>
+<main>
+  <div class="notice"><b>Prototype, test phrases only.</b> Do not say real patient names or medical details here. It is an AI communication aid, not a certified medical interpreter. Nothing you say is saved on our server, only counts of turns, characters and seconds.</div>
+
+  <div id="gate" class="card">
+    <p>Sign in with your WebSwan Google account to test the translator.</p>
+    <button id="signin" class="go">Sign in with Google</button>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="card">
+      <div class="row">
+        <div><label for="lang">Patient's language</label>
+          <select id="lang"><option value="es">Spanish</option><option value="pt">Brazilian Portuguese</option></select></div>
+        <div><label for="voice">Spoken playback</label>
+          <select id="voice"><option value="browser">Browser voice (free)</option><option value="cloud">Cloud voice (Cartesia, if set)</option></select></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="start" class="go">Start session</button>
+        <button id="end" class="stop hide">End session</button>
+      </div>
+      <div style="margin-top:8px">Session time: <span id="timer">0:00</span></div>
+    </div>
+
+    <div id="talk" class="card hide">
+      <div class="row">
+        <button id="micStaff" class="go">🎤 Staff speaks (English)</button>
+        <button id="micPat" class="pat">🎤 Patient speaks</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <textarea id="typed" rows="2" maxlength="1200" placeholder="No microphone? Type a test phrase here"></textarea>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="typeStaff" class="ghost">Translate as staff (English →)</button>
+        <button id="typePat" class="ghost">Translate as patient (→ English)</button>
+      </div>
+      <div id="status"></div>
+    </div>
+
+    <div class="card">
+      <b>Conversation</b>
+      <div id="log" style="margin-top:8px"><span class="stats" id="empty">Nothing yet. Start a session and use test phrases.</span></div>
+    </div>
+
+    <div class="card">
+      <button id="usage" class="ghost">Show pilot measurements</button>
+      <div id="stats" class="stats" style="margin-top:8px"></div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+  const app = initializeApp({ apiKey: "AIzaSyBxuPZnF8rSZPkmoeqNR_9PQtFUJNKU3JM", authDomain: "webswan-gigoia-task.firebaseapp.com", projectId: "webswan-gigoia-task", appId: "1:970866236717:web:63ddb5c2557d083b8bc7a4" });
+  const auth = getAuth(app);
+  window._auth = { signIn: () => signInWithPopup(auth, new GoogleAuthProvider()), signOut: () => signOut(auth), token: async () => auth.currentUser ? auth.currentUser.getIdToken() : null };
+  onAuthStateChanged(auth, (u) => window.dispatchEvent(new CustomEvent("auth", { detail: { email: u ? (u.email || "") : "" } })));
+</script>
+<script>
+const API = "https://webswan-billing.netlify.app/.netlify/functions/translator";
+const SPEECH = { en: "en-US", es: "es-US", pt: "pt-BR" };
+const NAMES = { en: "English", es: "Spanish", pt: "Brazilian Portuguese" };
+const $ = (id) => document.getElementById(id);
+let startedAt = 0, tick = null, busy = false, rec = null;
+
+async function call(body) {
+  const t = await window._auth.token();
+  if (!t) throw new Error("Please sign in again.");
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || "Something went wrong."); e.status = r.status; throw e; }
+  return j;
+}
+const say = (t, bad) => { const s = $("status"); s.textContent = t || ""; s.className = bad ? "err" : ""; };
+
+window.addEventListener("auth", (e) => {
+  const email = e.detail.email;
+  $("gate").classList.toggle("hide", !!email);
+  $("app").classList.toggle("hide", !email);
+  $("signout").classList.toggle("hide", !email);
+  $("who").textContent = email;
+});
+$("signin").onclick = () => window._auth.signIn().catch(() => say("Sign-in did not finish. Try again.", true));
+$("signout").onclick = () => { stopSession(false); window._auth.signOut(); };
+
+const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+function startSession() {
+  startedAt = Date.now(); $("start").classList.add("hide"); $("end").classList.remove("hide"); $("talk").classList.remove("hide"); $("lang").disabled = true;
+  tick = setInterval(() => { $("timer").textContent = fmt(Math.floor((Date.now() - startedAt) / 1000)); }, 500);
+  say("Session started. Use test phrases only.");
+}
+async function stopSession(send = true) {
+  if (!startedAt) return;
+  clearInterval(tick); const seconds = Math.round((Date.now() - startedAt) / 1000); startedAt = 0;
+  if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  $("start").classList.remove("hide"); $("end").classList.add("hide"); $("talk").classList.add("hide"); $("lang").disabled = false;
+  $("log").textContent = ""; const em = document.createElement("span"); em.className = "stats"; em.id = "empty"; em.textContent = "Session ended. The conversation was cleared from this screen."; $("log").appendChild(em);
+  if (send) { try { await call({ action: "session_end", seconds }); } catch (e) {} }
+  $("timer").textContent = "0:00"; say("");
+}
+$("start").onclick = startSession;
+$("end").onclick = () => stopSession(true);
+
+function addMsg(who, spoken, translated, toLang) {
+  const e = $("empty"); if (e) e.remove();
+  const d = document.createElement("div"); d.className = "msg " + who;
+  const s = document.createElement("small"); s.textContent = who === "staff" ? "Staff said" : "Patient said"; d.appendChild(s);
+  const a = document.createElement("div"); a.textContent = spoken; d.appendChild(a);
+  const t = document.createElement("div"); t.className = "tr"; t.textContent = "→ " + translated; d.appendChild(t);
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+
+let audio = null;
+async function speak(text, lang) {
+  try { if (audio) audio.pause(); window.speechSynthesis.cancel(); } catch (e) {}
+  if ($("voice").value === "cloud") {
+    try {
+      const j = await call({ action: "speak", text, lang });
+      audio = new Audio("data:audio/wav;base64," + j.wav_base64); await audio.play(); return;
+    } catch (e) { say("Cloud voice not available (" + e.message + "). Using the browser voice.", true); }
+  }
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.lang = SPEECH[lang];
+    const v = window.speechSynthesis.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(SPEECH[lang].toLowerCase().slice(0, 2)));
+    if (v) u.voice = v; window.speechSynthesis.speak(u);
+  } catch (e) { say("This browser cannot speak the translation. Read it on screen.", true); }
+}
+
+async function translate(who, text) {
+  if (busy || !startedAt) return; text = (text || "").trim(); if (!text) return;
+  busy = true; const pl = $("lang").value; const from = who === "staff" ? "en" : pl, to = who === "staff" ? pl : "en";
+  say("Translating…");
+  try {
+    const j = await call({ action: "translate", text, from, to });
+    addMsg(who, text, j.text, to); say("Done in " + (j.ms / 1000).toFixed(1) + " s."); $("typed").value = "";
+    await speak(j.text, to);
+  } catch (e) { say(e.message, true); }
+  busy = false;
+}
+
+function listen(who) {
+  if (busy || !startedAt) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { say("This browser has no speech input. Use Chrome, or type the test phrase.", true); return; }
+  const lang = who === "staff" ? "en" : $("lang").value;
+  if (rec) { try { rec.abort(); } catch (e) {} }
+  rec = new SR(); rec.lang = SPEECH[lang]; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onstart = () => say("Listening in " + NAMES[lang] + "…");
+  rec.onerror = (e) => say(e.error === "not-allowed" ? "Allow the microphone for this page, then try again." : "I did not catch that. Try again.", true);
+  rec.onresult = (e) => { const t = e.results[0] && e.results[0][0] ? e.results[0][0].transcript : ""; translate(who, t); };
+  try { rec.start(); } catch (e) { say("The microphone is busy. Try again.", true); }
+}
+$("micStaff").onclick = () => listen("staff");
+$("micPat").onclick = () => listen("pat");
+$("typeStaff").onclick = () => translate("staff", $("typed").value);
+$("typePat").onclick = () => translate("pat", $("typed").value);
+
+$("usage").onclick = async () => {
+  try {
+    const j = await call({ action: "usage" });
+    const f = (u) => `${u.sessions} sessions, ${u.minutes} minutes, ${u.turns} turns, ${u.charsIn} characters in, ${u.charsOut} out, ${u.ttsChars} spoken by the cloud voice, ${u.avgTranslateMs} ms average per translation`;
+    $("stats").textContent = "Today: " + f(j.today) + "\nAll time: " + f(j.total);
+  } catch (e) { $("stats").textContent = e.message; }
+};
+</script>
+</body>
+</html>
