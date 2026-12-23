@@ -877,6 +877,10 @@ export default async (req) => {
       let existing = [];
       try { const l = await tries("GET", "/agents/tools"); existing = Array.isArray(l) ? l : (l.data || l.tools || []); } catch (e) {}
       for (const d of defs) {
+        // Tania, Dec 22 2026: "get_office_info" is ALSO the name of Jennifer Kennedy's SwanDesk tool, which lives in this same Cartesia
+        // account and points at the SwanDesk site, not this one. Matching tools by name here would repoint it at this site's own
+        // lookup, which has no SwanDesk clients, and Jennifer would stop knowing any office. Never touch it from here.
+        if (d.key === "client") { report.tools[d.body.name] = "left alone (SwanDesk's own tool)"; continue; }
         if (!saved[d.key]) { const same = existing.filter((x) => x && x.name === d.body.name).sort((x, y) => String(y.updated_at || y.created_at || "").localeCompare(String(x.updated_at || x.created_at || ""))); if (same[0] && same[0].id) saved[d.key] = same[0].id; }
         if (saved[d.key]) { try { const { type, ...patch } = d.body; await tries("PATCH", "/agents/tools/" + saved[d.key], patch); report.tools[d.body.name] = "updated"; continue; } catch (e) { report.toolErrors = (report.toolErrors || []).concat(d.body.name + ": " + String(e.message || e).slice(0, 120)); delete saved[d.key]; } }
         const t = await tries("POST", "/agents/tools", d.body);
@@ -884,7 +888,7 @@ export default async (req) => {
       }
       await store.setJSON("tool-ids", saved);
     } catch (e) { return reply(502, { error: "Couldn't create the calendar tools in Cartesia: " + e.message }, origin); }
-    for (const a of AGENTS.flatMap((n) => (ALLOWED_LANGS[n] || ["en"]).map((l) => agentKey(n, l))).filter((a) => !Array.isArray(b.only) || b.only.includes(a))) { // b.only: update just these agents
+    for (const a of AGENTS.flatMap((n) => (ALLOWED_LANGS[n] || ["en"]).map((l) => agentKey(n, l))).filter((a) => a.split("_")[0] !== "jennifer").filter((a) => !Array.isArray(b.only) || b.only.includes(a))) { // b.only: update just these agents. Jennifer (SwanDesk) is never touched here: her prompt is saved with agent_prompt and her tools belong to SwanDesk.
       const id = agentId(a); if (!id) continue;
       try {
         // keypad + human/voicemail rules at the top of the agent's instructions

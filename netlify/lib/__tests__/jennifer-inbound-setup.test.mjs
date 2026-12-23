@@ -82,3 +82,11 @@ test("Jennifer gives ONE fixed answer for anything she does not know, and never 
   assert.match(out, /never give a different answer to the same question/);
   assert.ok(!/The office will confirm that for you/.test(out), "the old, different wording must be gone so she cannot give two answers");
 });
+
+test("Update agents never touches Jennifer or SwanDesk's get_office_info tool (same name, same Cartesia account, different backend)", () => {
+  const i = lines.findIndex((l) => l.includes("for (const d of defs) {"));
+  assert.ok(i > 0, "could not find the tool loop in agent_setup");
+  assert.ok(lines.slice(i, i + 8).some((l) => l.includes('d.key === "client"') && l.includes("continue")), "the client (get_office_info) tool must be skipped");
+  const loop = lines.find((l) => l.includes("for (const a of AGENTS.flatMap"));
+  assert.ok(loop && loop.includes('split("_")[0] !== "jennifer"'), "Jennifer must be excluded from the per-agent setup loop");
+});
