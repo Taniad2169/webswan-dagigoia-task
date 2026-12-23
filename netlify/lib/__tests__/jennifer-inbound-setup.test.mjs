@@ -32,3 +32,44 @@ test("get_office_info is described as a silent lookup, not as something to annou
   assert.match(line, /Never tell the caller you are loading, checking, looking up or getting anything/);
   assert.match(line, /pre_tool_speech:\s*"off"/, "must still keep pre_tool_speech off");
 });
+
+// ---- Jennifer's prompt itself (Dec 22 2026): short inbound rules + her own clean script, no cold-caller or WebSwan-sales text ----
+import { withPhoneRules } from "../phone-rules.mjs";
+import { JENNIFER_BODY } from "../jennifer-receptionist.mjs";
+
+test("Jennifer's assembled prompt is the short receptionist rules plus her own script, and well under the old 17,000 characters", () => {
+  const out = withPhoneRules(JENNIFER_BODY, "jennifer");
+  assert.ok(out.length < 13000, "assembled prompt should be far smaller than the old 17k: " + out.length);
+  assert.ok(out.includes("You are Jennifer, the virtual receptionist for the offices that use SwanDesk AI"));
+  assert.ok(out.includes("START OF EVERY CALL") && out.includes("EMERGENCY PROTOCOL"), "her own script must be in there");
+});
+
+test("Jennifer no longer carries any cold-caller or WebSwan-sales text", () => {
+  const out = withPhoneRules(JENNIFER_BODY, "jennifer");
+  for (const bad of [/TWO-MINUTE LIMIT/, /VOICEMAIL: HANG UP/, /316-248-6839/, /MANDATORY REGIONAL/, /EAST COAST/, /Tania/, /Moreau/, /WHO TANIA IS/, /address the report/, /One moment while I check/i, /\$299|\$499|\$399/]) {
+    assert.ok(!bad.test(out), "must not contain " + bad);
+  }
+});
+
+test("Jennifer is told never to announce a lookup, to answer right away, and not to send callers to the website", () => {
+  const out = withPhoneRules(JENNIFER_BODY, "jennifer");
+  assert.match(out, /NEVER THINK OUT LOUD, NEVER ANNOUNCE A LOOKUP/);
+  assert.match(out, /never say "let me check," "one moment,"/);
+  assert.match(out, /ANSWER RIGHT AWAY/);
+  assert.match(out, /Never send the caller to the website/);
+  assert.match(out, /answers ONLY calls that come in on a connected office's own line|You answer ONLY calls that come in on a connected office's own line/);
+});
+
+test("withPhoneRules for Jennifer is idempotent (running Update agents twice never doubles the rules)", () => {
+  const once = withPhoneRules(JENNIFER_BODY, "jennifer");
+  assert.equal(withPhoneRules(once, "jennifer"), once);
+});
+
+test("Other agents still get their own rules (Rachel inbound, George cold-caller)", () => {
+  const rachel = withPhoneRules("Rachel's own script text. ".repeat(20), "rachel");
+  assert.match(rachel, /Speak first, right away, with your greeting/);
+  assert.ok(!/NEVER ANNOUNCE A LOOKUP/.test(rachel));
+  const george = withPhoneRules("George's own script text. ".repeat(20), "george");
+  assert.match(george, /TWO-MINUTE LIMIT/);
+  assert.ok(!/NEVER ANNOUNCE A LOOKUP/.test(george));
+});
