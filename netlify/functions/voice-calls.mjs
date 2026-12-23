@@ -1854,6 +1854,22 @@ export default async (req) => {
     catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
   }
 
+  // ---------- read-only: the tools attached to one agent (name, description, url, id) so a prompt problem can be traced to a tool ----------
+  if (b.action === "agent_tools") {
+    const name = String(b.agent || "").toLowerCase(), id = AGENTS.includes(name) ? agentId(name) : "";
+    if (!id) return reply(400, { error: "Unknown agent." }, origin);
+    try {
+      const d = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ);
+      const cfg = d.config || (d.agent && d.agent.config) || {};
+      const ids = (cfg.tools || []).map((t) => t && t.id).filter(Boolean);
+      let all = [];
+      for (const pth of ["/agents/tools", "/v1/agents/tools"]) { try { const l = await cartesia("GET", pth, V_READ); all = Array.isArray(l) ? l : (l.data || l.tools || []); if (all.length) break; } catch (e) {} }
+      const byId = {}; for (const t of all) byId[t.id] = t;
+      const out = ids.map((tid) => { const t = byId[tid] || {}; const body = JSON.stringify(t); return { id: tid, name: clean(t.name, 80), description: clean(t.description, 900), type: t.type || "", url: clean((t.webhook && t.webhook.url) || t.url || "", 160), pre_tool_speech: t.pre_tool_speech || (t.config && t.config.pre_tool_speech) || "", rawKeys: Object.keys(t).slice(0, 14), known: !!byId[tid], bodyChars: body.length }; });
+      return reply(200, { agent: name, tools: out, totalToolsInAccount: all.length }, origin);
+    } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }
+  }
+
   // ---------- voices to choose from (for a new agent); lang "es" lists native Spanish voices ----------
   if (b.action === "voices") {
     try {
