@@ -9,6 +9,11 @@ export const LANGS = {
 };
 export const MAX_CHARS = 1200;
 
+// Which AI does the translating. Claude is strict (no silent fallback). DeepSeek is allowed for the pilot comparison
+// on made-up phrases only: it runs on DeepSeek's servers, so it must not see real patient speech without a privacy review.
+export const PROVIDERS = { claude: "claude-only", deepseek: "deepseek" };
+export const normalizeProvider = (v) => (Object.prototype.hasOwnProperty.call(PROVIDERS, v) ? v : "claude");
+
 export const normalizeLang = (v) => (Object.prototype.hasOwnProperty.call(LANGS, v) ? v : "");
 
 // One side is always English (the office). The other side is Spanish or Portuguese.

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { LANGS, MAX_CHARS, normalizeLang, validPair, cleanText, buildSystem, addUsage, summarizeUsage } from "../translator-core.mjs";
+import { LANGS, MAX_CHARS, PROVIDERS, normalizeProvider, normalizeLang, validPair, cleanText, buildSystem, addUsage, summarizeUsage } from "../translator-core.mjs";
 
 test("only English, Spanish and Brazilian Portuguese are accepted", () => {
   assert.equal(normalizeLang("es"), "es"); assert.equal(normalizeLang("pt"), "pt"); assert.equal(normalizeLang("en"), "en");
@@ -53,7 +53,7 @@ test("the API is owner-only and stores counters, never the words", () => {
   assert.ok(fn.indexOf("verifyOwner(req)") < fn.indexOf('b.action === "translate"'), "sign-in check must come before any action");
   assert.ok(!/setJSON\([^)]*text/.test(fn), "must not save the text");
   assert.ok(!/console\.log\([^)]*(text|out)\b/.test(fn), "must not log what was said");
-  assert.match(fn, /"claude-only"/);
+  assert.match(fn, /askAI\(PROVIDERS\[want\]/, "the AI must come from the fixed list, never straight from the request");
 });
 
 test("the page warns about test phrases, uses textContent for the conversation and has an end-session control", () => {
@@ -62,4 +62,16 @@ test("the page warns about test phrases, uses textContent for the conversation a
   assert.match(page, /id="end"/);
   assert.ok(!/\.innerHTML\s*=/.test(page), "never write the conversation with innerHTML");
   assert.ok(page.includes("es-US") && page.includes("pt-BR"));
+});
+
+test("the AI choice is Claude or DeepSeek only, and anything else falls back to Claude", () => {
+  assert.equal(normalizeProvider("deepseek"), "deepseek"); assert.equal(normalizeProvider("claude"), "claude");
+  for (const bad of ["grok", "", undefined, "__proto__", "gemini"]) assert.equal(normalizeProvider(bad), "claude");
+  assert.equal(PROVIDERS.claude, "claude-only");
+});
+
+test("the API records which AI actually answered and the page shows it", () => {
+  assert.match(fn, /normalizeProvider\(b\.provider\)/);
+  assert.match(fn, /usage:ai:/);
+  assert.match(page, /id="ai"/); assert.match(page, /made-up phrases only/);
 });

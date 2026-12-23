@@ -59,6 +59,10 @@
           <select id="voice"><option value="browser">Browser voice (free)</option><option value="cloud">Cloud voice (Cartesia, if set)</option></select></div>
       </div>
       <div class="row" style="margin-top:12px">
+        <div><label for="ai">Translation AI (comparison test)</label>
+          <select id="ai"><option value="claude">Claude</option><option value="deepseek">DeepSeek (made-up phrases only)</option></select></div>
+      </div>
+      <div class="row" style="margin-top:12px">
         <button id="start" class="go">Start session</button>
         <button id="end" class="stop hide">End session</button>
       </div>
@@ -129,7 +133,7 @@ $("signout").onclick = () => { stopSession(false); window._auth.signOut(); };
 
 const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 function startSession() {
-  startedAt = Date.now(); $("start").classList.add("hide"); $("end").classList.remove("hide"); $("talk").classList.remove("hide"); $("lang").disabled = true;
+  startedAt = Date.now(); $("start").classList.add("hide"); $("end").classList.remove("hide"); $("talk").classList.remove("hide"); $("lang").disabled = true; $("ai").disabled = true;
   tick = setInterval(() => { $("timer").textContent = fmt(Math.floor((Date.now() - startedAt) / 1000)); }, 500);
   say("Session started. Use test phrases only.");
 }
@@ -138,7 +142,7 @@ async function stopSession(send = true) {
   clearInterval(tick); const seconds = Math.round((Date.now() - startedAt) / 1000); startedAt = 0;
   if (rec) { try { rec.abort(); } catch (e) {} rec = null; }
   try { window.speechSynthesis.cancel(); } catch (e) {}
-  $("start").classList.remove("hide"); $("end").classList.add("hide"); $("talk").classList.add("hide"); $("lang").disabled = false;
+  $("start").classList.remove("hide"); $("end").classList.add("hide"); $("talk").classList.add("hide"); $("lang").disabled = false; $("ai").disabled = false;
   $("log").textContent = ""; const em = document.createElement("span"); em.className = "stats"; em.id = "empty"; em.textContent = "Session ended. The conversation was cleared from this screen."; $("log").appendChild(em);
   if (send) { try { await call({ action: "session_end", seconds }); } catch (e) {} }
   $("timer").textContent = "0:00"; say("");
@@ -176,8 +180,8 @@ async function translate(who, text) {
   busy = true; const pl = $("lang").value; const from = who === "staff" ? "en" : pl, to = who === "staff" ? pl : "en";
   say("Translating…");
   try {
-    const j = await call({ action: "translate", text, from, to });
-    addMsg(who, text, j.text, to); say("Done in " + (j.ms / 1000).toFixed(1) + " s."); $("typed").value = "";
+    const j = await call({ action: "translate", text, from, to, provider: $("ai").value });
+    addMsg(who, text, j.text, to); say("Done in " + (j.ms / 1000).toFixed(1) + " s with " + (j.ai === "deepseek" ? "DeepSeek" : "Claude") + "."); $("typed").value = "";
     await speak(j.text, to);
   } catch (e) { say(e.message, true); }
   busy = false;
@@ -204,7 +208,7 @@ $("usage").onclick = async () => {
   try {
     const j = await call({ action: "usage" });
     const f = (u) => `${u.sessions} sessions, ${u.minutes} minutes, ${u.turns} turns, ${u.charsIn} characters in, ${u.charsOut} out, ${u.ttsChars} spoken by the cloud voice, ${u.avgTranslateMs} ms average per translation`;
-    $("stats").textContent = "Today: " + f(j.today) + "\nAll time: " + f(j.total);
+    $("stats").textContent = "Today: " + f(j.today) + "\nAll time: " + f(j.total) + "\nClaude only: " + f(j.byAI.claude) + "\nDeepSeek only: " + f(j.byAI.deepseek);
   } catch (e) { $("stats").textContent = e.message; }
 };
 </script>
