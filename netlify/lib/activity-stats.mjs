@@ -10,7 +10,7 @@ export const SOURCES = {
   puzzle_open: "Puzzle opened", puzzle_play: "Puzzle: clicked letters", puzzle_win: "Puzzle solved",
   quiz_start: "Compliance quiz started", quiz_done: "Compliance quiz finished",
   audit_run: "Compliance test run (Digital Solutions)", audit_request: "Free audit requested",
-  sentinel: "Sentinel (DIY website chat)", rosie: "Rosie chat", rachel: "Rachel chat/booking",
+  sentinel: "Sentinel (DIY website chat)", rosie: "Rosie chat", grace: "Grace chat (nonprofit and funding page)", rachel: "Rachel chat/booking",
   mache_application: "Mache Aytien Global application submitted",
   wsmn_visit: "WSMN directory visit (ads.webswanmedianetwork.com)"
 };
@@ -18,7 +18,7 @@ export const SOURCES = {
 export const GROUPS = [
   ["Games", ["puzzle_open", "puzzle_play", "puzzle_win", "quiz_start", "quiz_done"]],
   ["Digital Solutions", ["audit_run", "audit_request"]],
-  ["Sentinel", ["sentinel"]], ["Rosie", ["rosie"]], ["Rachel", ["rachel"]], ["Mache Aytien Global", ["mache_application"]],
+  ["Sentinel", ["sentinel"]], ["Rosie", ["rosie"]], ["Grace", ["grace"]], ["Rachel", ["rachel"]], ["Mache Aytien Global", ["mache_application"]],
   ["WSMN directory", ["wsmn_visit"]]
 ];
 export const KEEP_DAYS = 90, SEEN_KEEP_MS = 3 * 86400e3, SEEN_MAX = 4000;

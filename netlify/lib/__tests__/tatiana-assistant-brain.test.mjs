@@ -79,3 +79,20 @@ test("she keeps Tania's Caribbean mango and avocado salad exactly, plus the butt
   for (const s of ["CARIBBEAN MANGO AND AVOCADO SALAD", "1/2 avocado, diced", "1 mango, diced", "10 grapes, halved", "1 inch piece of ginger, minced", "1 teaspoon honey", "138 calories", "https://cookaifood.com/recipe/caribbean-mango-and-avocado-salad", "Caribbean Recipes button", "check allergens", "do not say it came from the site"]) assert.ok(TATIANA_SYSTEM.includes(s), "missing: " + s);
   assert.equal((TATIANA_SYSTEM.match(/CARIBBEAN MANGO AND AVOCADO SALAD/g) || []).length, 1);
 });
+
+test("Tatiana knows how to help raise money for any cause, honestly (Dec 23 2026)", () => {
+  assert.match(TATIANA_SYSTEM, /FUNDRAISING FOR ANY CAUSE/);
+  for (const s of ["GRANT RESEARCH", "DONOR CARE", "ONE VOICE EVERYWHERE", "fiscal sponsor", "apps.irs.gov/app/eos", "Grants.gov"]) assert.ok(TATIANA_SYSTEM.includes(s), "missing: " + s);
+  assert.match(TATIANA_SYSTEM, /Never call a gift tax-deductible unless the organization is a registered nonprofit/);
+  assert.match(TATIANA_SYSTEM, /never invent a grant, a funder, a deadline or an amount/);
+  assert.match(TATIANA_SYSTEM, /You cannot collect, hold or move money/);
+  assert.match(TATIANA_SYSTEM, /fundraising for any cause; research on anything/);
+});
+
+test("Tatiana searches and writes small business grants for Tania's own business, honestly (Dec 23 2026)", () => {
+  assert.match(TATIANA_SYSTEM, /SMALL BUSINESS GRANTS FOR TANIA'S OWN BUSINESS/);
+  for (const s of ["Grants.gov", "SAM.gov", "SCAM RULES", "Amber Grant", "never charges a fee to apply", "KEEP A LIST"]) assert.ok(TATIANA_SYSTEM.includes(s), "missing: " + s);
+  assert.match(TATIANA_SYSTEM, /never assume a trait for her/);
+  assert.match(TATIANA_SYSTEM, /She reads it all and submits it herself/);
+  assert.match(TATIANA_SYSTEM, /small business grants for Tania's own business; fundraising for any cause/);
+});

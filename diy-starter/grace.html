@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Private page (Tania, Dec 23 2026): not linked from the main WebSwan site and kept out of search results so Google
+     never connects nonprofit funding to WebSwan's digital-marketing pages. Share this address directly with nonprofits. -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Grace: WebSwan Funding Guide</title>
+<style>
+  :root { --blue:#1182f0; --navy:#0b2a4a; --ink:#1d2733; --muted:#6b7684; --line:#e6ebf2; --bg:#f6f8fb; --amber:#f3a712; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  .wrap { max-width:760px; margin:0 auto; padding:16px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .av { width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid #fff; box-shadow:0 2px 8px rgba(11,42,74,.25); flex:none; }
+  header h1 { margin:0; font-size:22px; color:var(--navy); flex:1; min-width:200px; }
+  header p { margin:2px 0 0; font-size:13px; color:var(--muted); font-weight:400; }
+  .langs { display:flex; gap:6px; }
+  .langs button { font:inherit; font-size:13px; font-weight:600; border:1.5px solid var(--line); background:#fff; color:var(--navy); border-radius:999px; padding:6px 12px; cursor:pointer; }
+  .langs button[aria-pressed="true"] { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; }
+  .note { font-size:12.5px; color:var(--muted); margin:0; }
+  #log { height:min(52vh,420px); overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 2px 8px; }
+  .msg { max-width:88%; padding:10px 12px; border-radius:12px; white-space:pre-wrap; word-wrap:break-word; font-size:15px; }
+  .msg.grace { background:#eef5ff; border:1px solid #d6e6fb; align-self:flex-start; }
+  .msg.you { background:var(--navy); color:#fff; align-self:flex-end; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  textarea, input, select { font:inherit; font-size:15px; border:1.5px solid var(--line); border-radius:10px; padding:10px; width:100%; background:#fff; color:var(--ink); }
+  textarea { resize:vertical; min-height:46px; }
+  button.go { font:inherit; font-weight:700; color:#fff; background:linear-gradient(120deg,var(--navy),var(--blue)); border:none; border-radius:10px; padding:10px 16px; cursor:pointer; }
+  button.go:disabled { opacity:.55; cursor:default; }
+  h2 { font-size:17px; color:var(--navy); margin:0 0 6px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  .check { display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--ink); margin-top:10px; }
+  .check input { width:auto; margin-top:3px; }
+  #leadOk { display:none; font-weight:600; color:#176b3a; margin-top:10px; }
+  #leadErr { display:none; color:#b3261e; font-size:13.5px; margin-top:8px; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+  footer { font-size:12px; color:var(--muted); text-align:center; padding:6px 0 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="av" src="img/grace.gif" alt="Grace" width="64" height="64">
+    <div style="flex:1;min-width:160px">
+      <h1 id="t_title">Grace, your WebSwan funding guide</h1>
+      <p id="t_sub">For nonprofits, new nonprofits and small businesses</p>
+    </div>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-l="en" aria-pressed="true">English</button>
+      <button type="button" data-l="es" aria-pressed="false">Espa&ntilde;ol</button>
+      <button type="button" data-l="pt" aria-pressed="false">Portugu&ecirc;s</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div id="log" aria-live="polite"></div>
+    <div class="row">
+      <textarea id="box" rows="2" maxlength="2000"></textarea>
+      <button class="go" id="send" type="button"></button>
+    </div>
+    <p class="note" id="t_note" style="margin-top:8px"></p>
+  </div>
+
+  <div class="card">
+    <h2 id="t_formTitle"></h2>
+    <p class="note" id="t_formNote"></p>
+    <form id="lead" autocomplete="on">
+      <input class="hp" type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label for="f_name" id="l_name"></label><input id="f_name" name="name" maxlength="80" autocomplete="name">
+      <label for="f_org" id="l_org"></label><input id="f_org" name="org" maxlength="120" autocomplete="organization">
+      <label for="f_web" id="l_web"></label><input id="f_web" name="website" maxlength="200" inputmode="url" autocomplete="url">
+      <label for="f_kind" id="l_kind"></label><select id="f_kind" name="kind"></select>
+      <label for="f_phone" id="l_phone"></label><input id="f_phone" name="phone" maxlength="40" inputmode="tel" autocomplete="tel">
+      <label for="f_email" id="l_email"></label><input id="f_email" name="email" maxlength="120" inputmode="email" autocomplete="email">
+      <label for="f_note" id="l_note"></label><textarea id="f_note" name="note" maxlength="600" rows="3"></textarea>
+      <label class="check"><input type="checkbox" id="f_consent"><span id="l_consent"></span></label>
+      <div style="margin-top:12px"><button class="go" id="leadSend" type="submit"></button></div>
+      <div id="leadOk"></div><div id="leadErr"></div>
+    </form>
+  </div>
+
+  <footer id="t_foot"></footer>
+</div>
+
+<script>
+(function () {
+  var API = 'https://webswan-billing.netlify.app/.netlify/functions/grace-builder';
+  var T = {
+    en: { title:'Grace, your WebSwan funding guide', sub:'For nonprofits, new nonprofits and small businesses', hi:"Hi, I'm Grace, an AI guide from WebSwan. I can answer your questions about grants, fundraising, starting a nonprofit and business financing, and explain how WebSwan can help. I can't promise any result, but I can tell you honestly what fits and what to do next. What would you like to know?",
+      ph:'Ask Grace a question', send:'Send', sending:'...', note:'Grace is an AI. She gives general guidance, not legal, tax or financial advice, and cannot promise any grant, donation or loan. Please do not type passwords, bank or card numbers, or private details about donors.',
+      formTitle:'Want a closer look at your website and your situation?', formNote:'The Starter Review is a flat fee, never a percentage of anything you raise or win. Tell us how to reach you and Tania will follow up personally with the price. No payment is taken on this page.',
+      name:'Your name', org:'Organization or business name', web:'Website (if you have one)', kind:'You are', phone:'Phone', email:'Email', fnote:'Anything we should know?', consent:'I agree that Tania from WebSwan may contact me about this request.', go:'Request my Starter Review',
+      kinds:[['','Choose one'],['nonprofit','A nonprofit'],['starting a nonprofit','Starting a nonprofit'],['small business','A small business'],['other','Something else']],
+      ok:'Thank you. Tania will follow up with you personally.', err:'Something went wrong. Please try again.', foot:'WebSwan, where your business takes flight \u2708\uFE0F' },
+    es: { title:'Grace, su guia de financiamiento de WebSwan', sub:'Para organizaciones sin fines de lucro, nuevas organizaciones y pequenos negocios', hi:'Hola, soy Grace, una guia de inteligencia artificial de WebSwan. Puedo responder sus preguntas sobre subvenciones, recaudacion de fondos, como crear una organizacion sin fines de lucro y financiamiento para negocios, y explicarle como puede ayudar WebSwan. No puedo prometer ningun resultado, pero si puedo decirle con honestidad que le conviene y cual es el siguiente paso. Que le gustaria saber?',
+      ph:'Hagale una pregunta a Grace', send:'Enviar', sending:'...', note:'Grace es una IA. Ofrece orientacion general, no asesoria legal, fiscal ni financiera, y no puede prometer ninguna subvencion, donacion ni prestamo. No escriba contrasenas, numeros de banco o tarjeta, ni datos privados de donantes.',
+      formTitle:'Desea que revisemos con detalle su sitio web y su situacion?', formNote:'La Revision Inicial tiene una tarifa fija, nunca un porcentaje de lo que usted recaude o gane. Dejenos como contactarle y Tania le llamara personalmente con el precio. En esta pagina no se cobra nada.',
+      name:'Su nombre', org:'Nombre de la organizacion o negocio', web:'Sitio web (si tiene)', kind:'Usted es', phone:'Telefono', email:'Correo electronico', fnote:'Algo que debamos saber?', consent:'Acepto que Tania, de WebSwan, me contacte sobre esta solicitud.', go:'Solicitar mi Revision Inicial',
+      kinds:[['','Elija una opcion'],['nonprofit','Una organizacion sin fines de lucro'],['starting a nonprofit','Quiero crear una organizacion sin fines de lucro'],['small business','Un pequeno negocio'],['other','Otra cosa']],
+      ok:'Gracias. Tania le contactara personalmente.', err:'Algo salio mal. Intente de nuevo.', foot:'WebSwan, donde su negocio toma vuelo \u2708\uFE0F' },
+    pt: { title:'Grace, sua guia de financiamento da WebSwan', sub:'Para organizacoes sem fins lucrativos, novas organizacoes e pequenos negocios', hi:'Ola, eu sou a Grace, uma guia de inteligencia artificial da WebSwan. Posso responder suas perguntas sobre subvencoes, arrecadacao de fundos, como abrir uma organizacao sem fins lucrativos e financiamento para negocios, e explicar como a WebSwan pode ajudar. Nao posso prometer nenhum resultado, mas posso dizer com honestidade o que faz sentido para voce e qual e o proximo passo. O que voce gostaria de saber?',
+      ph:'Faca uma pergunta para a Grace', send:'Enviar', sending:'...', note:'A Grace e uma IA. Ela da orientacao geral, nao aconselhamento juridico, fiscal ou financeiro, e nao pode prometer nenhuma subvencao, doacao ou emprestimo. Nao digite senhas, numeros de banco ou cartao, nem dados privados de doadores.',
+      formTitle:'Quer que analisemos com cuidado seu site e sua situacao?', formNote:'A Revisao Inicial tem um valor fixo, nunca uma porcentagem do que voce arrecadar ou ganhar. Deixe seu contato e a Tania falara com voce pessoalmente sobre o valor. Nenhum pagamento e feito nesta pagina.',
+      name:'Seu nome', org:'Nome da organizacao ou negocio', web:'Site (se tiver)', kind:'Voce e', phone:'Telefone', email:'E-mail', fnote:'Algo que devemos saber?', consent:'Concordo que a Tania, da WebSwan, entre em contato comigo sobre este pedido.', go:'Pedir minha Revisao Inicial',
+      kinds:[['','Escolha uma opcao'],['nonprofit','Uma organizacao sem fins lucrativos'],['starting a nonprofit','Quero abrir uma organizacao sem fins lucrativos'],['small business','Um pequeno negocio'],['other','Outra coisa']],
+      ok:'Obrigada. A Tania entrara em contato pessoalmente.', err:'Algo deu errado. Tente novamente.', foot:'WebSwan, onde seu negocio decola \u2708\uFE0F' }
+  };
+  var lang = 'en', sid = '', busy = false, started = false;
+  try { var saved = localStorage.getItem('grace_lang'); if (saved && T[saved]) lang = saved; sid = localStorage.getItem('grace_sid') || ''; } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  var log = $('log');
+
+  function add(who, text) {
+    var d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  }
+  function paint() {
+    var t = T[lang];
+    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+    $('t_title').textContent = t.title; $('t_sub').textContent = t.sub; $('box').placeholder = t.ph; $('send').textContent = t.send;
+    $('t_note').textContent = t.note; $('t_formTitle').textContent = t.formTitle; $('t_formNote').textContent = t.formNote;
+    $('l_name').textContent = t.name; $('l_org').textContent = t.org; $('l_web').textContent = t.web; $('l_kind').textContent = t.kind;
+    $('l_phone').textContent = t.phone; $('l_email').textContent = t.email; $('l_note').textContent = t.fnote; $('l_consent').textContent = t.consent;
+    $('leadSend').textContent = t.go; $('t_foot').textContent = t.foot;
+    var sel = $('f_kind'), cur = sel.value; sel.innerHTML = '';
+    t.kinds.forEach(function (k) { var o = document.createElement('option'); o.value = k[0]; o.textContent = k[1]; sel.appendChild(o); }); sel.value = cur;
+    document.querySelectorAll('.langs button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-l') === lang ? 'true' : 'false'); });
+    if (!started) { log.innerHTML = ''; add('grace', t.hi); }
+  }
+  document.querySelectorAll('.langs button').forEach(function (b) {
+    b.addEventListener('click', function () { lang = b.getAttribute('data-l'); try { localStorage.setItem('grace_lang', lang); } catch (e) {} paint(); });
+  });
+
+  async function post(body) {
+    var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ lang: lang, sessionId: sid }, body)) });
+    var j = {}; try { j = await r.json(); } catch (e) {}
+    if (j && j.sessionId) { sid = j.sessionId; try { localStorage.setItem('grace_sid', sid); } catch (e) {} }
+    return { ok: r.ok, j: j };
+  }
+  async function send() {
+    var v = $('box').value.trim(); if (!v || busy) return;
+    busy = true; started = true; $('send').disabled = true; add('you', v); $('box').value = '';
+    var wait = add('grace', T[lang].sending);
+    try { var r = await post({ message: v }); wait.textContent = (r.j && (r.j.reply || r.j.error)) || T[lang].err; }
+    catch (e) { wait.textContent = T[lang].err; }
+    busy = false; $('send').disabled = false; $('box').focus(); log.scrollTop = log.scrollHeight;
+  }
+  $('send').addEventListener('click', send);
+  $('box').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+
+  $('lead').addEventListener('submit', async function (e) {
+    e.preventDefault(); var ok = $('leadOk'), er = $('leadErr'); ok.style.display = 'none'; er.style.display = 'none';
+    $('leadSend').disabled = true;
+    try {
+      var r = await post({ action: 'lead', hp: $('lead').elements.hp.value, name: $('f_name').value, org: $('f_org').value, website: $('f_web').value,
+        kind: $('f_kind').value, phone: $('f_phone').value, email: $('f_email').value, note: $('f_note').value, consent: $('f_consent').checked });
+      if (r.ok && r.j && r.j.ok) { ok.textContent = T[lang].ok; ok.style.display = 'block'; $('lead').reset(); }
+      else { er.textContent = (r.j && r.j.error) || T[lang].err; er.style.display = 'block'; }
+    } catch (x) { er.textContent = T[lang].err; er.style.display = 'block'; }
+    $('leadSend').disabled = false;
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

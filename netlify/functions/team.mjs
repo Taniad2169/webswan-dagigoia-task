@@ -351,7 +351,9 @@ export default async (req) => {
       }
       if (!vid) return reply(502, { error: lang === "en" ? "No voice found." : "No " + lang + " voice found for this agent." }, origin);
       let r, lastErr = "";
-      for (const model of [process.env.CARTESIA_TTS_MODEL, "sonic-2"].concat(lang === "en" ? ["sonic-english"] : []).filter(Boolean)) {
+      // Dec 23 2026: Cartesia sunset notice (sonic-2 was 38% of the account's credits). Try the current model first; the old ones stay as
+      // fallbacks so a voice still plays if a model is unavailable.
+      for (const model of [process.env.CARTESIA_TTS_MODEL, "sonic-3.6", "sonic-2"].concat(lang === "en" ? ["sonic-english"] : []).filter(Boolean)) {
         r = await fetch("https://api.cartesia.ai/tts/bytes", { method: "POST", headers: H, body: JSON.stringify({ model_id: model, transcript: text, voice: { mode: "id", id: vid }, language: lang, output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 } }) });
         if (r.ok) break; lastErr = (await r.text().catch(() => "")).slice(0, 200) || String(r.status);
       }
