@@ -2071,8 +2071,8 @@ AGENTS.dispatch.system += UX_AUDIT_KNOWLEDGE; // Dispatch also runs audits for T
 // Tania, Dec 24 2026: the professional-developer standard (debugging, SaaS, AI software architecture, building) for the two who work on code.
 AGENTS.claude.system += DEV_ENGINEERING_KNOWLEDGE;
 AGENTS.sentinel.system += DEV_ENGINEERING_KNOWLEDGE;
-// Tania, Dec 24 2026: the nonprofit-website audit (four pillars) for the two who check or fix sites (Grace has her own copy; Tania meant Grace, not Tatiana).
-for (const k of ["claude", "sentinel"]) AGENTS[k].system += "\n\n" + NONPROFIT_SITE_AUDIT + NONPROFIT_AUDIT_ASK;
+// Tania, Dec 24 2026: the nonprofit-website audit (four pillars) for the three who check or fix sites (Grace has her own copy; Tania meant Grace, not Tatiana; Dispatch added at her request).
+for (const k of ["claude", "sentinel", "dispatch"]) AGENTS[k].system += "\n\n" + NONPROFIT_SITE_AUDIT + NONPROFIT_AUDIT_ASK;
 // Tania's small-business budget and credit course (Dec 24 2026): Clara keeps both plus a meeting role; Tatiana (team page) gets the credit method plus the grants-and-loans application role.
 AGENTS.clara.system += CLARA_FINANCE_KNOWLEDGE;
 // Tania, Dec 24 2026: ClaudieBoo is the manager of the WorkPilot lead workflow. The watch itself runs in team-schedule.mjs (workpilot-watch.mjs).

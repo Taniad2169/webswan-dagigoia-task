@@ -44,8 +44,8 @@ import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "../nonprofit-site-kno
 import { TATIANA_SYSTEM } from "../tatiana-assistant-brain.mjs";
 import { GRACE_SYSTEM } from "../grace-brain.mjs";
 
-test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel and Sentinel DIY (not Tatiana)", () => {
-  for (const a of ["claude", "sentinel"]) {
+test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel, Dispatch and Sentinel DIY (not Tatiana)", () => {
+  for (const a of ["claude", "sentinel", "dispatch"]) {
     assert.ok(AGENTS[a].system.includes("A READY, COMPLIANT NONPROFIT WEBSITE"), a);
     assert.ok(AGENTS[a].system.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"), a);
   }
