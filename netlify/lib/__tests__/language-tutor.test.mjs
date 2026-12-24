@@ -49,3 +49,10 @@ test("Aleksander's copy is the same brain in his words", () => {
   assert.ok(t.includes("Job site: he is an electrician"));
   for (const must of ["ALWAYS end with a question", "six words or fewer", "whole number from 1 to 10", "Output ONLY the translated text"]) assert.ok(t.includes(must), must);
 });
+
+import { JENNIFER_BODY } from "../jennifer-receptionist.mjs";
+test("Jennifer only offers the Creole callback when the caller asks for it, never by guessing", () => {
+  assert.ok(JENNIFER_BODY.includes("NEVER assume a caller needs Creole"));
+  assert.ok(JENNIFER_BODY.includes("ONLY when a caller speaks Creole to you, or tells you they do not speak English"));
+  assert.ok(JENNIFER_BODY.includes("Je suis désolée, je ne parle pas créole"));
+});
