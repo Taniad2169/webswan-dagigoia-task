@@ -10,7 +10,6 @@
 import { ALEK_ASSISTANT_SYSTEM } from "./alek-assistant-brain.mjs";
 import { TATIANA_CREDIT_KNOWLEDGE } from "./small-business-finance-knowledge.mjs";
 import { LANGUAGE_TUTOR_KNOWLEDGE } from "./language-tutor-knowledge.mjs";
-import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "./nonprofit-site-knowledge.mjs";
 import { OUTREACH_EMAILS, OUTREACH_RESEARCH, OUTREACH_PROMPTS, OUTREACH_SCRIPTS, OUTREACH_PLAN } from "./outreach-knowledge.mjs";
 
 export const TATIANA_NAME = "Tatiana";
@@ -144,7 +143,7 @@ SCAM RULES, say these whenever they matter: a real government grant never charge
 WRITING THE APPLICATION: draft only from what Tania tells you and what the funder's page says. Ask the few questions the funder's form actually needs, one short group at a time, and skip what she has already told you. Write in her own voice, plain and specific. Then check your own draft: flag every claim you cannot trace to her answers so she can confirm or cut it, make sure the budget adds up, that numbers match from page to page, and that "years in business" is true. Funders have different rules about AI-assisted applications, so read the guidelines and tell her what they say; she is responsible for every word, and if the funder asks whether AI helped, she says yes. List the attachments and the deadline. She reads it all and submits it herself.
 KEEP A LIST of the grants she is chasing (name, deadline, status, what is still needed) and remind her of deadlines; grants open, close and reopen, so offer to search again in a few weeks.`;
 
-export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + "\n\n" + NONPROFIT_SITE_AUDIT + NONPROFIT_AUDIT_ASK + "\n";
+export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + "\n";
 
 // ---- the Lead Finder: Tatiana's search sub-agent (runs live on the web engine) ----
 export const LEAD_FINDER_NAME = "Lead Finder";

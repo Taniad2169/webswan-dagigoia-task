@@ -44,13 +44,13 @@ import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "../nonprofit-site-kno
 import { TATIANA_SYSTEM } from "../tatiana-assistant-brain.mjs";
 import { GRACE_SYSTEM } from "../grace-brain.mjs";
 
-test("the nonprofit-website audit is shared: Grace, Tatiana (app + team), Claudie Boo, Sentinel and Sentinel DIY", () => {
-  for (const a of ["claude", "sentinel", "tatiana"]) {
+test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel and Sentinel DIY (not Tatiana)", () => {
+  for (const a of ["claude", "sentinel"]) {
     assert.ok(AGENTS[a].system.includes("A READY, COMPLIANT NONPROFIT WEBSITE"), a);
     assert.ok(AGENTS[a].system.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"), a);
   }
-  assert.ok(TATIANA_SYSTEM.includes("A READY, COMPLIANT NONPROFIT WEBSITE"));
-  assert.ok(TATIANA_SYSTEM.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"));
+  assert.ok(!TATIANA_SYSTEM.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"), "Tania meant Grace, not Tatiana");
+  assert.ok(!AGENTS.tatiana.system.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"));
   assert.ok(GRACE_SYSTEM.includes("A READY, COMPLIANT NONPROFIT WEBSITE"));
   assert.ok(GRACE_SYSTEM.includes("THE FREE READINESS CHECK"));
   const src = readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
