@@ -4,6 +4,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { askAI } from "../lib/team.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
+import { languageTutorForAlek } from "../lib/language-tutor-knowledge.mjs";
 import { turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
@@ -42,7 +43,7 @@ export default async (req) => {
     const messages = buildMessages(prior.filter(Boolean), turn, att);
     const today = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const people = cleanContacts(await s.get(contactsKey(email), { type: "json" }).catch(() => null)).map((c) => c.name);
-    const system = ALEK_ASSISTANT_SYSTEM + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "");
+    const system = ALEK_ASSISTANT_SYSTEM + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "");
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
     const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickBrain(turn.ask);
     const out = await askAI(brain, system, messages, 4000);
