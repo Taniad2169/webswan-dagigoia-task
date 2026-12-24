@@ -13,6 +13,7 @@ import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs
 import { UX_AUDIT_KNOWLEDGE } from "./ux-audit-knowledge.mjs";
 import { DEV_ENGINEERING_KNOWLEDGE } from "./dev-engineering-knowledge.mjs";
 import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "./nonprofit-site-knowledge.mjs";
+import { PHOTO_EDIT_REFERENCE, PHOTO_EDIT_TOOLS, MITSOUKO_PHOTO_NOTE } from "./photo-edit-knowledge.mjs";
 import { CLARA_FINANCE_KNOWLEDGE, TATIANA_CREDIT_KNOWLEDGE } from "./small-business-finance-knowledge.mjs";
 import { LANGUAGE_TUTOR_KNOWLEDGE } from "./language-tutor-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
@@ -2073,6 +2074,8 @@ AGENTS.claude.system += DEV_ENGINEERING_KNOWLEDGE;
 AGENTS.sentinel.system += DEV_ENGINEERING_KNOWLEDGE;
 // Tania, Dec 24 2026: the nonprofit-website audit (four pillars) for the three who check or fix sites (Grace has her own copy; Tania meant Grace, not Tatiana; Dispatch added at her request).
 for (const k of ["claude", "sentinel", "dispatch"]) AGENTS[k].system += "\n\n" + NONPROFIT_SITE_AUDIT + NONPROFIT_AUDIT_ASK;
+// Tania, Dec 24 2026: Mitsouko (Rosie's twin) gets the picture-editing buttons and reference too.
+AGENTS.mitsouko.system += PHOTO_EDIT_REFERENCE + PHOTO_EDIT_TOOLS + MITSOUKO_PHOTO_NOTE;
 // Tania's small-business budget and credit course (Dec 24 2026): Clara keeps both plus a meeting role; Tatiana (team page) gets the credit method plus the grants-and-loans application role.
 AGENTS.clara.system += CLARA_FINANCE_KNOWLEDGE;
 // Tania, Dec 24 2026: ClaudieBoo is the manager of the WorkPilot lead workflow. The watch itself runs in team-schedule.mjs (workpilot-watch.mjs).

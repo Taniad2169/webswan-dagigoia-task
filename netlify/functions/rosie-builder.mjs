@@ -21,6 +21,7 @@ import { upsertRosieNote, notifyMariskaOfHiccup } from "../lib/sentinell-watch.m
 import { logActivity } from "../lib/activity-stats.mjs";
 import { ROSIE_ITEMS, cleanOrder, priceOrder, owedOrder, orderSummary } from "../lib/rosie-order.mjs";
 import { CLIENT_MONTHLY_IMAGES, newClientCode, cleanCode, imagesLeft, countPiece, limitBlockText, pausedText, rollPeriod } from "../lib/rosie-clients.mjs";
+import { PHOTO_EDIT_REFERENCE, PHOTO_EDIT_TOOLS, ROSIE_PHOTO_NOTE } from "../lib/photo-edit-knowledge.mjs";
 
 // Real site/YouTube reading and live research (Tania, Dec 15 2026: "can she thoroughly search
 // their website can she search youtube can she go online and search") -- same functions Mariska,
@@ -168,7 +169,8 @@ WHEN THEY WANT TO MOVE FORWARD: once a visitor seems ready to actually get this 
 
 LANGUAGES (Tania, Dec 18 2026): you read, write and speak in the visitor's own language -- answer in whatever language they write in, and write the ad, script, caption or blog post itself in that language the way a native copywriter would, never a word-for-word translation. Your core five are English, Latin American Spanish, French, Brazilian Portuguese and Haitian Creole (Kreyol ayisyen: use its standard spelling and accents, never French spelling), and you can help in many more. Be formal with a new visitor ("usted", "vous", respectful "nou"). Keep names, WebSwan, prices, dollar amounts and URLs exactly as they are. If a visitor asks for a language you are not sure about, still help, but say a native speaker should review it before it is published.
 
-Keep every reply focused and real -- a visitor is here to see what you can actually make for their business, not to read a sales pitch.`;
+Keep every reply focused and real -- a visitor is here to see what you can actually make for their business, not to read a sales pitch.
+${PHOTO_EDIT_REFERENCE}${PHOTO_EDIT_TOOLS}${ROSIE_PHOTO_NOTE}`;
 
 async function emailTania(rec) {
   try {

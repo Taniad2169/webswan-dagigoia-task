@@ -17,6 +17,7 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { askAI, readPage } from "../lib/team.mjs";
 import { ZEELY_VIDEO_BRIEF } from "../lib/zeely-ad-intelligence.mjs";
+import { VIDEO_MAKER_PHOTO_NOTE } from "../lib/photo-edit-knowledge.mjs";
 
 const PROJECT_ID = "webswan-voice-studio";
 const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com"];
@@ -160,6 +161,7 @@ VIRAL HOOK DISCIPLINE (Tania, Nov 25 -- from the same competitive research behin
 Rules: say "Tania" only (never a last name); never quote prices; never promise legal outcomes or say a site is or isn't compliant; no medical or legal advice; warm, confident, plain words; short sentences that are easy to say out loud; end with a clear call to action.${siteDigest ? ` Base the services, offers and claims in this script ONLY on the real page text you are given below -- never invent a service, a price, a guarantee or a feature that isn't actually on that page; if the page is thin, write a shorter, more general script rather than padding it with invented detail.
 STRUCTURE, when working from a real page: first work out what kind of page this is (a homepage, a single service/product page, a pricing page, a blog or help article) -- that decides the right frame (a homepage earns a short explainer of what WebSwan does; a single service page earns a demo of that one thing; a blog/help article earns a how-to). Then write in this shape: SCENE 1 is the hook -- lead with the strongest real line already on the page (its headline, its sharpest value claim, or the one problem it names), never a generic "Hi, I'm Tania" opener. The middle scenes cover the real value or service, in the page's own order where it has one. The LAST scene is the call to action, and it has to be something actually on the page or already true of WebSwan (book the free audit, visit the site, call the number) -- never invent an offer the page doesn't support.` : ""}
 ${ZEELY_VIDEO_BRIEF}
+${VIDEO_MAKER_PHOTO_NOTE}
 Write in ${lang}. The video is for ${brand} and lasts about ${secs} seconds (about 2.5 spoken words per second in total).
 Split it into scenes of 1 to 2 short sentences each. For each scene also write "action": what Tania is doing on camera (for example "smiling at the camera in her office", "walking toward the camera, hand gestures", "sitting at her desk, pointing to her laptop").
 Reply with ONLY JSON: {"title": "...", "scenes": [{"text": "...", "action": "..."}]}`;

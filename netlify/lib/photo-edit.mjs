@@ -1,0 +1,82 @@
+// Picture editing for Tania's office (Dec 24 2026): fix an old photo, remove a person or object, make a holiday or special-day
+// picture. Engine: Gemini image model (the same one Jimmy already uses for post pictures), about 4 cents an edit. This file holds
+// the prompts, the input checks and the Gemini call. The function that serves it is netlify/functions/photo-edit.mjs.
+import crypto from "node:crypto";
+
+export const PHOTO_MODES = ["restore", "remove", "holiday", "special"];
+const MAX_BYTES = 4 * 1024 * 1024;
+const MIMES = ["image/jpeg", "image/png", "image/webp"];
+export const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+
+const KEEP = "Keep every person's face, expression, age, skin tone, body and pose exactly as in the photo; never beautify, slim, age or change anyone. Keep everything not mentioned unchanged. Do not add text, watermarks or logos unless asked.";
+const NEVER = "Refuse (return no picture) if the photo is an ID, passport, licence, certificate or other legal document, or if the request would make a sexual, violent or humiliating picture, or would pass a fake picture off as real evidence.";
+
+export function buildEditPrompt(mode, details) {
+  const d = clean(details, 400);
+  if (mode === "restore") return `Restore this old or damaged photograph. Remove scratches, creases, folds, dust, stains and tears; reduce fading, blur and noise; even out the colour and contrast so it looks clean and natural. ${d ? "Extra wishes from the owner: " + d + ". " : ""}If it is black and white keep it black and white unless colour is asked for above. Do not add or remove any person or object. ${KEEP} ${NEVER}`;
+  if (mode === "remove") {
+    if (!d) throw new Error("Tell me who or what to remove (for example: the man in the grey jacket on the right, or the trash can behind us).");
+    return `Remove only this from the photo: ${d}. Fill the empty area so it looks natural and matches the surrounding background, lighting and texture, with no blur, smear or ghost left behind. Do not remove anyone or anything else. ${KEEP} ${NEVER}`;
+  }
+  if (mode === "holiday") return `Turn this photo into a warm holiday scene${d ? ": " + d : " (for example a Christmas card with soft snow, lights and a small festive border)"}. Add the seasonal setting, decorations and lighting around the people, and leave a calm clear area where a greeting could be written. ${KEEP} ${NEVER}`;
+  if (mode === "special") {
+    if (!d) throw new Error("Tell me the special day (for example: Mom's 60th birthday, our wedding anniversary, a graduation).");
+    return `Turn this photo into a celebration picture for this special day: ${d}. Add tasteful decorations, colours and lighting that fit the occasion around the people, and leave a calm clear area where a message could be written. ${KEEP} ${NEVER}`;
+  }
+  throw new Error("Unknown picture job.");
+}
+
+export function checkImage(img) {
+  const mime = String((img && img.mime) || "").toLowerCase();
+  const data = String((img && img.data) || "").replace(/^data:[^;]+;base64,/, "");
+  if (!MIMES.includes(mime)) throw new Error("Send a JPG, PNG or WebP picture.");
+  if (!/^[A-Za-z0-9+/=]+$/.test(data) || data.length < 100) throw new Error("That picture did not upload properly.");
+  if (Math.floor(data.length * 3 / 4) > MAX_BYTES) throw new Error("That picture is too big (4 MB at most). Make it smaller and try again.");
+  return { mime, data };
+}
+
+export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = process.env.GEMINI_API_KEY) {
+  if (!key) throw new Error("GEMINI_API_KEY is missing in Netlify (webswan-billing).");
+  const models = [process.env.GEMINI_IMAGE_MODEL, "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"].filter((m, i, a) => m && a.indexOf(m) === i);
+  let last = "";
+  for (const m of models) for (const cfg of [{ responseModalities: ["IMAGE"] }, { responseModalities: ["TEXT", "IMAGE"] }]) {
+    const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: img.mime, data: img.data } }] }], generationConfig: cfg })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const er = `${m} ${r.status}: ${(j.error && j.error.message) || ""}`; if (r.status === 404) { if (!last) last = er; break; } last = er; continue; }
+    const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+    const part = parts.find((p) => p.inlineData || p.inline_data);
+    if (part) { const o = part.inlineData || part.inline_data; return { data: o.data, mime: o.mimeType || o.mime_type || "image/png" }; }
+    const why = ((parts.find((p) => p.text) || {}).text || (j.promptFeedback && j.promptFeedback.blockReason) || "no picture came back");
+    last = m + ": " + String(why).slice(0, 200);
+  }
+  throw new Error("The picture editor could not make that edit: " + last.slice(0, 250));
+}
+
+// Firebase sign-in check that accepts either of Tania's two sign-in projects: the AI Office (webswan-gigoia-task) and
+// Voice Studio / Video Maker (webswan-voice-studio). Only her two Google accounts pass.
+const PROJECTS = ["webswan-gigoia-task", "webswan-voice-studio"];
+const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com"];
+const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+let jwksCache = { keys: null, at: 0 };
+const b64 = (s) => JSON.parse(Buffer.from(s, "base64url").toString("utf8"));
+export async function verifyAnyOwner(token, fetchImpl = fetch) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) throw new Error("bad token");
+  const header = b64(parts[0]), payload = b64(parts[1]);
+  if (header.alg !== "RS256" || !header.kid) throw new Error("bad token header");
+  if (!jwksCache.keys || Date.now() - jwksCache.at > 3600e3) {
+    const r = await fetchImpl(JWKS_URL); if (!r.ok) throw new Error("cannot load Google keys");
+    jwksCache = { keys: (await r.json()).keys, at: Date.now() };
+  }
+  const jwk = jwksCache.keys.find((k) => k.kid === header.kid); if (!jwk) throw new Error("unknown key");
+  if (!crypto.verify("RSA-SHA256", Buffer.from(parts[0] + "." + parts[1]), crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(parts[2], "base64url"))) throw new Error("bad signature");
+  const now = Math.floor(Date.now() / 1000);
+  if (!PROJECTS.some((p) => payload.aud === p && payload.iss === "https://securetoken.google.com/" + p)) throw new Error("wrong project");
+  if (!(payload.exp > now) || !payload.email_verified) throw new Error("expired");
+  const email = String(payload.email || "").toLowerCase();
+  if (!OWNERS.includes(email)) throw new Error("not owner");
+  return email;
+}

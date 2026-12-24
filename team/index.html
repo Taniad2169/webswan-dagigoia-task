@@ -506,7 +506,7 @@ async function openAgent(k) {
     // to one exact private chat -- Claude.ai doesn't expose an addressable URL for that -- so this
     // opens the closest honest thing: the account's own recents list, one click from the real chat.
     .concat(k === "claude" ? [["💬 Open ClaudeWork", () => window.open("https://claude.ai/recents", "_blank", "noopener")]] : [])
-    .concat(k === "mitsouko" ? [["🎯 Open SwanDesk Mitsouko", () => window.open("https://swandesk-mitsouko.onrender.com", "_blank", "noopener")]] : []);
+    .concat(k === "mitsouko" ? [["🎯 Open SwanDesk Mitsouko", () => window.open("https://swandesk-mitsouko.onrender.com", "_blank", "noopener")], ["🖼️ Fix an old photo", () => photoPanel("restore")], ["🧽 Remove a person or object", () => photoPanel("remove")], ["🎄 Holiday picture", () => photoPanel("holiday")], ["🎉 Special-day picture", () => photoPanel("special")]] : []);
   $("tools").innerHTML = tl.map((t, i) => `<button class="btn" data-t="${i}">${esc(t[0])}</button>`).join("");
   $("tools").querySelectorAll("[data-t]").forEach((b) => b.onclick = tl[b.dataset.t][1]);
   if (k === "dispatch") dispatchBar();
@@ -597,6 +597,40 @@ async function askGroup(ids, text) {
   toast(`Sent to ${ok} of ${ids.length} agent${ids.length > 1 ? "s" : ""}.`);
 }
 async function run(job) { try { await api({ action: "run", job }); toast("Started. It shows up here in a minute or two; refresh this chat then."); setTimeout(() => openAgent(cur), 90000); } catch (e) { toast(e.message); } }
+const PHOTO_JOBS = {
+  restore: { t: "🖼️ Fix an old photo", hint: "Optional: anything special (for example: keep it black and white, or add natural colour).", ph: "optional extra wishes", need: false },
+  remove: { t: "🧽 Remove a person or object", hint: "Say exactly WHO or WHAT to take out (for example: the man in the grey jacket on the right, or the trash can behind us).", ph: "who or what to remove", need: true },
+  holiday: { t: "🎄 Holiday picture", hint: "Which holiday and what look (for example: Christmas card with soft snow and lights).", ph: "holiday and look (optional)", need: false },
+  special: { t: "🎉 Special-day picture", hint: "Which special day (for example: Mom's 60th birthday, our anniversary, a graduation).", ph: "the special day", need: true }
+};
+function shrinkPhoto(file, max) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.9).split(",")[1]); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That file is not a picture I can open.")); };
+    im.src = url;
+  });
+}
+function photoPanel(mode) {
+  const j = PHOTO_JOBS[mode];
+  $("extra").innerHTML = `<div class="panel tall"><b>${esc(j.t)}</b> <span class="hint">${esc(j.hint)} Your original is never changed; the edit comes back as a new picture. AI can change small details like faces and writing, so look closely before you use it. About 4 cents an edit.</span>
+    <div class="row" style="margin-top:6px"><div><label>Picture</label><input id="phFile" type="file" accept="image/jpeg,image/png,image/webp"></div><div><label>${esc(j.need ? "Required" : "Optional")}</label><input id="phDet" maxlength="400" placeholder="${esc(j.ph)}"></div><div style="flex:0 0 auto"><label>&nbsp;</label><button class="btn" id="phGo">Make it</button></div></div>
+    <div id="phOut" class="hint" style="margin-top:8px"></div></div>`;
+  $("phGo").onclick = async () => {
+    const f = $("phFile").files[0], det = $("phDet").value.trim(), out = $("phOut");
+    if (!f) return toast("Pick the picture first");
+    if (j.need && !det) return toast("Tell me " + j.ph);
+    out.textContent = "Working on it… this can take up to a minute.";
+    try {
+      const data = await shrinkPhoto(f, 1600), tok = await window._auth.token();
+      const r = await fetch("https://webswan-billing.netlify.app/.netlify/functions/photo-edit", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ mode, details: det, image: { mime: "image/jpeg", data } }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || "The picture editor did not answer. Try again.");
+      const src = "data:" + d.mime + ";base64," + d.image;
+      out.innerHTML = `<img src="${src}" alt="Edited picture" style="max-width:100%;border-radius:10px;display:block;margin-bottom:8px"><a class="btn" download="edited-picture.png" href="${src}">⬇️ Save the picture</a> <span class="hint">${esc(d.note || "")} ${d.left != null ? esc("Edits left today: " + d.left + ".") : ""}</span>`;
+    } catch (e) { out.textContent = "⚠️ " + e.message; }
+  };
+}
 function lindaPanel() {
   $("extra").innerHTML = `<div class="panel"><div class="row"><div><label>Website</label><input id="lUrl" placeholder="example.com"></div><div><label>Business type</label><input id="lInd" placeholder="mortgage, real estate, doctor, MCA…"></div><div><label>State</label><input id="lSt" placeholder="FL"></div></div><p style="margin:10px 0 0"><button class="btn pri" id="lGo">Review it</button> <span class="hint">Jonathan reads the site and its privacy, disclaimer and terms pages, then writes a report with sources.</span></p></div>`;
   $("lGo").onclick = () => { const u = $("lUrl").value.trim(); if (!u) return toast("Add the website"); ask(`Please review ${u} for a ${$("lInd").value.trim() || "business"} in ${$("lSt").value.trim() || "(state unknown)"}. Check the privacy policy, required disclaimers and license displays, intake forms, cookie consent and accessibility, and write the full report.`); $("extra").innerHTML = ""; };
