@@ -42,7 +42,13 @@ import { budgetGate, budgetRecord } from "../lib/budget.mjs";
 // 3 PM this function wakes, finds no open plan window, and returns immediately without calling Cartesia -- the
 // cheapest possible invocation. If Tania wants that stretch to stop costing wake-ups entirely, either widen
 // those windows in dialer-plan.mjs so the hours get used, or pull this back to "*/2 14-18 * * 2-4".
-export const config = { schedule: "*/2 14-22 * * 1-4" }; // Tania, Dec 1: "we call on mondays too" -- Mon-Thu (1-4), 6:00 AM - 2:59 PM Pacific
+// Tania, Dec 24 2026 ("slow it down", then chose "keep 2 minutes, shorten the hours to 6am-10am PT"): nobody is dialing right now
+// (George is off for good, Jenna is on seasonal leave until Jan 7 2027), so wake-ups from 10 AM to 3 PM only returned immediately.
+// Hours 14-17 UTC = 6:00-9:58 AM Pacific (PST; 7:00-10:58 AM in PDT), which still covers STANDING_PLAN's 07:00-10:00 windows. The 2-minute
+// cadence is kept ON PURPOSE: the pacing and perWindow caps assume it, and Rebecca's tap-Go calls go out through this queue.
+// Cost: about 1,080 wake-ups a week before, about 480 now. TO RESTORE the old 3 PM stop, set the hours back to 14-22. NOTE: the dated
+// DIALER_PLAN (Dec 22 - Jan 2) has windows to 15:00; if that plan is ever used with callers who are ON, widen these hours to match.
+export const config = { schedule: "*/2 14-17 * * 1-4" }; // Mon-Thu (1-4), 6:00-9:58 AM Pacific
 
 const API = "https://api.cartesia.ai";
 const V_CREATE = process.env.CARTESIA_VERSION || "2026-03-01";
