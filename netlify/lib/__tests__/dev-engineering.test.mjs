@@ -39,3 +39,28 @@ test("Voice Studio has a DevStudio button that opens devstudioai.cloud in a new 
   assert.match(h, /<a href="https:\/\/devstudioai\.cloud\/" target="_blank" rel="noopener noreferrer"[^>]*>🛠️ DevStudio<\/a>/);
   assert.equal((h.match(/devstudioai\.cloud/g) || []).length, 1);
 });
+
+import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "../nonprofit-site-knowledge.mjs";
+import { TATIANA_SYSTEM } from "../tatiana-assistant-brain.mjs";
+import { GRACE_SYSTEM } from "../grace-brain.mjs";
+
+test("the nonprofit-website audit is shared: Grace, Tatiana (app + team), Claudie Boo, Sentinel and Sentinel DIY", () => {
+  for (const a of ["claude", "sentinel", "tatiana"]) {
+    assert.ok(AGENTS[a].system.includes("A READY, COMPLIANT NONPROFIT WEBSITE"), a);
+    assert.ok(AGENTS[a].system.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"), a);
+  }
+  assert.ok(TATIANA_SYSTEM.includes("A READY, COMPLIANT NONPROFIT WEBSITE"));
+  assert.ok(TATIANA_SYSTEM.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"));
+  assert.ok(GRACE_SYSTEM.includes("A READY, COMPLIANT NONPROFIT WEBSITE"));
+  assert.ok(GRACE_SYSTEM.includes("THE FREE READINESS CHECK"));
+  const src = readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.ok(src.includes("${NONPROFIT_SITE_AUDIT}"));
+});
+
+test("the nonprofit audit stays honest: no invented numbers, not legal advice, says what it could not see", () => {
+  assert.match(NONPROFIT_AUDIT_ASK, /COULD NOT SEE/);
+  assert.match(NONPROFIT_AUDIT_ASK, /not legal advice/);
+  assert.match(NONPROFIT_AUDIT_ASK, /Never invent an EIN/);
+  assert.match(NONPROFIT_SITE_AUDIT, /nonprofit attorney must confirm/);
+  assert.ok(!NONPROFIT_SITE_AUDIT.includes("THE FREE READINESS CHECK"), "Grace's page button text stays Grace-only");
+});
