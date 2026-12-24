@@ -506,7 +506,7 @@ async function openAgent(k) {
     // to one exact private chat -- Claude.ai doesn't expose an addressable URL for that -- so this
     // opens the closest honest thing: the account's own recents list, one click from the real chat.
     .concat(k === "claude" ? [["💬 Open ClaudeWork", () => window.open("https://claude.ai/recents", "_blank", "noopener")]] : [])
-    .concat(k === "mitsouko" ? [["🎯 Open SwanDesk Mitsouko", () => window.open("https://swandesk-mitsouko.onrender.com", "_blank", "noopener")], ["🖼️ Fix an old photo", () => photoPanel("restore")], ["🧽 Remove a person or object", () => photoPanel("remove")], ["🎄 Holiday picture", () => photoPanel("holiday")], ["🎉 Special-day picture", () => photoPanel("special")]] : []);
+    .concat(k === "mitsouko" ? [["🎯 Open SwanDesk Mitsouko", () => window.open("https://swandesk-mitsouko.onrender.com", "_blank", "noopener")], ["🖼️ Fix an old photo", () => photoPanel("restore")], ["🧽 Remove a person or object", () => photoPanel("remove")], ["🎄 Holiday picture", () => photoPanel("holiday")], ["🎉 Special-day picture", () => photoPanel("special")], ["🌄 Change or remove background", () => photoPanel("background")]] : []);
   $("tools").innerHTML = tl.map((t, i) => `<button class="btn" data-t="${i}">${esc(t[0])}</button>`).join("");
   $("tools").querySelectorAll("[data-t]").forEach((b) => b.onclick = tl[b.dataset.t][1]);
   if (k === "dispatch") dispatchBar();
@@ -601,6 +601,7 @@ const PHOTO_JOBS = {
   restore: { t: "🖼️ Fix an old photo", hint: "Optional: anything special (for example: keep it black and white, or add natural colour).", ph: "optional extra wishes", need: false },
   remove: { t: "🧽 Remove a person or object", hint: "Say exactly WHO or WHAT to take out (for example: the man in the grey jacket on the right, or the trash can behind us).", ph: "who or what to remove", need: true },
   holiday: { t: "🎄 Holiday picture", hint: "Which holiday and what look (for example: Christmas card with soft snow and lights).", ph: "holiday and look (optional)", need: false },
+  background: { t: "🌄 Change or remove background", hint: "What new background (for example: plain white, a soft blue studio, a sunny beach). To remove it, say: remove the background.", ph: "the new background", need: true },
   special: { t: "🎉 Special-day picture", hint: "Which special day (for example: Mom's 60th birthday, our anniversary, a graduation).", ph: "the special day", need: true }
 };
 function shrinkPhoto(file, max) {

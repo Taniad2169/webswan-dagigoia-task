@@ -3,7 +3,7 @@
 // the prompts, the input checks and the Gemini call. The function that serves it is netlify/functions/photo-edit.mjs.
 import crypto from "node:crypto";
 
-export const PHOTO_MODES = ["restore", "remove", "holiday", "special"];
+export const PHOTO_MODES = ["restore", "remove", "holiday", "special", "background"];
 const MAX_BYTES = 4 * 1024 * 1024;
 const MIMES = ["image/jpeg", "image/png", "image/webp"];
 export const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -22,6 +22,10 @@ export function buildEditPrompt(mode, details) {
   if (mode === "special") {
     if (!d) throw new Error("Tell me the special day (for example: Mom's 60th birthday, our wedding anniversary, a graduation).");
     return `Turn this photo into a celebration picture for this special day: ${d}. Add tasteful decorations, colours and lighting that fit the occasion around the people, and leave a calm clear area where a message could be written. ${KEEP} ${NEVER}`;
+  }
+  if (mode === "background") {
+    if (!d) throw new Error("Tell me the new background (for example: plain white, a soft blue studio, a sunny beach, or: remove the background and make it plain white).");
+    return `Change only the background of this photo. New background: ${d}. Cut the person or main subject out cleanly, including hair and fine edges, with no halo, fringe or leftover pieces of the old background, then place them on the new background with matching light, shadow and perspective so it looks natural. If the owner asked to "remove" the background without naming a scene, use a plain, clean white background. Do not change the person or main subject. ${KEEP} ${NEVER}`;
   }
   throw new Error("Unknown picture job.");
 }

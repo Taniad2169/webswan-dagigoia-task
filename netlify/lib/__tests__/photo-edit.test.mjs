@@ -17,6 +17,7 @@ test("each job builds a prompt that keeps faces and refuses documents", () => {
 test("remove and special-day need details; restore and holiday do not", () => {
   assert.throws(() => buildEditPrompt("remove", ""), /who or what/i);
   assert.throws(() => buildEditPrompt("special", " "), /special day/i);
+  assert.throws(() => buildEditPrompt("background", " "), /new background/i);
   assert.ok(buildEditPrompt("restore", ""));
   assert.ok(buildEditPrompt("holiday", ""));
   assert.throws(() => buildEditPrompt("nonsense", "x"));
@@ -64,4 +65,14 @@ test("the reference admits the pasted page source held nothing about editing", (
 test("the function is owner-only, capped, and never sends the original anywhere but Gemini", () => {
   const f = readFileSync(new URL("../../functions/photo-edit.mjs", import.meta.url), "utf8");
   assert.ok(f.includes("verifyAnyOwner")); assert.ok(f.includes("DAILY_CAP")); assert.ok(f.includes("ALLOWED_ORIGINS"));
+});
+
+test("change or remove background is a real job with honest limits", async () => {
+  const m = await import("../photo-edit.mjs");
+  assert.ok(m.PHOTO_MODES.includes("background"));
+  const p = m.buildEditPrompt("background", "remove the background");
+  assert.match(p, /plain, clean white/i);
+  assert.match(p, /Do not change the person/i);
+  const k = await import("../photo-edit-knowledge.mjs");
+  assert.match(k.PHOTO_EDIT_TOOLS, /NOT a see-through/i);
 });
