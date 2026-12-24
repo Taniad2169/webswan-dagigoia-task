@@ -10,6 +10,8 @@ import { DISPATCH_OUTREACH_BRIEF } from "./outreach-knowledge.mjs";
 import { CAMPAIGN_BUILDER_SYSTEM, CAMPAIGN_NAME, CAMPAIGN_ROLE } from "./campaign-builder-brain.mjs";
 import { DISPATCH_LOAN_FINDER_BRIEF, DISPATCH_PROSPECT_SIGNALS_BRIEF, DISPATCH_PLAN_AND_FREE_FUNDING_BRIEF } from "./funding-and-prospecting-knowledge.mjs";
 import { AI_BUILDER_LANDSCAPE_BRIEF } from "./ai-builder-landscape-knowledge.mjs";
+import { UX_AUDIT_KNOWLEDGE } from "./ux-audit-knowledge.mjs";
+import { CLARA_FINANCE_KNOWLEDGE, TATIANA_CREDIT_KNOWLEDGE } from "./small-business-finance-knowledge.mjs";
 import { EXP_CATS } from "./swan-budget.mjs";
 // WebSwan AI Office: Tania's text-only AI team (Eva, Tatiana, Jonathan) plus Rachel's desk.
 // One brain per message, chosen by Tania: DeepSeek, ChatGPT (Gips), Gemini (Jimmy) or Claude.
@@ -2059,6 +2061,17 @@ AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.
 AGENTS.claude.system += AI_BUILDER_LANDSCAPE_BRIEF;
+// Tania, Dec 24 2026: the same website-audit method for the agents that inspect sites.
+AGENTS.sebastien.system += UX_AUDIT_KNOWLEDGE;
+AGENTS.sentinel.system += UX_AUDIT_KNOWLEDGE;
+AGENTS.dispatch.system += UX_AUDIT_KNOWLEDGE; // Dispatch also runs audits for Tania (Dec 24 2026)
+// Tania's small-business budget and credit course (Dec 24 2026): Clara keeps both plus a meeting role; Tatiana (team page) gets the credit method plus the grants-and-loans application role.
+AGENTS.clara.system += CLARA_FINANCE_KNOWLEDGE;
+// Tania, Dec 24 2026: ClaudieBoo is the manager of the WorkPilot lead workflow. The watch itself runs in team-schedule.mjs (workpilot-watch.mjs).
+AGENTS.claude.system += `
+WORKPILOT WATCH (Tania, Dec 24 2026: "he is the boss, the manager of WorkPilot ... anytime there is a glitch, something broken, he brings it to Mariska and Sentinel"). Every 30 minutes on weekdays from 6am to 6pm Pacific, a read-only check looks at the WorkPilot lead workflow and posts what it finds in your chat, and hands the same note to Mariska and Sentinel. The color path Tania described: green (a new lead with an email) goes to lavender (Sebastien), then light grey (Eva's draft, waiting for Tania to push it), then light grey with a check mark (draft pushed, done). Light green is Rebecca's call for Jonathan; orange is a hot lead who wants to talk to Tania; dark grey (charcoal) is a lead Jonathan could not book. It flags a lead that sits too long in lavender, light grey, light green or orange (the time limits are assumptions Claude chose, which Tania can change), and any error or silence in the dialer-to-WorkPilot call sync. YOUR LIMITS, said plainly: you watch and report; you do not change a lead, a color, a setting or a schedule, and you cannot fix code from here. When something is flagged, say what it is and who owns it, and say that a real bug goes to Tania and to Claude Code in a session. Never claim the workflow is "all fine" from memory; only from a report you were given, and say when the last report was.`;
+
+AGENTS.tatiana.system += TATIANA_CREDIT_KNOWLEDGE;
 
 // ---------- Sebastien's WorkPilot write queue (moved here from functions/team.mjs, Dec 3 2026, so a
 // background job -- not just a live chat turn -- can queue a validated WorkPilot action too; see

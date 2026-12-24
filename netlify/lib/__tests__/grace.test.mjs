@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { GRACE_SYSTEM, GRACE_NAME, cleanLang, limitText, GRACE_MESSAGE_CAP, GRACE_IP_DAILY_CAP } from "../grace-brain.mjs";
-import { gatherData } from "../../functions/grace-builder.mjs";
+import { GRACE_SYSTEM, GRACE_NAME, GRACE_STARTER_PRICE, cleanLang, limitText, GRACE_MESSAGE_CAP, GRACE_IP_DAILY_CAP } from "../grace-brain.mjs";
+import { gatherData, gracePriceParams, graceLinkParams } from "../../functions/grace-builder.mjs";
 import { SOURCES, GROUPS } from "../activity-stats.mjs";
 
 test("Grace is her own agent, not Tatiana", () => {
@@ -18,10 +18,31 @@ test("free chat answers how she can help and promises nothing", () => {
   assert.match(GRACE_SYSTEM, /Do not write full grant applications/);
 });
 
-test("Starter Review is a flat fee with no invented price and no percentage", () => {
-  assert.match(GRACE_SYSTEM, /flat fee, never a percentage/);
-  assert.match(GRACE_SYSTEM, /never invent a number/);
-  assert.doesNotMatch(GRACE_SYSTEM, /\$\d/); // no dollar figure anywhere in her brain until Tania sets one
+test("Starter Review is a flat $99, paid first on Stripe, never a percentage, with a firm no-refund rule once the report is delivered", () => {
+  assert.equal(GRACE_STARTER_PRICE, 99);
+  assert.match(GRACE_SYSTEM, /flat \$99, one time, never a percentage/);
+  assert.match(GRACE_SYSTEM, /paid first, by card on a secure Stripe page/);
+  assert.match(GRACE_SYSTEM, /no refunds/); assert.match(GRACE_SYSTEM, /never offer or promise a refund/); assert.match(GRACE_SYSTEM, /never claim it is shared with nobody at all/);
+  assert.equal((GRACE_SYSTEM.match(/\$\d+/g) || []).filter((x) => x !== "$99" && x !== "$250").length, 0, "no other price anywhere in Grace's brain (the $250 is the IRS receipt threshold, a fact, not a price)");
+});
+
+test("the Stripe request is for exactly $99 one time and returns to Grace's page with the lead id", () => {
+  const price = gracePriceParams("glabc123456");
+  assert.equal(price.unit_amount, "9900"); assert.equal(price.currency, "usd");
+  const link = graceLinkParams("glabc123456", "price_x");
+  assert.equal(link["line_items[0][quantity]"], "1");
+  assert.equal(link["restrictions[completed_sessions][limit]"], "1");
+  assert.match(link["after_completion[redirect][url]"], /\/diy-starter\/grace\.html\?paid=glabc123456$/);
+  assert.equal(link["metadata[leadId]"], "glabc123456");
+});
+
+test("Tania is told only after payment: the lead action never emails or queues, pay_check does", () => {
+  const src = fs.readFileSync(new URL("../../functions/grace-builder.mjs", import.meta.url), "utf8");
+  const leadPart = src.slice(src.indexOf('b.action === "lead"'), src.indexOf("Free nonprofit readiness check"));
+  assert.doesNotMatch(leadPart, /emailTania\(|queueForWorkPilot\(/);
+  const checkPart = src.slice(src.indexOf('b.action === "pay_check"'), src.indexOf("default: a chat turn"));
+  assert.match(checkPart, /emailTania\(rec\)/); assert.match(checkPart, /queueForWorkPilot\(rec\)/);
+  assert.ok(checkPart.indexOf('rec.status = "paid"') < checkPart.indexOf("emailTania(rec)"), "marked paid before notifying so a repeat check cannot notify twice");
 });
 
 test("speaks English, Spanish and Brazilian Portuguese", () => {
@@ -59,4 +80,32 @@ test("Grace's page is private: noindex, and not linked from the DIY home page or
 test("Dispatch's visit numbers include Grace", () => {
   assert.ok(SOURCES.grace);
   assert.ok(GROUPS.some(([name, keys]) => name === "Grace" && keys.includes("grace")));
+});
+
+import { UX_AUDIT_KNOWLEDGE } from "../ux-audit-knowledge.mjs";
+import { AGENTS } from "../team.mjs";
+test("the website audit method is shared by Grace, Sebastien, Sentinel (voice) and Sentinel DIY, without any outside brand, price or statistic", () => {
+  for (const re of [/SIX dimensions|six dimensions/i, /4\.5 to 1/, /44 by 44/, /EVIDENCE FIRST/, /Never invent a score/, /ACROSS PAGES/]) assert.match(UX_AUDIT_KNOWLEDGE, re);
+  assert.doesNotMatch(UX_AUDIT_KNOWLEDGE, /UXAudit|Nielsen|Baymard|Mixpanel|\$\d/i);
+  assert.ok(GRACE_SYSTEM.includes("HOW TO AUDIT A WEBSITE"));
+  assert.ok(AGENTS.sebastien.system.includes("HOW TO AUDIT A WEBSITE"));
+  assert.ok(AGENTS.sentinel.system.includes("HOW TO AUDIT A WEBSITE"));
+  assert.ok(AGENTS.dispatch.system.includes("HOW TO AUDIT A WEBSITE"));
+  // receptionists must stay lean (a bloated prompt hurt Jennifer): the audit method is NOT added to phone agents
+  for (const k of ["rachel", "jenna"]) if (AGENTS[k]) assert.ok(!AGENTS[k].system.includes("HOW TO AUDIT A WEBSITE"), k);
+  const sb = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
+  assert.match(sb, /\$\{UX_AUDIT_KNOWLEDGE\}/);
+});
+
+test("the form makes them agree, shows the no-refund notice, and only a Continue click creates the payment", () => {
+  const page = fs.readFileSync(new URL("../../../diy-starter/grace.html", import.meta.url), "utf8");
+  for (const re of [/no refunds/, /do not sell your information|does not sell my information/, /Continue submission/, /Please tick the agree box/]) assert.match(page, re);
+  const submit = page.slice(page.indexOf("addEventListener('submit'"), page.indexOf("rv_back').addEventListener"));
+  assert.doesNotMatch(submit, /post\(/, "submitting the form alone must not call the server");
+  assert.match(submit, /f_consent'\)\.checked/);
+  const cont = page.slice(page.indexOf("rv_go').addEventListener"), page.indexOf("// Back from Stripe"));
+  assert.match(cont, /action: 'lead'/); assert.match(cont, /refundAck: true/);
+  const src = fs.readFileSync(new URL("../../functions/grace-builder.mjs", import.meta.url), "utf8");
+  assert.match(src, /b\.refundAck !== true/);
+  assert.match(src, /b\.consent === true/);
 });

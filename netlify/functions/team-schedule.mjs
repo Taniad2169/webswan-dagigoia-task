@@ -8,6 +8,8 @@ import { AGENTS, addMessages, teamStore } from "../lib/team.mjs";
 import { startJobs } from "./team-daily.mjs";
 import { sweepExpiredScripts, sweepExpiredTemp } from "./voice-calls.mjs";
 import { ptClock, toMins } from "../lib/team-routines.mjs";
+import { getStore } from "@netlify/blobs";
+import { runWorkflowWatch, fetchStatusLeads } from "../lib/workpilot-watch.mjs";
 import { DIALER_PLAN, STANDING_PLAN, planActive, standingPlanDayActive, dialerBlackoutActive } from "../lib/dialer-plan.mjs";
 
 const first = (k) => String((AGENTS[k] || {}).name || k).split(" ")[0];
@@ -46,6 +48,22 @@ export default async () => {
     }
     if (dueN.length) await st.setJSON("mariska-notes", notes.slice(-200));
   } catch (e) {}
+  // Tania, Dec 24 2026: ClaudieBoo watches the WorkPilot lead workflow (colors, stuck leads, the dialer-to-WorkPilot call sync) and tells
+  // Mariska and Sentinel. Read-only, weekdays 6am-6pm Pacific, rides on THIS existing 30-minute run (no new schedule, no extra invocations).
+  let watched = "";
+  try {
+    const wc = ptClock();
+    if (["mon", "tue", "wed", "thu", "fri"].includes(wc.day) && wc.mins >= 6 * 60 && wc.mins < 18 * 60) {
+      const w = await runWorkflowWatch({
+        fetchLeads: () => fetchStatusLeads(),
+        getSyncStatus: () => getStore({ name: "voice-studio", consistency: "strong" }).get("wp-sync-status", { type: "json" }),
+        getState: () => st.get("wp-watch-state", { type: "json" }),
+        setState: (v) => st.setJSON("wp-watch-state", v),
+        post: (agent, msg) => addMessages(agent, [msg]),
+      });
+      watched = " watch: " + w.found + " found, " + w.reported + " reported;";
+    }
+  } catch (e) { watched = " watch error;"; }
   // Tania, Nov 17: Sebastien reviews Jenna every Friday afternoon (she never dials Fridays), and before each of Jenna's calling
   // windows her team preps her (Jonathan only joins when the leads are compliance calls). Each runs once, in the background.
   let routines = "";
@@ -90,7 +108,7 @@ export default async () => {
     }
   }
   await st.setJSON("team-assignments", list.slice(-200));
-  return new Response("dispatched " + due.length + "; scripts cleared: " + scriptSweep.cleared);
+  return new Response("dispatched " + due.length + "; scripts cleared: " + scriptSweep.cleared + watched);
 };
 // Tania, Nov 16: not all night -- every 30 minutes, 5am to 8:30pm Pacific. Assignments/script expiries due overnight start at 5am.
 export const config = { schedule: "*/30 13-23,0-4 * * *" };

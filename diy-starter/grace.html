@@ -34,6 +34,13 @@
   label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   .check { display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--ink); margin-top:10px; }
   .check input { width:auto; margin-top:3px; }
+    .np-item { border-top:1px solid var(--line); padding:8px 0; font-size:14.5px; }
+  .np-item b { display:block; }
+  .np-item .why { color:var(--muted); font-size:13px; }
+  .np-ok { color:#176b3a; } .np-part { color:#8a5a00; } .np-miss { color:#b3261e; }
+  #np_result[hidden] { display:none; }
+  #review { border:2px solid var(--amber); border-radius:12px; padding:14px; background:#fffbf1; }
+  #review[hidden] { display:none; }
   #leadOk { display:none; font-weight:600; color:#176b3a; margin-top:10px; }
   #leadErr { display:none; color:#b3261e; font-size:13.5px; margin-top:8px; }
   .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
@@ -64,6 +71,30 @@
     <p class="note" id="t_note" style="margin-top:8px"></p>
   </div>
 
+  <div class="card" id="npCard">
+    <h2 id="np_title"></h2>
+    <p class="note" id="np_intro"></p>
+    <div class="row"><input id="np_url" inputmode="url" autocomplete="url" maxlength="300"><button class="go" id="np_go" type="button"></button></div>
+    <div id="np_err" style="display:none;color:#b3261e;font-size:13.5px;margin-top:8px"></div>
+    <div id="np_result" hidden>
+      <div id="np_score" style="font-size:34px;font-weight:800;color:var(--navy);margin-top:12px"></div>
+      <div id="np_rating" style="font-weight:700;margin-bottom:8px"></div>
+      <div id="np_items"></div>
+      <p class="note" id="np_note" style="margin-top:10px"></p>
+      <h2 id="np_helpTitle" style="margin-top:14px"></h2>
+      <p class="note" id="np_helpIntro"></p>
+      <form id="np_form" autocomplete="on">
+        <label for="np_name" id="npl_name"></label><input id="np_name" maxlength="80" autocomplete="name">
+        <label for="np_org" id="npl_org"></label><input id="np_org" maxlength="120" autocomplete="organization">
+        <label for="np_phone" id="npl_phone"></label><input id="np_phone" maxlength="40" inputmode="tel" autocomplete="tel">
+        <label for="np_email" id="npl_email"></label><input id="np_email" maxlength="120" inputmode="email" autocomplete="email">
+        <label class="check"><input type="checkbox" id="np_consent"><span id="npl_consent"></span></label>
+        <div style="margin-top:12px"><button class="go" id="np_send" type="submit"></button></div>
+        <div id="np_ok" style="display:none;font-weight:600;color:#176b3a;margin-top:10px"></div><div id="np_err2" style="display:none;color:#b3261e;font-size:13.5px;margin-top:8px"></div>
+      </form>
+    </div>
+  </div>
+
   <div class="card">
     <h2 id="t_formTitle"></h2>
     <p class="note" id="t_formNote"></p>
@@ -80,6 +111,12 @@
       <div style="margin-top:12px"><button class="go" id="leadSend" type="submit"></button></div>
       <div id="leadOk"></div><div id="leadErr"></div>
     </form>
+    <div id="review" hidden>
+      <h2 id="rv_title"></h2>
+      <p id="rv_body" style="font-size:14.5px;line-height:1.55;margin:0 0 12px"></p>
+      <div class="row"><button class="go" id="rv_go" type="button"></button><button id="rv_back" type="button" style="font:inherit;font-weight:600;border:1.5px solid var(--line);background:#fff;color:var(--navy);border-radius:10px;padding:10px 16px;cursor:pointer"></button></div>
+      <div id="rvErr" style="display:none;color:#b3261e;font-size:13.5px;margin-top:8px"></div>
+    </div>
   </div>
 
   <footer id="t_foot"></footer>
@@ -89,24 +126,24 @@
 (function () {
   var API = 'https://webswan-billing.netlify.app/.netlify/functions/grace-builder';
   var T = {
-    en: { title:'Grace, your WebSwan funding guide', sub:'For nonprofits, new nonprofits and small businesses', hi:"Hi, I'm Grace, an AI guide from WebSwan. I can answer your questions about grants, fundraising, starting a nonprofit and business financing, and explain how WebSwan can help. I can't promise any result, but I can tell you honestly what fits and what to do next. What would you like to know?",
+    en: { title:'Grace, your WebSwan funding guide', np_title:'Check if your nonprofit website is compliant and ready', np_intro:'Type your website address. Grace reads your homepage and the links on it and gives a score out of 100 with the reason for each item. It is free, and nothing is charged.', np_ph:'www.yourorganization.org', np_go:'Check my website', np_wait:'Checking...', np_helpTitle:'Want a professional, compliance-ready website?', np_helpIntro:'If you would like our help building one, leave your details and our founder, Tania, will contact you personally.', np_name:'Your name', np_org:'Organization', np_phone:'Phone', np_email:'Email', np_consent:"I agree to add my information and be contacted by Tania, WebSwan's founder, about this request. WebSwan does not sell my information, and shares it only with the service providers needed to deliver the service, such as our email and messaging tools.", np_send:'Yes, please contact me', np_ok:'Thank you! Tania will contact you personally.', np_agree:'Please tick the agree box.', np_of:'of 100', np_found:'Found', np_part:'Partly found', np_missing:'Not found', sub:'For nonprofits, new nonprofits and small businesses', hi:"Hi, I'm Grace, an AI guide from WebSwan. I can answer your questions about grants, fundraising, starting a nonprofit and business financing, and explain how WebSwan can help. I can't promise any result, but I can tell you honestly what fits and what to do next. What would you like to know?",
       ph:'Ask Grace a question', send:'Send', sending:'...', note:'Grace is an AI. She gives general guidance, not legal, tax or financial advice, and cannot promise any grant, donation or loan. Please do not type passwords, bank or card numbers, or private details about donors.',
-      formTitle:'Want a closer look at your website and your situation?', formNote:'The Starter Review is a flat fee, never a percentage of anything you raise or win. Tell us how to reach you and Tania will follow up personally with the price. No payment is taken on this page.',
-      name:'Your name', org:'Organization or business name', web:'Website (if you have one)', kind:'You are', phone:'Phone', email:'Email', fnote:'Anything we should know?', consent:'I agree that Tania from WebSwan may contact me about this request.', go:'Request my Starter Review',
+      formTitle:'Want a closer look at your website and your situation?', formNote:'The Starter Review is a flat fee of $99, one time, never a percentage of anything you raise or win. Fill in the form, then you go to a secure Stripe page to pay. Tania follows up with you personally once the payment goes through.',
+      name:'Your name', org:'Organization or business name', web:'Website (if you have one)', kind:'You are', phone:'Phone', email:'Email', fnote:'Anything we should know?', consent:"I agree to add my information and be contacted by Tania, WebSwan's founder, about this request. WebSwan does not sell my information, and shares it only with the service providers needed to take my payment and deliver my report, such as Stripe.", needAgree:'Please tick the agree box to continue.', rvTitle:'Before you continue', rvBody:'The Starter Review is $99, charged one time. Once your report has been generated and delivered, there are no refunds. You will be taken to a secure Stripe page to pay, and your report is only generated after your payment goes through. You agreed to add your information and be contacted by our founder, Tania. We do not sell your information, and we share it only with the service providers needed to take your payment and deliver your report, such as Stripe.', rvGo:'Continue submission', rvBack:'Go back and edit', go:'Request my Starter Review ($99)',
       kinds:[['','Choose one'],['nonprofit','A nonprofit'],['starting a nonprofit','Starting a nonprofit'],['small business','A small business'],['other','Something else']],
-      ok:'Thank you. Tania will follow up with you personally.', err:'Something went wrong. Please try again.', foot:'WebSwan, where your business takes flight \u2708\uFE0F' },
-    es: { title:'Grace, su guia de financiamiento de WebSwan', sub:'Para organizaciones sin fines de lucro, nuevas organizaciones y pequenos negocios', hi:'Hola, soy Grace, una guia de inteligencia artificial de WebSwan. Puedo responder sus preguntas sobre subvenciones, recaudacion de fondos, como crear una organizacion sin fines de lucro y financiamiento para negocios, y explicarle como puede ayudar WebSwan. No puedo prometer ningun resultado, pero si puedo decirle con honestidad que le conviene y cual es el siguiente paso. Que le gustaria saber?',
+      ok:'Taking you to the secure payment page...', paid:'Payment received, thank you! Tania will follow up with you personally.', waiting:'We are still confirming your payment. If you already paid, give it a minute and refresh this page.', err:'Something went wrong. Please try again.', foot:'WebSwan, where your business takes flight \u2708\uFE0F' },
+    es: { title:'Grace, su guia de financiamiento de WebSwan', np_title:'Verifique si el sitio web de su organizacion cumple las normas y esta listo', np_intro:'Escriba la direccion de su sitio web. Grace lee su pagina principal y sus enlaces y le da una puntuacion sobre 100 con el motivo de cada punto. Es gratis y no se cobra nada.', np_ph:'www.suorganizacion.org', np_go:'Revisar mi sitio', np_wait:'Revisando...', np_helpTitle:'Desea un sitio web profesional y que cumpla las normas?', np_helpIntro:'Si desea nuestra ayuda para crearlo, deje sus datos y nuestra fundadora, Tania, le contactara personalmente.', np_name:'Su nombre', np_org:'Organizacion', np_phone:'Telefono', np_email:'Correo electronico', np_consent:'Acepto agregar mi informacion y que Tania, fundadora de WebSwan, me contacte sobre esta solicitud. WebSwan no vende mi informacion y solo la comparte con los proveedores necesarios para prestar el servicio, como nuestras herramientas de correo y mensajeria.', np_send:'Si, por favor contactenme', np_ok:'Gracias! Tania le contactara personalmente.', np_agree:'Marque la casilla de aceptacion.', np_of:'de 100', np_found:'Encontrado', np_part:'Encontrado en parte', np_missing:'No encontrado', sub:'Para organizaciones sin fines de lucro, nuevas organizaciones y pequenos negocios', hi:'Hola, soy Grace, una guia de inteligencia artificial de WebSwan. Puedo responder sus preguntas sobre subvenciones, recaudacion de fondos, como crear una organizacion sin fines de lucro y financiamiento para negocios, y explicarle como puede ayudar WebSwan. No puedo prometer ningun resultado, pero si puedo decirle con honestidad que le conviene y cual es el siguiente paso. Que le gustaria saber?',
       ph:'Hagale una pregunta a Grace', send:'Enviar', sending:'...', note:'Grace es una IA. Ofrece orientacion general, no asesoria legal, fiscal ni financiera, y no puede prometer ninguna subvencion, donacion ni prestamo. No escriba contrasenas, numeros de banco o tarjeta, ni datos privados de donantes.',
-      formTitle:'Desea que revisemos con detalle su sitio web y su situacion?', formNote:'La Revision Inicial tiene una tarifa fija, nunca un porcentaje de lo que usted recaude o gane. Dejenos como contactarle y Tania le llamara personalmente con el precio. En esta pagina no se cobra nada.',
-      name:'Su nombre', org:'Nombre de la organizacion o negocio', web:'Sitio web (si tiene)', kind:'Usted es', phone:'Telefono', email:'Correo electronico', fnote:'Algo que debamos saber?', consent:'Acepto que Tania, de WebSwan, me contacte sobre esta solicitud.', go:'Solicitar mi Revision Inicial',
+      formTitle:'Desea que revisemos con detalle su sitio web y su situacion?', formNote:'La Revision Inicial tiene una tarifa fija de $99, un solo pago, nunca un porcentaje de lo que usted recaude o gane. Complete el formulario y pasara a una pagina segura de Stripe para pagar. Tania le contactara personalmente cuando el pago se confirme.',
+      name:'Su nombre', org:'Nombre de la organizacion o negocio', web:'Sitio web (si tiene)', kind:'Usted es', phone:'Telefono', email:'Correo electronico', fnote:'Algo que debamos saber?', consent:'Acepto agregar mi informacion y que Tania, fundadora de WebSwan, me contacte sobre esta solicitud. WebSwan no vende mi informacion y solo la comparte con los proveedores necesarios para procesar mi pago y entregar mi informe, como Stripe.', needAgree:'Marque la casilla de aceptacion para continuar.', rvTitle:'Antes de continuar', rvBody:'La Revision Inicial cuesta $99, un solo cargo. Una vez que su informe haya sido generado y entregado, no hay reembolsos. Pasara a una pagina segura de Stripe para pagar, y su informe solo se genera despues de que su pago se confirme. Usted acepto agregar su informacion y que nuestra fundadora, Tania, le contacte. No vendemos su informacion y solo la compartimos con los proveedores necesarios para procesar su pago y entregar su informe, como Stripe.', rvGo:'Continuar con el envio', rvBack:'Volver y editar', go:'Solicitar mi Revision Inicial ($99)',
       kinds:[['','Elija una opcion'],['nonprofit','Una organizacion sin fines de lucro'],['starting a nonprofit','Quiero crear una organizacion sin fines de lucro'],['small business','Un pequeno negocio'],['other','Otra cosa']],
-      ok:'Gracias. Tania le contactara personalmente.', err:'Algo salio mal. Intente de nuevo.', foot:'WebSwan, donde su negocio toma vuelo \u2708\uFE0F' },
-    pt: { title:'Grace, sua guia de financiamento da WebSwan', sub:'Para organizacoes sem fins lucrativos, novas organizacoes e pequenos negocios', hi:'Ola, eu sou a Grace, uma guia de inteligencia artificial da WebSwan. Posso responder suas perguntas sobre subvencoes, arrecadacao de fundos, como abrir uma organizacao sem fins lucrativos e financiamento para negocios, e explicar como a WebSwan pode ajudar. Nao posso prometer nenhum resultado, mas posso dizer com honestidade o que faz sentido para voce e qual e o proximo passo. O que voce gostaria de saber?',
+      ok:'Llevandolo a la pagina de pago seguro...', paid:'Pago recibido, gracias! Tania le contactara personalmente.', waiting:'Todavia estamos confirmando su pago. Si ya pago, espere un minuto y actualice esta pagina.', err:'Algo salio mal. Intente de nuevo.', foot:'WebSwan, donde su negocio toma vuelo \u2708\uFE0F' },
+    pt: { title:'Grace, sua guia de financiamento da WebSwan', np_title:'Verifique se o site da sua organizacao esta em conformidade e pronto', np_intro:'Digite o endereco do seu site. A Grace le sua pagina inicial e os links dela e da uma nota de 0 a 100 com o motivo de cada item. E gratis e nada e cobrado.', np_ph:'www.suaorganizacao.org', np_go:'Verificar meu site', np_wait:'Verificando...', np_helpTitle:'Quer um site profissional e em conformidade?', np_helpIntro:'Se quiser nossa ajuda para cria-lo, deixe seus dados e nossa fundadora, Tania, entrara em contato pessoalmente.', np_name:'Seu nome', np_org:'Organizacao', np_phone:'Telefone', np_email:'E-mail', np_consent:'Concordo em adicionar minhas informacoes e em ser contatado pela Tania, fundadora da WebSwan, sobre este pedido. A WebSwan nao vende minhas informacoes e so as compartilha com os prestadores necessarios para prestar o servico, como nossas ferramentas de e-mail e mensagens.', np_send:'Sim, entrem em contato', np_ok:'Obrigada! A Tania entrara em contato pessoalmente.', np_agree:'Marque a caixa de concordancia.', np_of:'de 100', np_found:'Encontrado', np_part:'Encontrado em parte', np_missing:'Nao encontrado', sub:'Para organizacoes sem fins lucrativos, novas organizacoes e pequenos negocios', hi:'Ola, eu sou a Grace, uma guia de inteligencia artificial da WebSwan. Posso responder suas perguntas sobre subvencoes, arrecadacao de fundos, como abrir uma organizacao sem fins lucrativos e financiamento para negocios, e explicar como a WebSwan pode ajudar. Nao posso prometer nenhum resultado, mas posso dizer com honestidade o que faz sentido para voce e qual e o proximo passo. O que voce gostaria de saber?',
       ph:'Faca uma pergunta para a Grace', send:'Enviar', sending:'...', note:'A Grace e uma IA. Ela da orientacao geral, nao aconselhamento juridico, fiscal ou financeiro, e nao pode prometer nenhuma subvencao, doacao ou emprestimo. Nao digite senhas, numeros de banco ou cartao, nem dados privados de doadores.',
-      formTitle:'Quer que analisemos com cuidado seu site e sua situacao?', formNote:'A Revisao Inicial tem um valor fixo, nunca uma porcentagem do que voce arrecadar ou ganhar. Deixe seu contato e a Tania falara com voce pessoalmente sobre o valor. Nenhum pagamento e feito nesta pagina.',
-      name:'Seu nome', org:'Nome da organizacao ou negocio', web:'Site (se tiver)', kind:'Voce e', phone:'Telefone', email:'E-mail', fnote:'Algo que devemos saber?', consent:'Concordo que a Tania, da WebSwan, entre em contato comigo sobre este pedido.', go:'Pedir minha Revisao Inicial',
+      formTitle:'Quer que analisemos com cuidado seu site e sua situacao?', formNote:'A Revisao Inicial tem um valor fixo de $99, pagamento unico, nunca uma porcentagem do que voce arrecadar ou ganhar. Preencha o formulario e voce sera levado a uma pagina segura da Stripe para pagar. A Tania entrara em contato pessoalmente quando o pagamento for confirmado.',
+      name:'Seu nome', org:'Nome da organizacao ou negocio', web:'Site (se tiver)', kind:'Voce e', phone:'Telefone', email:'E-mail', fnote:'Algo que devemos saber?', consent:'Concordo em adicionar minhas informacoes e em ser contatado pela Tania, fundadora da WebSwan, sobre este pedido. A WebSwan nao vende minhas informacoes e so as compartilha com os prestadores necessarios para processar meu pagamento e entregar meu relatorio, como a Stripe.', needAgree:'Marque a caixa de concordancia para continuar.', rvTitle:'Antes de continuar', rvBody:'A Revisao Inicial custa $99, cobrado uma unica vez. Depois que seu relatorio for gerado e entregue, nao ha reembolsos. Voce sera levado a uma pagina segura da Stripe para pagar, e seu relatorio so e gerado depois que o pagamento for confirmado. Voce concordou em adicionar suas informacoes e em ser contatado por nossa fundadora, Tania. Nao vendemos suas informacoes e so as compartilhamos com os prestadores necessarios para processar seu pagamento e entregar seu relatorio, como a Stripe.', rvGo:'Continuar o envio', rvBack:'Voltar e editar', go:'Pedir minha Revisao Inicial ($99)',
       kinds:[['','Escolha uma opcao'],['nonprofit','Uma organizacao sem fins lucrativos'],['starting a nonprofit','Quero abrir uma organizacao sem fins lucrativos'],['small business','Um pequeno negocio'],['other','Outra coisa']],
-      ok:'Obrigada. A Tania entrara em contato pessoalmente.', err:'Algo deu errado. Tente novamente.', foot:'WebSwan, onde seu negocio decola \u2708\uFE0F' }
+      ok:'Levando voce para a pagina de pagamento seguro...', paid:'Pagamento recebido, obrigada! A Tania entrara em contato pessoalmente.', waiting:'Ainda estamos confirmando seu pagamento. Se voce ja pagou, aguarde um minuto e atualize a pagina.', err:'Algo deu errado. Tente novamente.', foot:'WebSwan, onde seu negocio decola \u2708\uFE0F' }
   };
   var lang = 'en', sid = '', busy = false, started = false;
   try { var saved = localStorage.getItem('grace_lang'); if (saved && T[saved]) lang = saved; sid = localStorage.getItem('grace_sid') || ''; } catch (e) {}
@@ -123,7 +160,7 @@
     $('t_note').textContent = t.note; $('t_formTitle').textContent = t.formTitle; $('t_formNote').textContent = t.formNote;
     $('l_name').textContent = t.name; $('l_org').textContent = t.org; $('l_web').textContent = t.web; $('l_kind').textContent = t.kind;
     $('l_phone').textContent = t.phone; $('l_email').textContent = t.email; $('l_note').textContent = t.fnote; $('l_consent').textContent = t.consent;
-    $('leadSend').textContent = t.go; $('t_foot').textContent = t.foot;
+    $('leadSend').textContent = t.go; ['title','intro','helpTitle','helpIntro'].forEach(function (k) { $('np_' + k).textContent = t['np_' + k]; }); $('np_url').placeholder = t.np_ph; $('np_go').textContent = t.np_go; $('npl_name').textContent = t.np_name; $('npl_org').textContent = t.np_org; $('npl_phone').textContent = t.np_phone; $('npl_email').textContent = t.np_email; $('npl_consent').textContent = t.np_consent; $('np_send').textContent = t.np_send; $('rv_title').textContent = t.rvTitle; $('rv_body').textContent = t.rvBody; $('rv_go').textContent = t.rvGo; $('rv_back').textContent = t.rvBack; $('t_foot').textContent = t.foot;
     var sel = $('f_kind'), cur = sel.value; sel.innerHTML = '';
     t.kinds.forEach(function (k) { var o = document.createElement('option'); o.value = k[0]; o.textContent = k[1]; sel.appendChild(o); }); sel.value = cur;
     document.querySelectorAll('.langs button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-l') === lang ? 'true' : 'false'); });
@@ -150,17 +187,74 @@
   $('send').addEventListener('click', send);
   $('box').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 
-  $('lead').addEventListener('submit', async function (e) {
+  // Step 1: the form only checks the agree box and shows the no-refund notice. Nothing is charged or created yet.
+  $('lead').addEventListener('submit', function (e) {
     e.preventDefault(); var ok = $('leadOk'), er = $('leadErr'); ok.style.display = 'none'; er.style.display = 'none';
-    $('leadSend').disabled = true;
+    if (!$('f_consent').checked) { er.textContent = T[lang].needAgree; er.style.display = 'block'; return; }
+    $('lead').style.display = 'none'; $('t_formNote').style.display = 'none'; $('review').hidden = false; $('review').scrollIntoView({ block: 'nearest' });
+  });
+  $('rv_back').addEventListener('click', function () { $('review').hidden = true; $('lead').style.display = ''; $('t_formNote').style.display = ''; });
+  // Step 2: only after "Continue submission" is the lead saved and the Stripe page opened.
+  $('rv_go').addEventListener('click', async function () {
+    var er = $('rvErr'); er.style.display = 'none'; $('rv_go').disabled = true;
     try {
       var r = await post({ action: 'lead', hp: $('lead').elements.hp.value, name: $('f_name').value, org: $('f_org').value, website: $('f_web').value,
-        kind: $('f_kind').value, phone: $('f_phone').value, email: $('f_email').value, note: $('f_note').value, consent: $('f_consent').checked });
-      if (r.ok && r.j && r.j.ok) { ok.textContent = T[lang].ok; ok.style.display = 'block'; $('lead').reset(); }
+        kind: $('f_kind').value, phone: $('f_phone').value, email: $('f_email').value, note: $('f_note').value, consent: $('f_consent').checked, refundAck: true });
+      if (r.ok && r.j && r.j.ok && r.j.url) { try { localStorage.setItem('grace_lead', r.j.leadId); } catch (e2) {} $('leadOk').textContent = T[lang].ok; $('leadOk').style.display = 'block'; window.location.href = r.j.url; return; }
+      er.textContent = (r.j && r.j.error) || T[lang].err; er.style.display = 'block';
+    } catch (x) { er.textContent = T[lang].err; er.style.display = 'block'; }
+    $('rv_go').disabled = false;
+  });
+
+
+  // ---- Free nonprofit readiness check ----
+  var npLast = null;
+  function npRender(j) {
+    var t = T[lang]; npLast = j;
+    $('np_score').textContent = j.score + ' ' + t.np_of; $('np_rating').textContent = j.rating; $('np_note').textContent = j.note;
+    var box = $('np_items'); box.innerHTML = ''; var area = '';
+    j.items.slice().sort(function (a, b) { return a.area < b.area ? -1 : a.area > b.area ? 1 : 0; }).forEach(function (it) {
+      if (it.areaLabel !== area) { area = it.areaLabel; var hd = document.createElement('div'); hd.style.cssText = 'font-weight:800;color:var(--navy);margin-top:10px'; hd.textContent = area; box.appendChild(hd); }
+      var d = document.createElement('div'); d.className = 'np-item';
+      var b = document.createElement('b'); b.className = it.status === 'ok' ? 'np-ok' : it.status === 'partial' ? 'np-part' : 'np-miss';
+      b.textContent = (it.status === 'ok' ? '\u2713 ' : it.status === 'partial' ? '\u25D0 ' : '\u2717 ') + it.label + ' (' + (it.status === 'ok' ? t.np_found : it.status === 'partial' ? t.np_part : t.np_missing) + ')';
+      d.appendChild(b); if (it.status !== 'ok') { var w = document.createElement('span'); w.className = 'why'; w.textContent = it.why; d.appendChild(w); }
+      box.appendChild(d);
+    });
+    $('np_result').hidden = false; $('np_result').scrollIntoView({ block: 'nearest' });
+  }
+  $('np_go').addEventListener('click', async function () {
+    var u = $('np_url').value.trim(); if (!u) return; var er = $('np_err'); er.style.display = 'none'; $('np_go').disabled = true; $('np_go').textContent = T[lang].np_wait;
+    try { var r = await post({ action: 'np_check', url: u }); if (r.j && r.j.ok) npRender(r.j); else { er.textContent = (r.j && r.j.error) || T[lang].err; er.style.display = 'block'; } }
+    catch (e) { er.textContent = T[lang].err; er.style.display = 'block'; }
+    $('np_go').disabled = false; $('np_go').textContent = T[lang].np_go;
+  });
+  $('np_form').addEventListener('submit', async function (e) {
+    e.preventDefault(); var ok = $('np_ok'), er = $('np_err2'); ok.style.display = 'none'; er.style.display = 'none';
+    if (!$('np_consent').checked) { er.textContent = T[lang].np_agree; er.style.display = 'block'; return; }
+    $('np_send').disabled = true;
+    try {
+      var miss = (npLast && npLast.items || []).filter(function (i) { return i.status !== 'ok'; }).map(function (i) { return i.label; });
+      var r = await post({ action: 'np_assist', name: $('np_name').value, org: $('np_org').value, website: $('np_url').value, phone: $('np_phone').value, email: $('np_email').value,
+        score: npLast ? npLast.score : 0, missing: miss, consent: true });
+      if (r.ok && r.j && r.j.ok) { ok.textContent = T[lang].np_ok; ok.style.display = 'block'; $('np_form').reset(); }
       else { er.textContent = (r.j && r.j.error) || T[lang].err; er.style.display = 'block'; }
     } catch (x) { er.textContent = T[lang].err; er.style.display = 'block'; }
-    $('leadSend').disabled = false;
+    $('np_send').disabled = false;
   });
+
+  // Back from Stripe (?paid=ID) or a visit later with an unfinished request: confirm the payment, then thank them.
+  (async function () {
+    var id = ''; try { id = new URLSearchParams(location.search).get('paid') || localStorage.getItem('grace_lead') || ''; } catch (e) {}
+    if (!/^gl[a-z0-9]{10,40}$/.test(id)) return;
+    var ok = $('leadOk');
+    for (var i = 0; i < 6; i++) {
+      try { var r = await post({ action: 'pay_check', leadId: id });
+        if (r.j && r.j.paid) { ok.textContent = T[lang].paid; ok.style.display = 'block'; try { localStorage.removeItem('grace_lead'); } catch (e) {} return; } } catch (e) {}
+      await new Promise(function (z) { setTimeout(z, 3000); });
+    }
+    if (new URLSearchParams(location.search).get('paid')) { ok.textContent = T[lang].waiting; ok.style.display = 'block'; }
+  })();
   paint();
 })();
 </script>
