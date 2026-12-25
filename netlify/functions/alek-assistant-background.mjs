@@ -45,7 +45,7 @@ export default async (req) => {
     const people = cleanContacts(await s.get(contactsKey(email), { type: "json" }).catch(() => null)).map((c) => c.name);
     const system = ALEK_ASSISTANT_SYSTEM + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "");
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
-    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickBrain(turn.ask);
+    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickBrain(turn.ask, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
     const out = await askAI(brain, system, messages, 4000);
     const text = clipAnswer(out && out.text);
     if (!text.trim()) throw new Error("empty answer");

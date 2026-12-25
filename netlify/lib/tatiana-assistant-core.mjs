@@ -30,11 +30,11 @@ export function jobLinks(text) {
   if (!urls.length || NOT_JOB_LINK.test(t)) return [];
   return urls.some((u) => JOB_HOST.test(u)) || JOB_LINK_ASK.test(t) ? urls : [];
 }
-export function pickTatianaBrain(text, pick) {
+export function pickTatianaBrain(text, pick, lastAnswer) {
   if (jobLinks(text).length) return "claude";
   if (isJobSearch(text)) return "perplexity";
   if (OFFICE.test(String(text || ""))) return "claude";
-  return pick(text);
+  return pick(text, lastAnswer); // language practice always lands on Claude inside pick (alek-assistant-core.mjs isLanguagePractice)
 }
 
 // Asking her to look at her email: the worker then shows her the latest mail of BOTH inboxes.

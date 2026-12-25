@@ -109,7 +109,7 @@ export default async (req) => {
       + (tasks.some((t) => !t.done) ? "\n\nTANIA'S OPEN TASKS (her Tasks tab):\n" + openTasksLine(tasks) : "")
       + (people.length ? "\n\n" + TATIANA_PEOPLE_LABEL + " (names only; the app adds the number): " + people.join("; ") + "." : "") + office + inbox + job;
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
-    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickTatianaBrain(turn.ask, pickBrain);
+    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickTatianaBrain(turn.ask, pickBrain, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
     let out = await askAI(brain, system, messages, 4000);
     // A job search answered by a model that cannot browse would be made-up postings: say so instead.
     if (brain === "perplexity" && isJobSearch(turn.ask) && (!out || out.provider !== "perplexity")) out = { ...(out || {}), text: "I could not reach the live job search just now, so I did not make up any postings. Please ask me again in a minute. Meanwhile you can search yourself: indeed.com or linkedin.com/jobs, with the job title and your city." };

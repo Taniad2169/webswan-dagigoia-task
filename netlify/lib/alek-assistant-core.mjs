@@ -63,8 +63,18 @@ export function cleanText(t) {
 // does not need the web to do it. If the chosen brain is down, askAI falls back to another one by itself.
 const WRITING = /\b(write|draft|reply|respond|rewrite|rephrase|proofread|polish|letter|e-?mail|text message|text him|text her|text them|resume|r[eé]sum[eé]|cover (letter|note)|thank[- ]you|follow[- ]?up|apolog)/i;
 const RESEARCH = /\b(find|search|look (it |this |that |them )?up|research|compare|best|cheapest|near me|nearby|jobs?|hiring|openings?|apply|loans?|grants?|funding|price|prices|cost|how much|reviews?|latest|today|this week|news|available|deadline|requirements?|who (is|are|does)|where (can|do|to)|app for|website for)\b/i;
-export function pickBrain(text) {
+// Tania, Dec 24 2026 (Tatiana "is not a native speaker... I don't understand what she's saying"): a practice turn that happened to say
+// "today" or "best" went to the web-search brain, which answered in broken, mixed languages. Language practice and translation always go
+// to Claude: tutor words, a message written in another language, or a chat whose last answer was a practice line.
+const TUTOR = /\b(practi[cs]e|tutor|lesson|score me|how did i do|end practice|translat\w*|spanish|portuguese|french|creole|krey[oò]l|italian|espa[nñ]ol|portugu[eê]s|fran[cç]ais|italiano)\b/i;
+const FOREIGN = /[áàâãäéèêëíìîïóòôõöúùûüçñ¿¡œ]|\b(hola|gracias|oi|obrigad[oa]|ol[aá]|bonjour|merci|ciao|grazie|bonjou|m[eè]si|como|qu[eé]|voc[eê]|n[aã]o|bueno|tudo|s[ií]|oui|sto|stai)\b/i;
+export function isLanguagePractice(text, lastAnswer) {
+  const t = String(text || ""), a = String(lastAnswer || "");
+  return TUTOR.test(t) || FOREIGN.test(t) || /^English:/m.test(a) || (a.length < 600 && FOREIGN.test(a));
+}
+export function pickBrain(text, lastAnswer) {
   const t = String(text || "");
+  if (isLanguagePractice(t, lastAnswer)) return "claude";
   if (WRITING.test(t)) return "claude";
   if (RESEARCH.test(t)) return "perplexity";
   return "claude";
