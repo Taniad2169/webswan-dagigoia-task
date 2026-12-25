@@ -33,3 +33,11 @@ test("builders get the full spec, talkers get the short one", () => {
   assert.ok(!AGENTS.dispatch.system.includes(NONPROFIT_BUILD_SPEC));
   assert.match(builder, /\$\{NONPROFIT_REG_STACK\}\s*\n\$\{NONPROFIT_BUILD_SPEC\}/);
 });
+
+test("the short nonprofit pitch is in Jenna's and Rebecca's phone scripts and stays under the phone cap", async () => {
+  const { NONPROFIT_PHONE_PITCH } = await import("../nonprofit-compliance-knowledge.mjs");
+  const { CALL_BLOCKS } = await import("../call-scripts.mjs");
+  assert.ok(NONPROFIT_PHONE_PITCH.length < 560);
+  assert.match(NONPROFIT_PHONE_PITCH, /never promise funding/i);
+  for (const a of ["jenna", "rebecca"]) assert.ok(CALL_BLOCKS[a].join("\n").includes(NONPROFIT_PHONE_PITCH), a + " has the nonprofit pitch");
+});

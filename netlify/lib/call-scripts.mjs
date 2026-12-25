@@ -1,3 +1,4 @@
+import { NONPROFIT_PHONE_PITCH } from "./nonprofit-compliance-knowledge.mjs";
 import { PUSHBACK_REBUTTAL_JONATHAN } from "./pushback-rebuttal.mjs";
 import { JONATHAN_DOCTOR_PHONE_KNOWLEDGE } from "./compliance-method-knowledge.mjs";
 import { stateComplianceFacts } from "./state-compliance-facts.mjs";
@@ -145,6 +146,8 @@ ${GOODBYE_RULE}
 ${LISTEN}
 
 ${CALM}
+
+${NONPROFIT_PHONE_PITCH}
 ${HOW_END}`;
 
 const REBECCA_SCRIPT = `${SCRIPT_START}
@@ -295,6 +298,8 @@ ${JENNA_GOODBYE}
 ${LISTEN}
 
 ${CALM}
+
+${NONPROFIT_PHONE_PITCH}
 ${HOW_END}`;
 
 const JENNA_SCRIPT = `${SCRIPT_START}
