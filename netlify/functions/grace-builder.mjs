@@ -18,6 +18,7 @@ import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
 import { checkPhone, checkEmail, contactNudge } from "../lib/contact-check.mjs";
 import { notifyMariskaOfHiccup } from "../lib/sentinell-watch.mjs";
 import { logActivity } from "../lib/activity-stats.mjs";
+import { GRACE_OWNER_MODE } from "../lib/grace-owner.mjs";
 import { GRACE_SYSTEM, GRACE_MESSAGE_CAP, GRACE_IP_DAILY_CAP, GRACE_STARTER_PRICE, cleanLang, limitText } from "../lib/grace-brain.mjs";
 
 const GRACE_PROVIDER = "deepseek"; // same provider Rosie DIY runs on until Tania says to flip it
@@ -239,14 +240,14 @@ export default async (req) => {
   session.messages = (session.messages || []).slice(-20);
   session.messages.push({ role: "user", content: message });
   if (isFirst) session.firstMessage = message;
-  try { await logVisitorMessage(analyticsStore(), "grace", message); } catch (e) {}
+  if (!founder) { try { await logVisitorMessage(analyticsStore(), "grace", message); } catch (e) {} }
 
   const data = await gatherData(message);
   const turnMessages = data ? session.messages.slice(0, -1).concat([{ role: "user", content: message + "\n\n" + data }]) : session.messages;
 
   let text;
   try {
-    const out = await askAI(GRACE_PROVIDER, GRACE_SYSTEM + "\nThe visitor's chosen language is: " + { en: "English", es: "Spanish", pt: "Brazilian Portuguese" }[lang] + " (still follow the language they actually write in).", turnMessages, 1200);
+    const out = await askAI(GRACE_PROVIDER, GRACE_SYSTEM + (founder ? "\n\n" + GRACE_OWNER_MODE : "") + "\nThe visitor's chosen language is: " + { en: "English", es: "Spanish", pt: "Brazilian Portuguese" }[lang] + " (still follow the language they actually write in).", turnMessages, 1200);
     text = (out && out.text || "").trim() || { en: "Sorry, I couldn't get that. Can you try again?", es: "Perdon, no lo entendi. Puede intentarlo de nuevo?", pt: "Desculpe, nao entendi. Pode tentar de novo?" }[lang];
     if (ipKey && ipRec) { ipRec.n += 1; try { await store.setJSON(ipKey, ipRec); } catch (e2) {} }
   } catch (e) {
