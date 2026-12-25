@@ -23,7 +23,7 @@ test("Starter Review is a flat $99, paid first on Stripe, never a percentage, wi
   assert.match(GRACE_SYSTEM, /flat \$99, one time, never a percentage/);
   assert.match(GRACE_SYSTEM, /paid first, by card on a secure Stripe page/);
   assert.match(GRACE_SYSTEM, /no refunds/); assert.match(GRACE_SYSTEM, /never offer or promise a refund/); assert.match(GRACE_SYSTEM, /never claim it is shared with nobody at all/);
-  assert.equal((GRACE_SYSTEM.match(/\$\d+/g) || []).filter((x) => x !== "$99" && x !== "$250").length, 0, "no other price anywhere in Grace's brain (the $250 is the IRS receipt threshold, a fact, not a price)");
+  assert.equal((GRACE_SYSTEM.match(/\$\d+/g) || []).filter((x) => x !== "$99" && x !== "$250" && x !== "$75").length, 0, "no other price anywhere in Grace's brain ($250 and $75 are IRS donor-disclosure thresholds, facts, not prices)");
 });
 
 test("the Stripe request is for exactly $99 one time and returns to Grace's page with the lead id", () => {

@@ -2,6 +2,7 @@ import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
+import { NONPROFIT_REG_STACK, NONPROFIT_WHY_MATTERS, NONPROFIT_BUILD_SPEC, NONPROFIT_CALL_BRIEF } from "./nonprofit-compliance-knowledge.mjs";
 import { COMPLIANCE_METHOD_BRIEF } from "./compliance-method-knowledge.mjs";
 import { DISPATCH_JOB_SEARCH_BRIEF } from "./job-search-knowledge.mjs";
 import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
@@ -2074,6 +2075,9 @@ AGENTS.claude.system += DEV_ENGINEERING_KNOWLEDGE;
 AGENTS.sentinel.system += DEV_ENGINEERING_KNOWLEDGE;
 // Tania, Dec 24 2026: the nonprofit-website audit (four pillars) for the three who check or fix sites (Grace has her own copy; Tania meant Grace, not Tatiana; Dispatch added at her request).
 for (const k of ["claude", "sentinel", "dispatch"]) AGENTS[k].system += "\n\n" + NONPROFIT_SITE_AUDIT + NONPROFIT_AUDIT_ASK;
+// Tania, Dec 24 2026: the full nonprofit-compliance know-how for the people who design and inspect sites; a short version for everyone who talks to nonprofits.
+for (const k of ["claude", "sentinel"]) AGENTS[k].system += "\n\n" + NONPROFIT_REG_STACK + "\n\n" + NONPROFIT_WHY_MATTERS + "\n\n" + NONPROFIT_BUILD_SPEC;
+for (const k of ["linda", "george", "rebecca", "jenna", "sebastien"]) if (AGENTS[k]) AGENTS[k].system += "\n\n" + NONPROFIT_CALL_BRIEF;
 // Tania, Dec 24 2026: Mitsouko (Rosie's twin) gets the picture-editing buttons and reference too.
 AGENTS.mitsouko.system += PHOTO_EDIT_REFERENCE + PHOTO_EDIT_TOOLS + MITSOUKO_PHOTO_NOTE;
 // Tania's small-business budget and credit course (Dec 24 2026): Clara keeps both plus a meeting role; Tatiana (team page) gets the credit method plus the grants-and-loans application role.
