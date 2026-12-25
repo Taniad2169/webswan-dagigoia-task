@@ -43,6 +43,13 @@
   #review[hidden] { display:none; }
   #leadOk { display:none; font-weight:600; color:#176b3a; margin-top:10px; }
   #leadErr { display:none; color:#b3261e; font-size:13.5px; margin-top:8px; }
+  /* Grace's answers are part of the paid service: no copy, no print, WebSwan swan watermark, blurred when the window loses focus.
+     (A browser can't stop a phone camera or the system screenshot -- this is a strong deterrent and the watermark marks any picture.) */
+  #logwrap { position:relative; }
+  #log, #log * { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  #gwm { position:absolute; inset:0; pointer-events:none; z-index:3; background:url(ws-watermark-tile.png) repeat; background-size:230px auto; border-radius:8px; }
+  #log.away { filter:blur(9px); }
+  @media print { #logwrap { display:none !important; } }
   .hp { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
   footer { font-size:12px; color:var(--muted); text-align:center; padding:6px 0 18px; }
 </style>
@@ -63,7 +70,7 @@
   </header>
 
   <div class="card">
-    <div id="log" aria-live="polite"></div>
+    <div id="logwrap"><div id="log" aria-live="polite" oncontextmenu="return false"></div><div id="gwm" aria-hidden="true"></div></div>
     <div class="row">
       <textarea id="box" rows="2" maxlength="2000"></textarea>
       <button class="go" id="send" type="button"></button>
@@ -149,6 +156,16 @@
   try { var saved = localStorage.getItem('grace_lang'); if (saved && T[saved]) lang = saved; sid = localStorage.getItem('grace_sid') || ''; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
   var log = $('log');
+  // No copying out of Grace's answers (see the note by #gwm in the styles). Typing in the question box still works normally.
+  ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) { $('logwrap').addEventListener(ev, function (e) { e.preventDefault(); }); });
+  document.addEventListener('keydown', function (e) {
+    var k = (e.key || '').toLowerCase();
+    if (e.key === 'PrintScreen') { try { navigator.clipboard.writeText(' '); } catch (x) {} log.classList.add('away'); setTimeout(function () { if (document.hasFocus()) log.classList.remove('away'); }, 1500); }
+    if ((e.ctrlKey || e.metaKey) && (k === 'p' || k === 's')) e.preventDefault();
+  });
+  window.addEventListener('blur', function () { log.classList.add('away'); });
+  window.addEventListener('focus', function () { log.classList.remove('away'); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) log.classList.add('away'); else log.classList.remove('away'); });
 
   function add(who, text) {
     var d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;

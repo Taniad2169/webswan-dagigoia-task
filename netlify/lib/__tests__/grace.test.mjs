@@ -112,3 +112,12 @@ test("the form makes them agree, shows the no-refund notice, and only a Continue
   assert.match(src, /b\.refundAck !== true/);
   assert.match(src, /b\.consent === true/);
 });
+
+test("Grace's public chat blocks copying and printing and carries the swan watermark", () => {
+  const html = fs.readFileSync(new URL("../../../diy-starter/grace.html", import.meta.url), "utf8");
+  assert.match(html, /id="gwm"/);
+  assert.match(html, /ws-watermark-tile\.png/);
+  assert.match(html, /'copy', 'cut', 'contextmenu'/);
+  assert.match(html, /@media print \{ #logwrap \{ display:none/);
+  assert.match(html, /user-select:none/);
+});
