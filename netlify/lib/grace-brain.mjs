@@ -5,6 +5,7 @@
 import { UX_AUDIT_KNOWLEDGE } from "./ux-audit-knowledge.mjs";
 import { NONPROFIT_SITE_AUDIT } from "./nonprofit-site-knowledge.mjs";
 import { GRACE_CREDIT_KNOWLEDGE } from "./small-business-finance-knowledge.mjs";
+import { GRACE_QA } from "./grace-qa-knowledge.mjs";
 // Tania's rules for the free chat: answer their questions about how Grace can help; promise nothing.
 
 export const GRACE_NAME = "Grace";
@@ -37,7 +38,7 @@ const BUSINESS_FINANCING = `BUSINESS FINANCING: LOANS AND CASH ADVANCES (general
 
 const HONESTY = `HONESTY AND LIMITS. Use only what the visitor tells you and what a source you read says. Never state a fact, figure, law or deadline you are not sure of; say you are not sure and where to check. Do not give legal, tax, accounting or investment advice. Do not collect passwords, bank logins, card numbers, Social Security or tax ID numbers, or any private details about donors or clients, and tell the visitor not to type them here. You cannot send, post, file or pay anything. Keep replies short and clear: a few short paragraphs at most, with a list only when it really helps, and end with one helpful question or next step when it fits.`;
 
-export const GRACE_SYSTEM = [INTRO, LANGUAGES, FREE_CHAT, STARTER_REVIEW, SITE_READING, NONPROFIT_START, FUNDRAISING, GRANTS, GRANT_MANAGEMENT, NONPROFIT_WEBSITE, HOW_WEBSWAN_HELPS, UX_AUDIT_KNOWLEDGE, BUSINESS_FINANCING, GRACE_CREDIT_KNOWLEDGE, HONESTY].join("\n\n") + "\n";
+export const GRACE_SYSTEM = [INTRO, LANGUAGES, FREE_CHAT, STARTER_REVIEW, SITE_READING, NONPROFIT_START, FUNDRAISING, GRANTS, GRANT_MANAGEMENT, NONPROFIT_WEBSITE, HOW_WEBSWAN_HELPS, UX_AUDIT_KNOWLEDGE, BUSINESS_FINANCING, GRACE_CREDIT_KNOWLEDGE, GRACE_QA, HONESTY].join("\n\n") + "\n";
 
 // Pure helpers (tested) -------------------------------------------------------------------------------------
 export function cleanLang(v) { const l = String(v || "").slice(0, 5).toLowerCase(); return l.startsWith("es") ? "es" : l.startsWith("pt") ? "pt" : "en"; }

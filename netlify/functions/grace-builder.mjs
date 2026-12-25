@@ -43,10 +43,12 @@ export async function gatherData(message, deps = { readPage, researchWeb }) {
       return `<<FETCH FAILED>>\nCould not read ${m[0]}: ${String((e && e.message) || e).slice(0, 160)}\n<<END>>`;
     }
   }
-  if (/\b(grant|grants|subvenci|bolsa de|edital|financi|funding)\b.*\b(search|find|look|busca|encontr|pesquis)/i.test(message) || /\b(search|find|look up|busca|pesquis)/i.test(message)) {
+  // Tania, Dec 24 2026: she checks a source before answering anything that can change (a program, deadline, rate, fee, 501(c)(3) status).
+  const FACT_Q = /\b(ein|501\s?\(?c\)?\s?\(?3\)?|irs|tax[- ]exempt|form 990|1023|sba|grants?\.gov|grants?|loans?|line of credit|cash advance|mca|paydex|d-?u-?n-?s|business credit|credit score|deadline|interest rate|apr|eligib|subvenci|prestamo|empr[eé]stimo|cr[eé]dito|edital)\b/i;
+  if (FACT_Q.test(message) || /\b(grant|grants|subvenci|bolsa de|edital|financi|funding)\b.*\b(search|find|look|busca|encontr|pesquis)/i.test(message) || /\b(search|find|look up|busca|pesquis)/i.test(message)) {
     try {
       const r = await deps.researchWeb(message);
-      return r ? `<<SEARCH DATA (real, just fetched; confirm every grant on the funder's own page)>>\n${r.slice(0, 6000)}\n<<END DATA>>` : "";
+      return r ? `<<SEARCH DATA (real, just fetched; confirm every grant, rate, deadline and 501(c)(3) status on the official page, and say where it came from)>>\n${r.slice(0, 6000)}\n<<END DATA>>` : "";
     } catch (e) { return ""; }
   }
   return "";
