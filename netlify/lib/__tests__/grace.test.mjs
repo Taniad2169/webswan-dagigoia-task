@@ -72,9 +72,12 @@ test("Grace's page is private: noindex, and not linked from the DIY home page or
   const page = fs.readFileSync(new URL("../../../diy-starter/grace.html", import.meta.url), "utf8");
   assert.match(page, /<meta name="robots" content="noindex, nofollow/);
   assert.doesNotMatch(page, /<link rel="canonical"/);
-  for (const f of ["diy-starter/index.html", "team/index.html", "voice-studio/index.html"]) {
-    assert.doesNotMatch(fs.readFileSync(new URL("../../../" + f, import.meta.url), "utf8"), /grace\.html/, f + " must not link to Grace's private page");
+  for (const f of ["diy-starter/index.html", "voice-studio/index.html"]) {
+    assert.doesNotMatch(fs.readFileSync(new URL("../../../" + f, import.meta.url), "utf8"), /grace\.html/, f + " must not link to Grace's page");
   }
+  // The signed-in AI Office may link to Tania's OWN owner-only workspace (team/grace.html, Dec 24 2026), never to the public DIY page.
+  const office = fs.readFileSync(new URL("../../../team/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(office, /diy-starter\/grace\.html/, "the AI Office must not link to the public Grace page");
 });
 
 test("Dispatch's visit numbers include Grace", () => {
