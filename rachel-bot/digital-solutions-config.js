@@ -60,9 +60,9 @@
 /* Rachel offers an appointment with Tania, then a short form that emails Tania (Formspree). */
 if (window.RACHEL_CONFIG) window.RACHEL_CONFIG.booking = { endpoint: 'https://formspree.io/f/xgoajlpg', brand: 'WebSwan Digital Solutions', after: 3 };
 
-/* "Take me there" announcement banner -- the NEW $799 full-audit banner, Nov 20 (Tania's call).
+/* "Take me there" announcement banner -- the $399 full-audit banner (was $799 until Dec 26 2026), Nov 20 (Tania's call).
    Opens the form page, not a direct call. Same visual treatment as the thewebswan.com banner. */
-window.WS_PROMO = {"text": "Do you know what's under the hood of your website that could create lawsuit and penalty? If you want a full audit, $799.", "link": "https://taniad2169.github.io/webswan-dagigoia-task/take-me-there/full-audit/", "cta": "Take me there"};
+window.WS_PROMO = {"text": "Do you know what's under the hood of your website that could create lawsuit and penalty? If you want a full audit, $399.", "link": "https://taniad2169.github.io/webswan-dagigoia-task/take-me-there/full-audit/", "cta": "Take me there"};
 (function () { var s = document.createElement('script'); s.src = 'https://taniad2169.github.io/webswan-dagigoia-task/rachel-bot/promo-banner.js'; s.defer = true; document.head.appendChild(s); })();
 
 /* Swan Video: Tania's video bubble on this site (rachel-bot.js loads it). */

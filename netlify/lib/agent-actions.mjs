@@ -5,6 +5,7 @@
 //    Drafts are sent only when Tania's own message tells Eva to send that email; otherwise Tania reviews and sends. Trash keeps emails 30 days; nothing is deleted forever.
 //  - Tania, Nov 14: ANY agent can schedule a task (its own, or shared with a teammate like Tatiana + Jenna) to start
 //    automatically at a day/hour she gives, even if nobody is there: ((SCHEDULE: ...)). See scheduleAssignment() below.
+import { brandedEmailHtml, emailKind } from "./email-layout.mjs";
 import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
 import { crmAdd, parseLeadInfo, defaultCrmStore } from "./cold-crm.mjs";
 import { COLD_DAILY_LIMIT, COLD_CAP_SENDERS, COLD_NOTIFY_SENDERS, coldDecide, coldRecord, coldLeft, defaultColdStore, defaultTellMariska } from "./cold-email.mjs";
@@ -166,7 +167,8 @@ export async function runActions(agent, text, ctx) {
             const d = coldDecide(coldState, to);
             if (!d.ok) { done.push("⚠️ No draft saved to **" + to + "**: " + d.reason); continue; }
           }
-          const r = await scriptCall({ action: "draft", to, subject, text: body, html, fromName: "Tania | WebSwan" });
+          // Dec 26 2026: Tatiana's campaigns and Dispatch/Kobe outreach get the WebSwan layout; drafts Tania asks Eva for herself stay plain.
+          const r = await scriptCall({ action: "draft", to, subject, text: body, html: COLD_NOTIFY_SENDERS.includes(from) ? brandedEmailHtml(html, { kind: emailKind(subject + " " + body) }) : html, fromName: "Tania | WebSwan" });
           done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\" (draft " + (r.draftId || "id n/a") + "). Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
           if (r && r.ok) {
             let note = "";

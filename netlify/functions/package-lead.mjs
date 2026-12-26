@@ -2,7 +2,7 @@
 // WebSwan Media Network and WebSwan Digital Solutions.
 //   kind "websitePackage" -> the $899-to-start / $499mo Managed Website Program (banner now lives
 //     on WebSwan Media Network, not thewebswan.com)
-//   kind "fullAudit" -> the $799 full compliance/security audit (WebSwan Digital Solutions)
+//   kind "fullAudit" -> the $399 full compliance/security audit (WebSwan Digital Solutions)
 // Saves the lead, emails Tania, and queues it for WorkPilot pickup (mirrors sentinel-builder.mjs's
 // lead queue -- separate store/queue, no shared code path with Sebastien's or Sentinel's queues).
 import crypto from "node:crypto";
@@ -18,7 +18,7 @@ const pkgStore = () => getStore({ name: "package-leads", consistency: "strong" }
 
 const PACKAGES = {
   websitePackage: { label: "Managed Website Program ($899 to start + $499/mo)", from: "WebSwan Media Network" },
-  fullAudit: { label: "Full Compliance & Security Audit ($799)", from: "WebSwan Digital Solutions" },
+  fullAudit: { label: "Full Compliance & Security Audit ($399)", from: "WebSwan Digital Solutions" },
   sentinell: { label: "Sentinel DIY website ($698 to build + $199/mo)", from: "thewebswan.com" }
 };
 

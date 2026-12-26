@@ -6,10 +6,10 @@ import { sentinelAmount, validAudit, AUDIT_PRICES, makeSentinelPayLink, profileF
 const src = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
 
 test("price table lives on the server: design, +compliance, +audit tiers, never a model-chosen amount", () => {
-  assert.equal(AUDIT_PRICES.compliance, 799); assert.equal(AUDIT_PRICES.full, 1099);
+  assert.equal(AUDIT_PRICES.compliance, 399); assert.equal(AUDIT_PRICES.full, 1099);
   assert.equal(sentinelAmount(false, "").dollars, 698);
   assert.equal(sentinelAmount(true, "").dollars, 1097);            // unchanged from before
-  assert.equal(sentinelAmount(false, "compliance").dollars, 1497);
+  assert.equal(sentinelAmount(false, "compliance").dollars, 1097);
   assert.equal(sentinelAmount(false, "full").dollars, 1797);
   assert.equal(sentinelAmount(true, "full").dollars, 2196);
   assert.equal(sentinelAmount(false, "9999").dollars, 698);         // junk from the model is ignored
@@ -48,7 +48,7 @@ test("business lookup needs a server key; without one it returns no Google data,
 test("prompt: how-it-works + laptop tip, profile use, audit offer with the two exact tiers, and the payment wording", () => {
   assert.match(src, /laptop or desktop computer, not a tablet or cell phone/);
   assert.match(src, /compliment their reviews and rating/);
-  assert.match(src, /Full Compliance Report \(\$799\)/);
+  assert.match(src, /Full Compliance Report \(\$399\)/);
   assert.match(src, /Full Compliance \+ Website Analysis Report \(\$1,099/);
   assert.match(src, /NEVER describe it as a "tech issue"/);
   assert.match(src, /delivered only after payment clears, never in this chat/);

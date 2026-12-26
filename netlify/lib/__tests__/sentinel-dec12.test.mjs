@@ -19,10 +19,10 @@ const NOW = Date.parse("2026-12-12T21:30:00Z");
 test("a bundle is added onto the single Stripe payment, never charged separately", () => {
   assert.equal(sentinelAmount(false, "").dollars, 698, "page alone");
   assert.equal(sentinelAmount(true, "").dollars, 698 + 399, "page + compliance add-on");
-  assert.equal(sentinelAmount(false, "compliance").dollars, 698 + 799, "page + Full Compliance Report");
+  assert.equal(sentinelAmount(false, "compliance").dollars, 698 + 399, "page + Full Compliance Report ($399 from Dec 26 2026)");
   assert.equal(sentinelAmount(false, "full").dollars, 698 + 1099, "page + Compliance + Website Analysis");
   assert.equal(sentinelAmount(true, "full").dollars, 698 + 399 + 1099, "everything, one payment");
-  assert.equal(AUDIT_PRICES.compliance, 799);
+  assert.equal(AUDIT_PRICES.compliance, 399);
   assert.equal(AUDIT_PRICES.full, 1099);
   // Cents must match the dollars exactly -- a mismatch here overcharges or undercharges a real customer.
   for (const [c, a] of [[false, ""], [true, ""], [false, "compliance"], [true, "full"]]) {

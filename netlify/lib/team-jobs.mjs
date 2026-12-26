@@ -3,6 +3,7 @@
 // and the 3-day "time to call" reminders after an audit email.
 import { getStore } from "@netlify/blobs";
 import { IMAGE_MODELS } from "./photo-edit.mjs";
+import { brandedEmailHtml, emailKind } from "./email-layout.mjs";
 import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote, queueSebastienAction } from "./team.mjs";
 import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
@@ -850,7 +851,7 @@ async function evaQueue() {
         const subject = String(pkg.subject || "Your website audit report").slice(0, 200), body = String(pkg.body || "").trim();
         if (!body) throw new Error("Sebastien and Jonathan's content came out empty");
         const html = body.split(/\n{2,}/).map((p) => "<p>" + mdLinksToHtml(p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")) + "</p>").join("");
-        const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: mdLinksToText(body), html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
+        const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: mdLinksToText(body), html: brandedEmailHtml(html, { kind: emailKind(subject + " " + body), state: pkg.state }), pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
         if (!r || !r.ok) throw new Error((r && r.error) || "Gmail gave no confirmation");
         Object.assign(it, { status: "done", subject, draftId: r.draftId || "", doneAt: new Date().toISOString(), error: "" });
         const fu = (await st.get("followups", { type: "json" })) || [];
@@ -902,7 +903,7 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const subject = String(j.subject || pkg.subject || "Your website audit report").slice(0, 200), body = String(j.body || pkg.body || "").slice(0, 30000).trim();
       if (!body) throw new Error("the email came out empty");
       const html = body.split(/\n{2,}/).map((p) => "<p>" + mdLinksToHtml(p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")) + "</p>").join("");
-      const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: mdLinksToText(body), html, pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
+      const r = await scriptCallBiz({ action: "draft", to: pkg.to, subject, text: mdLinksToText(body), html: brandedEmailHtml(html, { kind: emailKind(subject + " " + body), state: pkg.state }), pdfBase64: pdf, filename: String(pkg.filename || "Website-Audit-Report.pdf").slice(0, 120), fromName: "Tania | WebSwan Digital Solutions" });
       if (!r || !r.ok) throw new Error((r && r.error) || "Gmail gave no confirmation");
       // Tania, Nov 16: "she's supposed to send an email and be able to book it in my calendar as well" -- Eva's queue only
       // ever drafted the email; it never booked. Now, when Tania's notes give a day and time, Eva books it on her Google

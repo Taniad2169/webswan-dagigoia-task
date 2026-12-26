@@ -1,5 +1,6 @@
 // WebSwan AI Office API (owner only): chat with Eva, Tatiana, Jonathan and Rachel's desk,
 // Jonathan's website legal review, Eva's Gmail drafts (with the audit PDF attached) and briefings on demand.
+import { brandedEmailHtml, emailKind } from "../lib/email-layout.mjs";
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, verifyOwner, ALLOWED_ORIGINS, OWNERS } from "../lib/auth.mjs";
@@ -1432,6 +1433,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       }
       const pdf = b.pdfBase64 ? String(b.pdfBase64).replace(/^data:[^,]+,/, "") : "";
       if (pdf.length > 9_000_000) return reply(413, { error: "The PDF is too large to attach." }, origin);
+      html = brandedEmailHtml(html, { kind: emailKind(subject + " " + text), state: clean(b.state, 40) }); // Dec 26 2026: the WebSwan layout
       const r = await scriptCallBiz({ action: "draft", to, subject, text, html, pdfBase64: pdf, filename: clean(b.filename || "Website-Audit-Report.pdf", 120), fromName: "Tania | WebSwan Digital Solutions" });
       if (!r || !r.ok || !r.draftId) return reply(502, { error: "Gmail didn't save the draft: " + ((r && r.error) || "no draft ID came back") }, origin);
       await addMessages("eva", [{ role: "agent", text: `## ✉️ Draft ready in Gmail\n**To:** ${to}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + clean(b.filename || "Website-Audit-Report.pdf", 120) : ""}\n\n${text}\n\n*Open Gmail → Drafts to review and send.*` }]);

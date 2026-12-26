@@ -403,7 +403,7 @@
     <!-- STEP 2 (paying path only): pick the tier, see what's included + price -->
     <div class="cc-step" id="cc-step-2" hidden>
       <p class="cc-step-label">What do you want us to do?</p>
-      <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="full"><div><b>Full Compliance Report -- $799</b><p>Every finding on your site, explained plainly: ADA accessibility gaps, cookie/privacy consent, HIPAA flags, bar-rule flags where they apply -- and exactly why each one needs fixing.</p></div></label>
+      <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="full"><div><b>Full Compliance Report -- $399</b><p>Every finding on your site, explained plainly: ADA accessibility gaps, cookie/privacy consent, HIPAA flags, bar-rule flags where they apply -- and exactly why each one needs fixing.</p></div></label>
       <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="install"><div><b>Install Only -- $599</b><p>Skip the report -- we just add the ADA + cookie banners directly onto your existing site.</p></div></label>
       <label class="cc-tier-card"><input type="radio" name="cc-ptier" value="bundle"><div><b>Full Report + Install -- $1,099</b><p>Both -- the full findings AND we install the fix for you. Our most popular option.</p></div></label>
       <button type="button" class="cc-go" id="cc-step2-next">Yes, Continue</button>
@@ -422,10 +422,10 @@
     <div class="cc-step" id="cc-step-4" hidden>
       <div class="cc-tier-card cc-upsell-card">
         <b>Want to know why you're not ranking organically?</b>
-        <p>Our Full Website Analysis looks under the hood -- broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the SEO basics (title, meta description, headings, structured data) -- the exact things search engines check before deciding whether to show your site at all. <b>$1,099</b> &mdash; and if you ever decide to rebuild your site with WebSwan, $500 of that becomes credit toward the build.</p>
+        <p>Our Full Website Analysis looks under the hood -- broken links, your SSL certificate status, page speed, security headers, mobile responsiveness, and the SEO basics (title, meta description, headings, structured data) -- the exact things search engines check before deciding whether to show your site at all. <b>$799</b> (only $700 more with the Full Compliance Report, $1,099 for both) &mdash; and if you ever decide to rebuild your site with WebSwan, $500 of that becomes credit toward the build.</p>
       </div>
       <div class="cc-choice-row">
-        <button type="button" class="cc-go" id="cc-analysis-yes">Yes, add it -- $1,099</button>
+        <button type="button" class="cc-go" id="cc-analysis-yes">Yes, add it -- $799</button>
         <button type="button" class="cc-skip" id="cc-analysis-no">No thanks</button>
       </div>
     </div>
@@ -1078,9 +1078,11 @@
   const $ = (id) => document.getElementById(id);
   const statusEl = $('cc-status'), resultEl = $('cc-result');
   const API = 'https://webswan-billing.netlify.app/.netlify/functions/compliance-check';
-  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($799)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($1,099)', addon399: 'ADA + Cookie Compliance Add-On ($399)' };
-  const TIER_PRICE = { free: 0, full: 79900, install: 59900, bundle: 109900 };
-  const ANALYSIS_PRICE = 109900;
+  const TIER_LABEL = { free: 'Quick Test', full: 'Full Compliance Report ($399)', install: 'Install Only ($599)', bundle: 'Full Report + Install ($1,099)', analysis: 'Full Website Analysis ($799)', addon399: 'ADA + Cookie Compliance Add-On ($399)' };
+  const TIER_PRICE = { free: 0, full: 39900, install: 59900, bundle: 109900 };
+  const ANALYSIS_PRICE = 79900;
+  // Tania, Dec 26 2026: audit $399 + analysis $799, the two together $1,099 -- so with a tier that includes the full report the analysis is $700 (same rule as compliance-check.mjs).
+  const analysisFor = (tier) => (tier === 'full' || tier === 'bundle') ? 70000 : ANALYSIS_PRICE;
   let pollTimer = null;
 
   // ---- guided step state ----
@@ -1135,9 +1137,9 @@
     if (!state.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
       showStep('s3'); $('cc-email-row').hidden = false; $('cc-step3-label').textContent = "This adds a cost, so we'll need your email for the receipt -- what's your email?"; return;
     }
-    const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? ANALYSIS_PRICE : 0);
+    const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? analysisFor(state.tier) : 0);
     let sum = '<p><b>' + (TIER_LABEL[state.tier] || state.tier) + '</b></p>';
-    if (state.addAnalysis) sum += '<p><b>+ Full Website Analysis ($1,099)</b> -- why you\'re not ranking organically</p>';
+    if (state.addAnalysis) sum += '<p><b>+ Full Website Analysis ($' + (analysisFor(state.tier) / 100).toLocaleString() + ')</b> -- why you\'re not ranking organically</p>';
     sum += '<p class="cc-sum-total">Total: $' + (total / 100).toFixed(0) + '</p>';
     $('cc-summary').innerHTML = sum;
     showStep('s5');
@@ -1256,7 +1258,7 @@
   // rather than a full "report" -- nothing was bought yet.
   function renderFreePreview(report) {
     let html = '<div class="cc-scores">' + meter('ADA score', report.scores.ada) + meter('Cookie score', report.scores.cookie) + '</div>';
-    html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($799)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
+    html += '<div class="cc-upsell">That\'s your quick score. A <b>Full Report ($399)</b> shows every finding -- ADA, cookie/privacy, HIPAA and bar-rule flags where they apply -- and exactly why each one needs fixing. Prefer we just install the fix for you? <b>Install Only is $599</b>, or get both for <b>$1,099</b>.</div>';
     resultEl.innerHTML = html;
     resultEl.hidden = false;
   }
@@ -1305,7 +1307,7 @@
         statusEl.textContent = '';
         renderFreePreview(d.report);
       } else {
-        const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? ANALYSIS_PRICE : 0);
+        const total = (TIER_PRICE[state.tier] || 0) + (state.addAnalysis ? analysisFor(state.tier) : 0);
         statusEl.textContent = 'Your scan is done -- complete payment below to unlock your report.';
         resultEl.innerHTML = '<div class="cc-pay"><a href="' + d.payLink.url + '" target="_blank" rel="noopener">Pay $' + (total / 100).toFixed(0) + ' to Continue</a></div>';
         resultEl.hidden = false;

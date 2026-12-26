@@ -1,10 +1,10 @@
 // Sentinel DIY -- public self-serve compliance-check product (Tania, Nov 28, 2026).
 // A prospect types their own URL and picks a tier:
 //   free   -- instant, no payment: ADA score + Cookie/privacy score only, no detail.
-//   full   -- $799: unlocks every finding (ADA, cookie/privacy, HIPAA flag, bar-rule flag, why-to-fix).
+//   full   -- $399: unlocks every finding (ADA, cookie/privacy, HIPAA flag, bar-rule flag, why-to-fix).
 //   install-- $599: no report, WebSwan installs the ADA + cookie-consent banners on their existing site.
 //   bundle -- $1,099: full report AND WebSwan installs the fix (one combined price).
-//   analysis-- $1,099: full WEBSITE analysis -- broken links, SSL certificate, speed, security,
+//   analysis-- $799 ($700 on top of the full report, so both = $1,099): full WEBSITE analysis -- broken links, SSL certificate, speed, security,
 //              responsiveness, SEO (title/meta/H1/H2/schema) -- "why they are not ranking organically."
 //              Separate product from the compliance tiers above; Tania, Nov 28, 2026.
 // Runs the SAME real, no-network-call analyzer that powers the owner-only Technical Audit Lab
@@ -37,15 +37,18 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 // Stripe link always agree. Prices are Tania's own, Nov 28, 2026.
 const TIERS = {
   free:     { label: "Quick Test (ADA + Cookie score)",      cents: 0,      full: false, kind: "compliance" },
-  full:     { label: "Full Compliance Report",                cents: 79900,  full: true,  kind: "compliance" },
+  full:     { label: "Full Compliance Report",                cents: 39900,  full: true,  kind: "compliance" },
   install:  { label: "Install Only (ADA + cookie banners)",   cents: 59900,  full: false, kind: "compliance" },
   bundle:   { label: "Full Report + Install",                  cents: 109900, full: true,  kind: "compliance" },
-  analysis: { label: "Full Website Analysis",                  cents: 109900, full: true,  kind: "analysis" },
+  analysis: { label: "Full Website Analysis",                  cents: 79900, full: true,  kind: "analysis" },
   // Not a scan product -- for a prospect who's ALSO buying a new WebSwan landing page (Sentinel's
   // own $698 build) and wants ADA + cookie compliance added to that build for one flat extra fee.
   // No URL check runs for this tier; picking it just pops the $399 payment link directly.
   addon399: { label: "Add ADA + Cookie Compliance to My New Page",  cents: 39900,  full: false, kind: "addon" }
 };
+// Tania, Dec 26 2026 (her Stripe prices): audit $399, web analysis $799, the two together $1,099. So when the analysis is added
+// to a tier that already includes the full report, the analysis portion is $700, keeping the bundle at exactly $1,099.
+const analysisAddCents = (tierKey) => (tierKey === "full" || tierKey === "bundle") ? 70000 : TIERS.analysis.cents;
 
 // -- SSRF-safe fetch, same safety rules as audit-site.mjs (owner tool), since this one is public and
 // the URL comes straight from an anonymous visitor -- no private/internal address can ever be scanned.
@@ -176,7 +179,7 @@ async function makePayLink(tierKey, url, email, sessionId, addAnalysis) {
   // Website Analysis add-on -- one single payment link, two Stripe line items, summed by Stripe
   // itself at checkout, so they pay for both in one go rather than two separate purchases.
   const combo = !!addAnalysis && tierKey !== "analysis";
-  const totalCents = tier.cents + (combo ? TIERS.analysis.cents : 0);
+  const totalCents = tier.cents + (combo ? analysisAddCents(tierKey) : 0);
   const meta = { source: "Sentinel DIY Compliance Check", sessionId, tier: tierKey, addAnalysis: combo ? "true" : "false", siteUrl: clean(url, 200) };
   const m = (prefix) => Object.fromEntries(Object.entries(meta).map(([k, v]) => [prefix + "[" + k + "]", v]));
   const price = await stripePost("prices", {
@@ -187,7 +190,7 @@ async function makePayLink(tierKey, url, email, sessionId, addAnalysis) {
   const lineItems = { "line_items[0][price]": price.id, "line_items[0][quantity]": "1" };
   if (combo) {
     const analysisPrice = await stripePost("prices", {
-      currency: "usd", unit_amount: String(TIERS.analysis.cents),
+      currency: "usd", unit_amount: String(analysisAddCents(tierKey)),
       "product_data[name]": "Sentinel DIY -- Full Website Analysis (" + clean(url, 80) + ")",
       ...m("metadata")
     });
@@ -320,7 +323,7 @@ export default async (req, context) => {
     // free) -- "analysis" and "addon399" already have their own dedicated price, so it never
     // double-charges either of those.
     const addAnalysis = !!body.addAnalysis && tierKey !== "analysis" && tierKey !== "addon399";
-    const totalCents = tier.cents + (addAnalysis ? TIERS.analysis.cents : 0);
+    const totalCents = tier.cents + (addAnalysis ? analysisAddCents(tierKey) : 0);
     // Paid tiers need an email up front (Stripe invoice + so Tania can follow up); the free tier
     // doesn't collect anything, unless the Website Analysis add-on made this a paid purchase too.
     if (totalCents > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400, { error: "An email address is needed for a paid report." }, origin);
