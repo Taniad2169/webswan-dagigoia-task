@@ -31,9 +31,36 @@ test("a lead is flagged only after its stage limit, urgent after the urgent limi
   assert.equal(f[0].severity, "urgent", "urgent first");
 });
 
-test("finished stages are never flagged: grey-check (draft pushed) and charcoal-gray (could not book)", () => {
+test("the end of the line is never flagged (charcoal-gray, new, empty); grey-check is Rebecca's stage now (Dec 25 2026)", () => {
   const f = findStuckLeads([lead("d", "gray-check", 500), lead("e", "charcoal-gray", 500), lead("g", "new", 500), lead("h", "", 500)], NOW);
-  assert.equal(f.length, 0);
+  assert.deepEqual(f.map((x) => x.leadId), ["d"]);
+  assert.equal(f[0].owner, "Rebecca");
+});
+
+test("Rebecca's follow-ups: gave up after 3 tries, waiting on Tania's review or OK, and nothing for a healthy one", async () => {
+  const { findFollowupProblems } = await import("../workpilot-watch.mjs");
+  const f = findFollowupProblems([
+    { id: "1", status: "scheduled", business: "A Dental", autoTries: 3, autoNote: "auto-dial: Already called by jenna" },
+    { id: "2", status: "scheduled", business: "B Law", autoTries: 1, autoNote: "auto-dial: NEEDS REVIEW: industry missing" },
+    { id: "3", status: "scheduled", business: "C Chiro", approved: false },
+    { id: "4", status: "scheduled", business: "D Fine", approved: true, autoTries: 0 },
+    { id: "5", status: "called", business: "E Done", autoTries: 3 },
+  ]);
+  assert.deepEqual(f.map((x) => x.key), ["rebecca:1", "rebecca:2", "rebecca-ok:3"]);
+  assert.equal(f[0].severity, "urgent");
+});
+
+test("quiet until Jan 9 2027 (Pacific): nothing is reported and nothing is remembered, then everything still stuck is reported", async () => {
+  const { isQuiet } = await import("../workpilot-watch.mjs");
+  assert.equal(isQuiet(Date.parse("2027-01-08T20:00:00Z")), true);
+  assert.equal(isQuiet(Date.parse("2027-01-09T09:00:00Z")), false);
+  const posts = [], state = { v: null };
+  const deps = (now) => ({ now: () => now, fetchLeads: async () => [lead("x", "light-gray", 900)], getSyncStatus: async () => null,
+    getState: async () => state.v, setState: async (v) => { state.v = v; }, post: async (a, m) => posts.push(a) });
+  const q = await runWorkflowWatch(deps(Date.parse("2027-01-05T20:00:00Z")));
+  assert.equal(q.quiet, true); assert.equal(posts.length, 0); assert.equal(state.v, null);
+  const r = await runWorkflowWatch(deps(Date.parse("2027-01-09T18:00:00Z")));
+  assert.equal(r.reported, 1); assert.ok(posts.includes("mariska"));
 });
 
 test("the stages match the real workflow vocabulary", async () => {
@@ -70,7 +97,7 @@ test("the report names the lead, the stage, how long, and who owns it, and says 
 
 test("runner: posts to ClaudieBoo, Mariska and Sentinel, writes state, and stays quiet the second time", async () => {
   const posts = []; let state = null;
-  const deps = { now: () => NOW,
+  const deps = { now: () => NOW, quietUntil: "2000-01-01",
     fetchLeads: async () => [lead("s1", "lavender", 50)], getSyncStatus: async () => ({ at: ago(0.1), ok: true, errors: 0 }),
     getState: async () => state, setState: async (v) => { state = v; }, post: async (a, m) => { posts.push([a, m]); } };
   const r1 = await runWorkflowWatch(deps);
@@ -84,14 +111,14 @@ test("runner: posts to ClaudieBoo, Mariska and Sentinel, writes state, and stays
 
 test("runner: a healthy workflow posts nothing at all", async () => {
   const posts = [];
-  const r = await runWorkflowWatch({ now: () => NOW, fetchLeads: async () => [lead("ok", "lavender", 2)], getSyncStatus: async () => ({ at: ago(0.1), ok: true, errors: 0 }),
+  const r = await runWorkflowWatch({ now: () => NOW, quietUntil: "2000-01-01", fetchLeads: async () => [lead("ok", "lavender", 2)], getSyncStatus: async () => ({ at: ago(0.1), ok: true, errors: 0 }),
     getState: async () => null, setState: async () => {}, post: async (a, m) => posts.push([a, m]) });
   assert.equal(r.reported, 0); assert.equal(posts.length, 0);
 });
 
 test("runner: if WorkPilot's database cannot be read, that itself is reported (not silently skipped)", async () => {
   const posts = [];
-  const r = await runWorkflowWatch({ now: () => NOW, fetchLeads: async () => { throw new Error("WorkPilot database 403"); }, getSyncStatus: async () => null,
+  const r = await runWorkflowWatch({ now: () => NOW, quietUntil: "2000-01-01", fetchLeads: async () => { throw new Error("WorkPilot database 403"); }, getSyncStatus: async () => null,
     getState: async () => null, setState: async () => {}, post: async (a, m) => posts.push([a, m]) });
   assert.equal(r.reported, 1); assert.match(posts[0][1].text, /could not read WorkPilot/);
 });

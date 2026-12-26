@@ -1514,6 +1514,10 @@ Pick the ONE finding here that would actually make this specific practice sit up
       // don't want one by one notification the full task all prospect" -- no per-lead ping to Mariska any
       // more, here or when Sebastien finishes one. See lavenderQueue() in team-jobs.mjs for the one notification
       // this now produces: a single "I'm done with everything you sent me" message once his whole queue clears.
+      // Tania, Dec 25 2026: "I need ClaudieBoo to get a notification as soon as I make the first push to Sebastien." This goes to
+      // ClaudieBoo's own chat only (not Mariska, per the Dec 6 rule above). He follows the lead to the end (workpilot-watch.mjs) and
+      // tells Mariska only where it gets stuck.
+      try { await addMessages("claude", [{ role: "agent", kind: "watch", text: "🟣 Tracking started: **" + (clean(L.practice, 120) || id) + "** went to Sebastien (lavender). I'll follow it through Sebastien -> Eva -> Tania (send + Done) -> Rebecca -> Jonathan -> Tania, and tell Mariska if it gets stuck anywhere." }]); } catch (e) {}
       return reply(200, { ok: true, queued: id, started }, origin);
     }
     // Tania's Done click on a grey lead she actually sent: Sebastien already wrote Rachel's script at the

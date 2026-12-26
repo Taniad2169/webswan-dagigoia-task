@@ -57,6 +57,7 @@ export default async () => {
       const w = await runWorkflowWatch({
         fetchLeads: () => fetchStatusLeads(),
         getSyncStatus: () => getStore({ name: "voice-studio", consistency: "strong" }).get("wp-sync-status", { type: "json" }),
+        getFollowups: () => getStore({ name: "voice-studio", consistency: "strong" }).get("rachel-followups", { type: "json" }), // Dec 25 2026: Rebecca's step
         getState: () => st.get("wp-watch-state", { type: "json" }),
         setState: (v) => st.setJSON("wp-watch-state", v),
         post: (agent, msg) => addMessages(agent, [msg]),
