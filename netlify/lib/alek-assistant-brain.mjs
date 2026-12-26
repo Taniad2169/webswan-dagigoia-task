@@ -1,3 +1,4 @@
+import { AI_VISUAL_TOOLS_PERSONAL, CODEPEN_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
 
 // Tania, Dec 2026: "create a duplicate of Dispatch ... for my son Aleksander ... remove the WebSwan/WorkPilot prompt: he just needs to keep the job search,
@@ -137,4 +138,5 @@ Be honest about the limits: apart from the slideshow video above, the app cannot
 
 ANY OTHER SEARCH
 For anything else he sends you to find or compare (a product, a school, a program, an apartment, a service, a fact), ask what he is trying to decide, search live, compare the real options side by side with price, the catch and the link, say which sources you trusted and why, and tell him what you could not confirm.
+` + AI_VISUAL_TOOLS_PERSONAL + CODEPEN_KNOWLEDGE + `
 `;

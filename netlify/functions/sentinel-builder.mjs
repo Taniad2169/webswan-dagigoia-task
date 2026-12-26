@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { askAI } from "../lib/team.mjs";
+import { AI_VISUAL_TOOLS_SHORT } from "../lib/ai-visual-tools-knowledge.mjs"; // Dec 25 2026
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 
@@ -607,7 +608,7 @@ export default async (req, context) => {
   const bizProfile = session.bizLookup && session.bizLookup.key === bizKey ? profileForPrompt(session.bizLookup.data) : "";
   const complianceOnFile = session.complianceAddon && session.complianceAddon.chosen ? "yes" : (session.complianceWaiver && session.complianceWaiver.agreed ? "no" : "unknown");
   let aiText;
-  try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang, siteReview, complianceOnFile, bizProfile), history, 600); aiText = r.text || ""; }
+  try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang, siteReview, complianceOnFile, bizProfile) + AI_VISUAL_TOOLS_SHORT, history, 600); aiText = r.text || ""; }
   catch (e) { console.log("Sentinel AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); await notifyMariskaOfHiccup("sentinell", "Sentinel DIY", e && e.message); return reply(502, { error: "Sentinel couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);

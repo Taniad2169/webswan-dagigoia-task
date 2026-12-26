@@ -96,3 +96,14 @@ test("brain: picture and GIF cards, with honest limits", () => {
   assert.match(S, /banner \(a blinking banner/); assert.match(S, /lipsync/); assert.match(S, /not a realistic voice match/);
   assert.match(S, /cannot make video/); assert.match(S, /in time with its syllables/); assert.match(S, /up to about 35 words/);
 });
+
+test("Dec 25 2026: Midjourney, ComfyUI, Runway and Masters of AI reach ClaudieBoo, Jimmy, Dispatch, Sentinel, Aleksandra, Tatiana and Sentinel DIY", async () => {
+  const { AGENTS } = await import("../team.mjs");
+  for (const k of ["claude", "jimmy", "dispatch", "sentinel"]) assert.match(AGENTS[k].system, /AI VISUAL TOOLS: MIDJOURNEY, COMFYUI, RUNWAY/, k);
+  assert.match(ALEK_ASSISTANT_SYSTEM, /MASTERS OF AI \(mastersofai\.courses\)/); assert.match(ALEK_ASSISTANT_SYSTEM, /CODEPEN \(codepen\.io\)/);
+  for (const k of ["claude", "sentinel"]) assert.match(AGENTS[k].system, /CODEPEN \(codepen\.io\)/, k + " has CodePen");
+  const { TATIANA_SYSTEM } = await import("../tatiana-assistant-brain.mjs");
+  assert.match(TATIANA_SYSTEM, /COMFYUI \/ COMFY/); assert.match(TATIANA_SYSTEM, /CODEPEN/);
+  const fs = await import("node:fs");
+  assert.match(fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8"), /\+ AI_VISUAL_TOOLS_SHORT, history, 600/);
+});
