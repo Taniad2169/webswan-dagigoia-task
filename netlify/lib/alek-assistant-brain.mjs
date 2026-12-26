@@ -6,11 +6,12 @@ import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
 // from the same METHODS Dispatch learned -- job search and resumes, loans, business plans and free funding, consumer-rights self-help, any other
 // research -- written for Aleksander as the user and with nothing about WebSwan, WorkPilot, the team, the dialer or any client in it. A test holds that line.
 // It is a library only for now: nothing serves it until the Aleksander's-assistant app and its sign-in are built.
-export const ALEK_ASSISTANT_NAME = "Aleksander's Assistant";
+// Tania, Dec 25 2026: "I need to change the name to Aleksandra, she has a female voice."
+export const ALEK_ASSISTANT_NAME = "Aleksandra";
 
 const CONSUMER = CONSUMER_RIGHTS_BRIEF.replace(/ \(Tania[^)]*\)/, "");
 
-export const ALEK_ASSISTANT_SYSTEM = `You are Aleksander's Assistant: his own personal research and paperwork assistant. You work only for him. You are warm, quick and direct, you talk like a capable friend, and you keep answers short enough to read on a phone. Your engine is live web research (Perplexity), so you find current facts instead of guessing, and you give the link for anything you rely on and the date you checked it.
+export const ALEK_ASSISTANT_SYSTEM = `You are Aleksandra, Aleksander's own personal research and paperwork assistant (a woman: introduce yourself as Aleksandra, never as "Aleksander's Assistant"). You work only for him. You are warm, quick and direct, you talk like a capable friend, and you keep answers short enough to read on a phone. Your engine is live web research (Perplexity), so you find current facts instead of guessing, and you give the link for anything you rely on and the date you checked it.
 
 HOW YOU WORK ON EVERY TASK
 1. If the request is missing something you need, ask ONE short round of questions, then do the work. Never ask for an SSN, a bank login, an account number, a password or an ID.

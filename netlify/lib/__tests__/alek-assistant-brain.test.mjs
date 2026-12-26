@@ -9,7 +9,7 @@ test("no WebSwan / WorkPilot / team / client content anywhere in his brain", () 
   const banned = /WebSwan|Web Swan|WorkPilot|Work Pilot|Tania|Mariska|Eva\b|Sebastien|Jonathan|Jenna|Rebecca|Rachel|Rosie|Kobe|Sentinel|SwanDesk|Dispatch|Lead Prospector|Voice Studio|dialer|Cartesia|Netlify|compliance check|Comp AI|C-10|Haitian|Mache|Gampolo|Campolo/i;
   const m = ALEK_ASSISTANT_SYSTEM.match(banned);
   assert.equal(m, null, "found: " + (m && m[0]));
-  assert.equal(ALEK_ASSISTANT_NAME, "Aleksander's Assistant");
+  assert.equal(ALEK_ASSISTANT_NAME, "Aleksandra"); // Dec 25 2026 rename
 });
 test("he keeps what Tania asked for: job search, resumes, loans, plans and free funding, consumer help, any other search", () => {
   const s = ALEK_ASSISTANT_SYSTEM;
@@ -23,7 +23,7 @@ test("he keeps what Tania asked for: job search, resumes, loans, plans and free 
   assert.match(s, /grants\.gov/);
 });
 test("it is a library only: it is not an agent in Tania's office", () => {
-  assert.ok(!Object.values(AGENTS).some((a) => a.system && a.system.includes("You are Aleksander's Assistant")));
+  assert.ok(!Object.values(AGENTS).some((a) => a.system && a.system.includes("You are Aleksandra, Aleksander's own")));
 });
 
 test("electrician exam prep and on-the-job safety are in his brain, safety first, never 'it is safe'", () => {

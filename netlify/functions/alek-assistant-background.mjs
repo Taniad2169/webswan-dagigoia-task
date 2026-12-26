@@ -16,7 +16,7 @@ async function tellPhone(s, email, ask) {
     const k = await s.get("vapid", { type: "json" });
     if (!k) return;
     webpush.setVapidDetails("mailto:thewebswann@gmail.com", k.publicKey, k.privateKey);
-    const body = JSON.stringify({ title: "Aleksander's Assistant", body: "Your answer is ready: " + String(ask).replace(/\s+/g, " ").slice(0, 70), tag: "alek-answer", url: "./" });
+    const body = JSON.stringify({ title: "Aleksandra", body: "Your answer is ready: " + String(ask).replace(/\s+/g, " ").slice(0, 70), tag: "alek-answer", url: "./" });
     const keep = [];
     for (const sub of subs) {
       try { await webpush.sendNotification(sub, body, { TTL: 86400 }); keep.push(sub); }
