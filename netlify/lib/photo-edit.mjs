@@ -3,7 +3,8 @@
 // the prompts, the input checks and the Gemini call. The function that serves it is netlify/functions/photo-edit.mjs.
 import crypto from "node:crypto";
 
-export const PHOTO_MODES = ["restore", "remove", "holiday", "special", "background"];
+// Dec 25 2026: "bgphoto" = new background taken from a second picture (Aleksandra's Smart edits).
+export const PHOTO_MODES = ["restore", "remove", "holiday", "special", "background", "bgphoto"];
 const MAX_BYTES = 4 * 1024 * 1024;
 const MIMES = ["image/jpeg", "image/png", "image/webp"];
 export const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -27,6 +28,7 @@ export function buildEditPrompt(mode, details) {
     if (!d) throw new Error("Tell me the new background (for example: plain white, a soft blue studio, a sunny beach, or: remove the background and make it plain white).");
     return `Change only the background of this photo. New background: ${d}. Cut the person or main subject out cleanly, including hair and fine edges, with no halo, fringe or leftover pieces of the old background, then place them on the new background with matching light, shadow and perspective so it looks natural. If the owner asked to "remove" the background without naming a scene, use a plain, clean white background. Do not change the person or main subject. ${KEEP} ${NEVER}`;
   }
+  if (mode === "bgphoto") return `You get two pictures. Change only the background of the FIRST picture: cut the person or main subject out cleanly, including hair and fine edges, with no halo or leftover pieces of the old background, and place them on the SECOND picture, used as the new background, with matching light, shadow, scale and perspective so it looks like one real photo.${d ? " Extra wish: " + d + "." : ""} ${KEEP} ${NEVER}`;
   throw new Error("Unknown picture job.");
 }
 
@@ -39,14 +41,14 @@ export function checkImage(img) {
   return { mime, data };
 }
 
-export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = process.env.GEMINI_API_KEY) {
+export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = process.env.GEMINI_API_KEY, extra = null) {
   if (!key) throw new Error("GEMINI_API_KEY is missing in Netlify (webswan-billing).");
   const models = [process.env.GEMINI_IMAGE_MODEL, "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"].filter((m, i, a) => m && a.indexOf(m) === i);
   let last = "";
   for (const m of models) for (const cfg of [{ responseModalities: ["IMAGE"] }, { responseModalities: ["TEXT", "IMAGE"] }]) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: img.mime, data: img.data } }] }], generationConfig: cfg })
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: img.mime, data: img.data } }].concat(extra ? [{ inlineData: { mimeType: extra.mime, data: extra.data } }] : []) }], generationConfig: cfg })
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const er = `${m} ${r.status}: ${(j.error && j.error.message) || ""}`; if (r.status === 404) { if (!last) last = er; break; } last = er; continue; }
@@ -62,7 +64,8 @@ export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = proc
 // Firebase sign-in check that accepts either of Tania's two sign-in projects: the AI Office (webswan-gigoia-task) and
 // Voice Studio / Video Maker (webswan-voice-studio). Only her two Google accounts pass.
 const PROJECTS = ["webswan-gigoia-task", "webswan-voice-studio"];
-const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com"];
+// Dec 25 2026: Aleksander too, for Aleksandra's Smart edits in his own app (same daily cap).
+const OWNERS = ["thewebswann@gmail.com", "taniadomingue373@gmail.com", "alekreid45@gmail.com"];
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 let jwksCache = { keys: null, at: 0 };
 const b64 = (s) => JSON.parse(Buffer.from(s, "base64url").toString("utf8"));

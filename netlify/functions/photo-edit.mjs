@@ -19,13 +19,14 @@ export default async (req) => {
   const mode = String(b.mode || "");
   if (!PHOTO_MODES.includes(mode)) return reply(400, { error: "Unknown picture job." }, origin);
   let prompt, img;
-  try { prompt = buildEditPrompt(mode, b.details); img = checkImage(b.image); } catch (e) { return reply(400, { error: e.message }, origin); }
+  let img2 = null;
+  try { prompt = buildEditPrompt(mode, b.details); img = checkImage(b.image); if (mode === "bgphoto") { if (!b.image2) throw new Error("Add the background picture too."); img2 = checkImage(b.image2); } } catch (e) { return reply(400, { error: e.message }, origin); }
   const st = getStore({ name: "photo-edit-usage", consistency: "strong" });
   const key = "day/" + today();
   let used = 0; try { used = ((await st.get(key, { type: "json" })) || {}).n || 0; } catch (e) { /* counter is best-effort */ }
   if (used >= DAILY_CAP()) return reply(429, { error: "That's today's limit of " + DAILY_CAP() + " picture edits. It resets tomorrow." }, origin);
   try {
-    const out = await geminiEditImage(img, prompt);
+    const out = await geminiEditImage(img, prompt, fetch, process.env.GEMINI_API_KEY, img2);
     try { await st.setJSON(key, { n: used + 1, last: new Date().toISOString(), by: email }); } catch (e) { /* never lose the picture over a counter */ }
     return reply(200, { ok: true, image: out.data, mime: out.mime, left: DAILY_CAP() - used - 1, note: "Check faces and details before you use it: AI edits can change small things. Your original is untouched." }, origin);
   } catch (e) { return reply(502, { error: e.message }, origin); }

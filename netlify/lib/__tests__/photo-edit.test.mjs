@@ -76,3 +76,15 @@ test("change or remove background is a real job with honest limits", async () =>
   const k = await import("../photo-edit-knowledge.mjs");
   assert.match(k.PHOTO_EDIT_TOOLS, /NOT a see-through/i);
 });
+
+test("Dec 25 2026: a new background from a second picture (bgphoto) sends both pictures", async () => {
+  const { buildEditPrompt, geminiEditImage, PHOTO_MODES } = await import("../photo-edit.mjs");
+  assert.ok(PHOTO_MODES.includes("bgphoto"));
+  assert.match(buildEditPrompt("bgphoto", ""), /SECOND picture, used as the new background/);
+  let sent = null;
+  const fake = async (url, opt) => { sent = JSON.parse(opt.body); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: "AAA", mimeType: "image/png" } }] } }] }) }; };
+  await geminiEditImage({ mime: "image/jpeg", data: "X" }, "p", fake, "k", { mime: "image/png", data: "Y" });
+  assert.equal(sent.contents[0].parts.length, 3);
+  await geminiEditImage({ mime: "image/jpeg", data: "X" }, "p", fake, "k");
+  assert.equal(sent.contents[0].parts.length, 2, "one picture when there is no background picture");
+});
