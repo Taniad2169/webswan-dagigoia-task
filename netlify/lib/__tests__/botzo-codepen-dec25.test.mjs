@@ -40,7 +40,7 @@ test("Sebastien (229 line) books with Rachel's inbound calendar tools and never 
 test("WebSwan email layout: compliance news with the checker, the four product buttons and Schedule a call", async () => {
   const { brandedEmailHtml, emailKind, EMAIL_LINKS } = await import("../email-layout.mjs");
   const h = brandedEmailHtml("<p>Hello</p>", { kind: "compliance", state: "NY" });
-  for (const x of ["Compliance news", "New York", EMAIL_LINKS.checker, EMAIL_LINKS.sentinel, EMAIL_LINKS.grace, EMAIL_LINKS.swandesk, "Schedule a call", "tel:+13162486839", "<p>Hello</p>"]) assert.ok(h.includes(x), x);
+  for (const x of ["Compliance news", "New York", EMAIL_LINKS.checker, EMAIL_LINKS.diy, EMAIL_LINKS.directory, EMAIL_LINKS.lawsuits, EMAIL_LINKS.grace, EMAIL_LINKS.swandesk, "Schedule a call", "tel:+13162486839", "<p>Hello</p>"]) assert.ok(h.includes(x), x);
   assert.ok(!/<script/i.test(h));
   assert.equal(emailKind("Is your nonprofit website ready for donations?"), "grace");
   assert.equal(emailKind("Your website audit"), "compliance");

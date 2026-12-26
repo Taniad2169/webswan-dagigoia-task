@@ -4,14 +4,15 @@
 // a "book 10 minutes" button and a plain footer with an opt-out line. Used for Eva's lead drafts, Sebastien's outreach
 // (the lavender flow) and Tatiana's campaign emails. Email-safe: tables and inline styles only, no scripts, buttons are links.
 // The same layout lives in WorkPilot (evaBrandedHtml in Daily-task/index.html) for drafts saved from a lead's Eva window.
-import { stateComplianceFacts } from "./state-compliance-facts.mjs";
+import { stateComplianceFacts, STATE_OPTIONS } from "./state-compliance-facts.mjs";
 
 export const EMAIL_LINKS = {
-  sentinel: "https://www.thewebswan.com/diy",
+  diy: "https://www.thewebswan.com/diy",                       // Sentinel DIY + Rosie, one button (Tania, Dec 26 2026)
   grace: "https://taniad2169.github.io/webswan-dagigoia-task/diy-starter/grace.html",
-  rosie: "https://www.thewebswan.com/diy",
+  directory: "https://ads.webswanmedianetwork.com",            // doctors and lawyers only
   swandesk: "https://swandesk-ai.netlify.app/demo/",
-  checker: "https://taniad2169.github.io/webswan-dagigoia-task/diy-starter/#cc-step-1",
+  checker: "https://taniad2169.github.io/Daily-task/cookie-ada-test.html",
+  lawsuits: "https://www.accessibilitychecker.org/blog/ada-website-lawsuits-by-state/",
   book: "https://calendar.app.google/V5vTgj1L22g4YvTq5"
 };
 const PROMO = { compliance: "Website compliance", advertising: "WebSwan Media Network", swandesk: "SwanDesk AI", sentinel: "Sentinel DIY", grace: "Grace, funding guide", rosie: "Rosie, content creator", trial: "7-day free trial" };
@@ -28,6 +29,17 @@ export function emailKind(text) {
   if (/swandesk|ai receptionist|receptionist/.test(t)) return "swandesk";
   if (/media network|advertis|new patients|new clients/.test(t)) return "advertising";
   return "compliance";
+}
+
+// Pure: a 2-letter state from a lead hand-off ("state: TX", "State: Texas", or an address ending ", TX 78701"), or "".
+export function stateFromText(text) {
+  const t = String(text || "");
+  const m = t.match(/\bstate\s*[:=]\s*([A-Za-z .]{2,20})/i) || t.match(/,\s*([A-Z]{2})\s+\d{5}\b/);
+  if (!m) return "";
+  const v = m[1].trim();
+  if (/^[A-Za-z]{2}$/.test(v) && stateComplianceFacts(v)) return v.toUpperCase();
+  const hit = STATE_OPTIONS.find((o) => o.name.toLowerCase() === v.toLowerCase().replace(/\.$/, ""));
+  return hit ? hit.code : "";
 }
 
 // Pure: the compliance-news line for a state (its lawsuit picture, then its penalties), or the national facts.
@@ -47,10 +59,10 @@ export function brandedEmailHtml(bodyHtml, { kind = "compliance", state = "" } =
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #d6e4f0;">'
     + '<tr><td style="background:#0b3a5b;padding:18px 24px;"><span style="display:inline-block;background:#ffffff;color:#0b3a5b;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;">&#9679; ' + esc(brand) + '</span><div style="color:#93e5fa;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-top:12px;">&#10035; ' + esc(PROMO[kind] || "The WebSwan") + "</div></td></tr>"
     + '<tr><td style="padding:22px 24px 6px;font-size:15px;line-height:1.6;color:#1f2937;">' + bodyHtml + "</td></tr>"
-    + '<tr><td style="padding:12px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6e8;border-left:4px solid #f59e0b;border-radius:10px;"><tr><td style="padding:14px 16px;"><div style="font-size:13px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.05em;">&#9878;&#65039; Compliance news' + (f ? " &middot; " + esc(f.label) : "") + '</div><div style="font-size:14px;color:#3b2a10;line-height:1.55;margin:6px 0 12px;">' + esc(stateNews(st)) + "</div>" + btn(EMAIL_LINKS.checker, "Is your website compliant in your state? Check it here &rarr;", "#b45309") + "</td></tr></table></td></tr>"
+    + '<tr><td style="padding:12px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fff6e8;border-left:4px solid #f59e0b;border-radius:10px;"><tr><td style="padding:14px 16px;"><div style="font-size:13px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.05em;">&#9878;&#65039; Compliance news' + (f ? " &middot; " + esc(f.label) : "") + '</div><div style="font-size:14px;color:#3b2a10;line-height:1.55;margin:6px 0 12px;">' + esc(stateNews(st)) + "</div>" + btn(EMAIL_LINKS.checker, "Is your website compliant in your state? Check it here &rarr;", "#b45309") + '<div style="font-size:12.5px;margin-top:10px;"><a href="' + EMAIL_LINKS.lawsuits + '" style="color:#92400e;font-weight:700;">See the states with the most website lawsuits &rarr;</a></div>' + "</td></tr></table></td></tr>"
     + '<tr><td style="padding:14px 18px 4px;"><div style="font-size:13px;font-weight:800;color:#0891b2;text-transform:uppercase;letter-spacing:.12em;padding:0 6px 8px;">Tools we built for you</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
-    + "<tr>" + tile(EMAIL_LINKS.sentinel, "&#127912;", "Sentinel DIY", "Work with Sentinel for 2 hours and design your landing page.") + tile(EMAIL_LINKS.grace, "&#128155;", "Grace", "Nonprofit? Is your website compliant and ready to accept donations?") + "</tr>"
-    + "<tr>" + tile(EMAIL_LINKS.rosie, "&#127916;", "Rosie", "Stop guessing your social posts and content. Work with Rosie.") + tile(EMAIL_LINKS.swandesk, "&#129302;", "SwanDesk AI", "7-day free trial: Jennifer, Eva and Jonathan. Click to sign up.", true) + "</tr>"
+    + "<tr>" + tile(EMAIL_LINKS.diy, "&#127912;", "Sentinel DIY + Rosie", "Design your landing page with Sentinel (2 hours), and let Rosie make your social posts and content.") + tile(EMAIL_LINKS.grace, "&#128155;", "Grace", "Nonprofit? Is your website compliant and ready to accept donations?") + "</tr>"
+    + "<tr>" + tile(EMAIL_LINKS.directory, "&#129658;", "Doctors &amp; lawyers only", "Get listed in our verified directory. Visit ads.webswanmedianetwork.com.") + tile(EMAIL_LINKS.swandesk, "&#129302;", "SwanDesk AI", "7-day free trial: Jennifer, Eva and Jonathan. Book your free demo.", true) + "</tr>"
     + "</table></td></tr>"
     + '<tr><td style="padding:16px 24px 22px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#c9f0fb;border-radius:22px;"><tr><td align="center" style="padding:28px 18px;"><div style="font-size:24px;font-weight:800;color:#0b2540;line-height:1.25;">Want a quick 10-minute<br>call with Tania?</div><div style="height:16px;line-height:16px;">&nbsp;</div><a href="' + EMAIL_LINKS.book + '" style="display:inline-block;background:#0b1b2b;color:#ffffff;text-decoration:none;font-weight:800;font-size:16px;padding:12px 14px 12px 26px;border-radius:999px;">Schedule a call &nbsp;<span style="display:inline-block;background:#22d3ee;color:#0b1b2b;border-radius:999px;width:32px;height:32px;line-height:32px;text-align:center;">&rarr;</span></a><div style="font-size:14px;color:#4a6378;margin-top:14px;">or simply reply to this email &middot; or call Rachel at <a href="tel:+13162486839" style="color:#0b5d8f;text-decoration:none;font-weight:700;">(316) 248-6839</a></div></td></tr></table></td></tr>'
     + '<tr><td style="background:#f6f9fc;padding:14px 24px;font-size:12px;color:#6b7c8f;line-height:1.5;">Tania Domingue &middot; The WebSwan &middot; WebSwan Digital Solutions &middot; WebSwan Media Network<br>designs@thewebswan.com &middot; (415) 877-0687<br>Not the right person, or prefer no more emails? Just reply and let me know.</td></tr>'

@@ -35,7 +35,7 @@ const DETAILED = {
     hot: true,
     lawsuitNote: "Florida is the #2 or #3 state for website-accessibility lawsuit filings nationwide, with hundreds filed in just the first half of 2025 alone.",
     lawsuitSourceUrl: "https://dev.to/verstian/ada-lawsuit-statistics-2025-2026-data-trends-and-what-businesses-must-know-2kp5",
-    penaltyNote: "Florida has no per-violation statutory damages for ADA website claims (a federal Title III loss there means paying the plaintiff's attorney's fees and fixing the site under a court order), but Florida's own Digital Bill of Rights adds Attorney-General-enforced privacy penalties for larger businesses, and Florida's state courts are a very active venue for these suits regardless.",
+    penaltyNote: "Florida has no per-violation statutory damages for ADA website claims (a federal Title III loss there means paying the plaintiff's attorney's fees and fixing the site under a court order), and Florida's state courts are a very active venue for these suits.",
     penaltySourceUrl: "https://dev.to/verstian/ada-lawsuit-statistics-2025-2026-data-trends-and-what-businesses-must-know-2kp5"
   },
   IL: {
