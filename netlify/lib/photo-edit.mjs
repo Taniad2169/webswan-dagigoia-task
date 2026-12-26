@@ -46,9 +46,14 @@ export function checkImage(img) {
   return { mime, data };
 }
 
+// Dec 26 2026: Google retired gemini-2.5-flash-image-preview (Jan 15 2026) and calls 2.5 Flash Image legacy (shutdown no earlier
+// than Mar 15 2027); Tania saw "not available" on Create. Try the current Nano Banana models first, keep 2.5 last as a fallback.
+// Source: ai.google.dev/gemini-api/docs/deprecations and /generate-content/image-generation.
+export const IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image", "gemini-3-pro-image"];
+
 export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = process.env.GEMINI_API_KEY, extra = null) {
   if (!key) throw new Error("GEMINI_API_KEY is missing in Netlify (webswan-billing).");
-  const models = [process.env.GEMINI_IMAGE_MODEL, "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"].filter((m, i, a) => m && a.indexOf(m) === i);
+  const models = [process.env.GEMINI_IMAGE_MODEL, ...IMAGE_MODELS].filter((m, i, a) => m && a.indexOf(m) === i);
   let last = "";
   for (const m of models) for (const cfg of [{ responseModalities: ["IMAGE"] }, { responseModalities: ["TEXT", "IMAGE"] }]) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
@@ -63,6 +68,7 @@ export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = proc
     const why = ((parts.find((p) => p.text) || {}).text || (j.promptFeedback && j.promptFeedback.blockReason) || "no picture came back");
     last = m + ": " + String(why).slice(0, 200);
   }
+  console.log("photo-edit: every image model failed -- " + last.slice(0, 400));
   throw new Error("The picture editor could not make that edit: " + last.slice(0, 250));
 }
 

@@ -2,6 +2,7 @@
 // Tatiana's Monday social content and twice-monthly blogs + Google Business Profile posts,
 // and the 3-day "time to call" reminders after an audit email.
 import { getStore } from "@netlify/blobs";
+import { IMAGE_MODELS } from "./photo-edit.mjs";
 import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote, queueSebastienAction } from "./team.mjs";
 import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
@@ -345,7 +346,7 @@ CURRENT WEBSITE TEXT (data):\n${sites}`;
 // The WebSwan template (headline, brand, logo, website, Tania's photo) on top in the browser. About 4 cents a picture.
 export async function geminiImage(prompt) {
   const key = process.env.GEMINI_API_KEY; if (!key) throw new Error("GEMINI_API_KEY is missing in Netlify (webswan-billing).");
-  const models = [process.env.GEMINI_IMAGE_MODEL, "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"].filter((m, i, a) => m && a.indexOf(m) === i);
+  const models = [process.env.GEMINI_IMAGE_MODEL, ...IMAGE_MODELS].filter((m, i, a) => m && a.indexOf(m) === i);
   let last = "";
   for (const m of models) for (const cfg of [{ responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } }, { responseModalities: ["TEXT", "IMAGE"] }]) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: cfg }) });
