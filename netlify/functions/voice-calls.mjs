@@ -1510,7 +1510,11 @@ export default async (req) => {
     // Tania, Nov 23: same duplicate-cold-call guard as the auto-dialer -- checked by phone number AND by business +
     // doctor name (a re-entered lead can carry a different number for the same practice) -- Rachel/Rachel-out calling
     // back after someone else captured an email or a time is the one intended exception.
-    if (!b.force) {
+    // Dec 25 2026: Rebecca's follow-up (followupCall, built server-side above, never from the request) is that same
+    // intended second call -- Jenna or George already called and Tania sent the email. When follow-ups moved from
+    // Rachel to Rebecca (Dec 8) this guard was never told, so every one of them was refused as a "duplicate cold
+    // call" and the lavender -> light grey -> Done -> Rebecca step stalled from Dec 14.
+    if (!b.force && !followupCall) {
       const memo0 = await getLeadMemory(to);
       if (isDuplicateContact(memo0, name)) {
         return reply(409, { error: `Already called by ${memo0.lastAgent} on ${new Date(memo0.updatedAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" })} -- this would be a duplicate cold call. Pass force to call anyway.` }, origin);
