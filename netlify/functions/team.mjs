@@ -847,7 +847,10 @@ Never invent a source that is not in the research above. If the research above c
         catch (e) { extra += "\n\n(Could not read the visitor numbers right now: " + String(e.message || e).slice(0, 100) + ". Say so; do not guess any number.)"; }
       }
       // Tania, Dec 22 2026: any name, doctor, owner or business word she types is searched across ALL her leads, every time, not only when a trigger word is present.
-      if (agent === "dispatch" && !b.roleplay && !b.voice) { try { const lm = await within(searchLeadsBrief(text), 5000, "WorkPilot lead search"); if (lm) extra += "\n\n" + lm + "\nThese are real matches from her WorkPilot leads. Offer them first; never ask her for a state, address or phone number to find a lead."; } catch (e) { /* the full brief below still runs */ } }
+      // Dec 25 2026: Mitsouko (and Mariska, Eva, Sebastien) only saw the first ~22,000 characters of the lead brief below, so a
+      // lead further down the 836 was invisible to her ("there's no lead named Dastine in the section I was given"). The same
+      // all-leads name search Dispatch uses now runs for every agent with WorkPilot lead access.
+      if (["dispatch", "mitsouko", "mariska", "eva", "sebastien"].includes(agent) && !b.roleplay && !b.voice) { try { const lm = await within(searchLeadsBrief(text), 5000, "WorkPilot lead search"); if (lm) extra += "\n\n" + lm + "\nThese are real matches from her WorkPilot leads. Offer them first; never ask her for a state, address or phone number to find a lead."; } catch (e) { /* the full brief below still runs */ } }
       if (agent === "dispatch" && !b.roleplay && !b.voice && !(att && att.text && /LIVE WORKPILOT LEADS|ALL WORKPILOT LEADS/.test(att.text)) && /\b(leads?|workpilot|work pilot|prospects?|pipeline|client|clients|customer|note|notes|who is|find|lookup|look up)\b/i.test(text)) {
         try {
           const lb = await within(leadsBrief(22000), 8000, "WorkPilot leads");
