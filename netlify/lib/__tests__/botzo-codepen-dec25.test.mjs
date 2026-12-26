@@ -46,3 +46,8 @@ test("WebSwan email layout: compliance news with the checker, the four product b
   assert.equal(emailKind("Your website audit"), "compliance");
   assert.ok(AGENTS.eva.system.includes("EMAIL LAYOUT"));
 });
+
+test("the 3 email templates reach the real email agents, Tatiana included", async () => {
+  const { AGENTS } = await import("../team.mjs");
+  for (const k of ["eva", "sebastien", "campaign"]) assert.match(AGENTS[k].system, /THE 3 TEMPLATES/, k);
+});

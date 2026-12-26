@@ -168,7 +168,7 @@ export async function runActions(agent, text, ctx) {
             if (!d.ok) { done.push("⚠️ No draft saved to **" + to + "**: " + d.reason); continue; }
           }
           // Dec 26 2026: Tatiana's campaigns and Dispatch/Kobe outreach get the WebSwan layout; drafts Tania asks Eva for herself stay plain.
-          const r = await scriptCall({ action: "draft", to, subject, text: body, html: COLD_NOTIFY_SENDERS.includes(from) ? brandedEmailHtml(html, { kind: emailKind(subject + " " + body), state: stateFromText((ctx && ctx.leadInfoText) || "") }) : html, fromName: "Tania | WebSwan" });
+          const r = await scriptCall({ action: "draft", to, subject, text: body, html: [...COLD_NOTIFY_SENDERS, "sebastien"].includes(from) ? brandedEmailHtml(html, { kind: emailKind(subject + " " + body), state: stateFromText((ctx && ctx.leadInfoText) || "") }) : html, fromName: "Tania | WebSwan" });
           done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\" (draft " + (r.draftId || "id n/a") + "). Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
           if (r && r.ok) {
             let note = "";
