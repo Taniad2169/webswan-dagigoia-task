@@ -38,7 +38,7 @@ test("Rebecca's prompt keeps her identity and safety rules while booking", () =>
   assert.match(how, /EMAIL CONFIRMATION/);
   assert.match(how, /Never say an email was sent until delivery is confirmed/i);
   assert.match(how, /RESPECT A REFUSAL/);
-  assert.match(script, /this call may be recorded/i);
+  assert.match(script, /recording notice only where the phone rules require it/i); // Dec 25 2026
 });
 
 test("Rebecca's prompt: speaks English, Spanish AND Brazilian Portuguese by the prospect's preference, keeping her own voice", () => {

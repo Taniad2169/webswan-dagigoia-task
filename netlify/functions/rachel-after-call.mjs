@@ -44,7 +44,7 @@ Tania's final opening (Nov 6). Wins over STEP 1, STEP 2, the CALL OPENING rule a
 6. Questions and objections: answer with what you know (findings, ${items}, rebuttals), then come back to the next step.
 NEVER REPEAT: say your greeting once per call. If they say "Hello?" after you spoke, don't greet again; just go to your point. Never ask the same question twice. While it rings, during menus, hold and recordings, say nothing at all; press menu keys with the keypad, never say the number.
 ${COMP_END}`;
-const COMP_AGENTS = [["monica", compRules("Monica", "Doctor", "practice", "HIPAA, ADA and privacy policy")], ["george", compRules("George", "Attorney", "practice", "ADA, privacy policy and attorney advertising rules")]];
+const COMP_AGENTS = [["monica", compRules("Monica", "Doctor", "practice", "HIPAA, ADA and privacy policy")]];
 // Keep one marked block in an agent's live Cartesia script, right after the phone rules; only writes when it changed.
 async function syncBlock(agent, start, end, block) {
   const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
@@ -167,7 +167,31 @@ If someone asks whether you are an AI, a robot, a computer or a recording:
 3. Only if they ask whether the call is being recorded: "Yes, it's recorded for quality control."
 "I don't have any problem", "no problem", "I'm fine", "okay" or "whatever" after that line are NOT a refusal and NOT a request to stop calling: keep going with your script. Only end the call or promise to remove them from the list when they clearly say "don't call me", "remove me", "take me off your list", "stop calling" or "not interested".
 ${AI_END}`;
-const AI_AGENTS = [["rebecca", "WebSwan (Rebecca)"], ["rebecca_es", "WebSwan (Rebecca)"], ["monica", "WebSwan Digital Solutions"], ["monica_es", "WebSwan Digital Solutions"], ["george", "WebSwan Digital Solutions"], ["george_es", "WebSwan Digital Solutions"], ["alek", "The WebSwan"], ["alek_es", "The WebSwan"], ["alek_pt", "The WebSwan"]];
+const AI_AGENTS = [["monica", "WebSwan Digital Solutions"], ["monica_es", "WebSwan Digital Solutions"], ["alek", "The WebSwan"], ["alek_es", "The WebSwan"], ["alek_pt", "The WebSwan"]];
+// Dec 25 2026: blocks these three must NOT carry any more -- each one duplicated or contradicted the new master
+// prompts (old greeting/closing locks, the old Rachel compliance close and opening, the old AI answer, and a
+// second copy of the call manners -- the AI answer and the manners now live inside MASTER_CONVO). The sync removes them from the live prompt; never re-add them here.
+const RETIRED_LIVE_BLOCKS = {
+  jenna: [["### AI QUESTION RULE (WebSwan)", "### END AI QUESTION RULE"], ["### MUST-SAY GREETING AND CLOSING (WebSwan)", "### END MUST-SAY GREETING AND CLOSING"], ["### CALL MANNERS (WebSwan)", "### END CALL MANNERS"]],
+  rebecca: [["### AI QUESTION RULE (WebSwan)", "### END AI QUESTION RULE"], ["### CALL MANNERS (WebSwan)", "### END CALL MANNERS"]],
+  rebecca_es: [["### AI QUESTION RULE (WebSwan)", "### END AI QUESTION RULE"], ["### CALL MANNERS (WebSwan)", "### END CALL MANNERS"]],
+  george: [["### LANGUAGE LOCK (WebSwan)", "### END LANGUAGE LOCK"], ["### AI QUESTION RULE (WebSwan)", "### END AI QUESTION RULE"], ["### MUST-SAY GREETING AND CLOSING (WebSwan)", "### END MUST-SAY GREETING AND CLOSING"], ["### CALL MANNERS (WebSwan)", "### END CALL MANNERS"], ["### COMPLIANCE CLOSING (WebSwan)", "### END COMPLIANCE CLOSING"], ["### COMPLIANCE OPENING (WebSwan)", "### END COMPLIANCE OPENING"]],
+  george_es: [["### LANGUAGE LOCK (WebSwan)", "### END LANGUAGE LOCK"], ["### AI QUESTION RULE (WebSwan)", "### END AI QUESTION RULE"], ["### MUST-SAY GREETING AND CLOSING (WebSwan)", "### END MUST-SAY GREETING AND CLOSING"], ["### CALL MANNERS (WebSwan)", "### END CALL MANNERS"], ["### COMPLIANCE CLOSING (WebSwan)", "### END COMPLIANCE CLOSING"], ["### COMPLIANCE OPENING (WebSwan)", "### END COMPLIANCE OPENING"]]
+};
+// Removes retired marked blocks from an agent's live prompt; only writes when something was actually removed.
+async function removeBlocks(agent, pairs) {
+  const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
+  const g = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
+  if (!g.ok) return "read " + g.status;
+  const d = await g.json(), cur = String(((d.config || (d.agent && d.agent.config)) || {}).instructions || "");
+  if (cur.length < 200) return "ok";
+  let next = cur;
+  for (const [a, b] of pairs) { let i; while ((i = next.indexOf(a)) >= 0) { const j = next.indexOf(b, i); if (j < 0) break; next = next.slice(0, i) + next.slice(j + b.length); } }
+  next = next.replace(/\n{3,}/g, "\n\n").trim();
+  if (next === cur.trim()) return "ok";
+  const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: { instructions: next } }) });
+  return u.ok ? "removed" : "patch " + u.status;
+}
 
 // Tania, Dec 3 2026, her exact words: "jenna can't be talking over phone rings or recording out loud she
 // needs to keep her thoughts to herself someone hang up on her today because she was talking to herself when
@@ -187,7 +211,7 @@ This wins over anything else in your prompt that conflicts with it.
 2. USE THE NAME THEY ALREADY GAVE YOU, AND NEVER CHASE ONE (Tania, real call review, Dec 3 2026, her exact words: "no more asking who am I speaking with. No more." -- this has NO exception, not even as a fallback at the end of the call). If the person tells you their name when they answer (for example "Doctor Thomas's office, this is Barbara"), you already have it -- greet them by it ("Hi Barbara") and never ask "who am I speaking with" again later in the call. If you never catch a name at all, that's fine: leave it unknown and close generically ("Thank you for your time") -- never ask who you're speaking with, in any phrasing, under any circumstances, including right before your closing line.
 3. "HOLD ON" MEANS WAIT, NOT "ARE YOU STILL THERE?" (Tania, Dec 3 2026): if the person says "hold on," "wait," "one moment," "hang on," or "give me a second" -- anything like that -- it means they're stepping away and will come back, not that the call dropped or they hung up. Say one short acknowledgement ("Of course, take your time") and then go completely silent and actually wait -- do not fill the silence by asking "are you still there?", repeating yourself, or saying anything else. Let real silence sit for a good while; a person who asked you to hold is still on the line even when they're quiet. Only speak again once you hear them come back (a "sorry about that," "okay I'm back," or them resuming the conversation) or after a genuinely long silence (something like 20-30 seconds), and even then ask once, gently ("Still there?"), never repeatedly.
 ${MANNERS_END}`;
-const MANNERS_AGENTS = ["jenna", "rebecca", "rebecca_es", "monica", "monica_es", "george", "george_es", "alek", "alek_es", "alek_pt"];
+const MANNERS_AGENTS = ["monica", "monica_es", "alek", "alek_es", "alek_pt"]; // Dec 25 2026: Jenna, Rebecca and George carry these rules inside their master prompt (MASTER_CONVO)
 // Tania, Dec 3 2026, her exact words: "make sure boo the state jonathan's title to whom ever they are talking
 // to" -- Monica/George's "YOUR SCRIPT" closing line in call-scripts.mjs now has this, but that block only
 // syncs via syncScript(), which refuses to overwrite a block that's already populated live -- so on their
@@ -201,7 +225,7 @@ const COMPLIANCE_CLOSE = `${CLOSE_START}
 This wins over anything else in your prompt that conflicts with it.
 Whenever you close a compliance call -- whether you got their email, or couldn't and are getting a callback day/time instead -- your last line before goodbye must say, in your own words, in whichever language you're speaking: Rachel will be calling to set up an appointment with Jonathan, our Compliance Intelligence Director, to go over the findings and the solution so the state doesn't turn into a penalty or a lawsuit. Always name Jonathan's title (Compliance Intelligence Director), always name the actual state this lead is in, and always say "a penalty or a lawsuit" (Spanish: "una sanción estatal o una demanda"). Never drop this line for a shorter generic goodbye.
 ${CLOSE_END}`;
-const COMPLIANCE_CLOSE_AGENTS = ["monica", "monica_es", "george", "george_es"];
+const COMPLIANCE_CLOSE_AGENTS = ["monica", "monica_es"]; // Dec 25 2026: George is no longer a compliance caller
 // Tania, Dec 3 2026, her exact words: "george is still making the same mistake people answer in english he is
 // still speaking spanish" -- call-scripts.mjs's GEORGE_HOW already has a thorough, dated Nov 23 rule for this
 // exact failure (a real documented incident: a caller said "I don't speak Spanish" and George kept spelling
@@ -217,7 +241,7 @@ This wins over anything else in your prompt that conflicts with it, including yo
 2. The instant the person speaks English to you -- "I don't speak Spanish," "can we do this in English," or simply answering your Spanish with English -- finish the ENTIRE rest of the call in English. Never go back to Spanish after that, not even one word, not a number, not a name.
 3. Never mix languages within the same turn. If you're speaking English, every number, date, dollar amount, and spelled-out email or name in that turn is in English too -- never let one slip into Spanish mid-sentence, and the same in reverse when you're genuinely in a Spanish turn.
 ${LANG_END}`;
-const LANGUAGE_LOCK_AGENTS = ["george", "george_es"];
+const LANGUAGE_LOCK_AGENTS = []; // Dec 25 2026: George's language rule lives in his master prompt and the phone rules now
 // Tania, Dec 3 2026, her exact words: "we updated that yesterday because he was doing it he is not even
 // respecting the must say... put that exactly in his brain babe Jenna too under no circumstances i want to
 // hear they decided on their own script for greeting and closing in between they can say what ever the goal
@@ -238,7 +262,7 @@ NAME CHECK (Tania, real call review, Dec 3 2026 -- there is no fallback question
 CLOSING (the very last thing you say, once you have the email): ${name === "Jenna" ? `for a DOCTOR, Tania's exact close: "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day." Never ask who handles compliance. For a LAWYER, the close in your per-call brief (Rebecca calls for a 10-minute demo). Then let them answer: if they say goodbye or thanks, reply in a few words and end; if they stay silent, wait about three seconds, then end politely; never talk over someone still speaking.` : `"Thank you, [their name, only if you actually have one -- otherwise just "Thank you for your time"]. Rachel will call to schedule a 10-minute review with Jonathan, our Compliance Intelligence Director, to go over the findings and the solutions, so [the doctor/the attorney] doesn't run into a state penalty or a lawsuit. Have a nice day."`}
 Never skip a [PAUSE] -- go completely silent and actually wait for them to answer before your next line, every time.
 ${MUST_SAY_END}`;
-const MUST_SAY_AGENTS = [["george", "George"], ["george_es", "George"], ["jenna", "Jenna"]];
+const MUST_SAY_AGENTS = []; // Dec 25 2026: Jenna's and George's opening and closing live in YOUR SCRIPT now (no second copy)
 
 // A call where Rachel took a message for Tania: her summary starts "MESSAGE FOR TANIA:" (RACHEL_RULES 3b), or in the
 // transcript Rachel promised Tania would call back / get the message.
@@ -268,6 +292,7 @@ export default async () => {
   // on-demand gating, so lifting this hold cannot start, schedule, or enable a single call by itself --
   // Rebecca stays strictly on-demand, a human-triggered dial every time.
   const SYNC_HOLD = new Set();
+  for (const [k, pairs] of Object.entries(RETIRED_LIVE_BLOCKS)) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · retire " + k + " " + await removeBlocks(id, pairs); } catch (e) { rules += " · retire " + k + " error"; } } }
   for (const k of Object.keys(CALL_BLOCKS)) { if (SYNC_HOLD.has(k)) { rules += " · " + k + " HELD"; continue; } const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · " + k + " " + await syncScript(id, k); } catch (e) { rules += " · " + k + " error"; } } }
   for (const [k, brand] of AI_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · ai " + k + " " + await syncBlock(id, AI_START, AI_END, aiRule(brand)); } catch (e) { rules += " · ai " + k + " error"; } } }
   for (const k of MANNERS_AGENTS) { const id = process.env["CARTESIA_AGENT_" + k.toUpperCase()] || ids[k]; if (id) { try { rules += " · manners " + k + " " + await syncBlock(id, MANNERS_START, MANNERS_END, CALL_MANNERS); } catch (e) { rules += " · manners " + k + " error"; } } }

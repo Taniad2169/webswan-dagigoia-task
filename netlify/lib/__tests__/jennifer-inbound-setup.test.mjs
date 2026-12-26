@@ -69,7 +69,7 @@ test("Other agents still get their own rules (Rachel inbound, George cold-caller
   const rachel = withPhoneRules("Rachel's own script text. ".repeat(20), "rachel");
   assert.match(rachel, /Speak first, right away, with your greeting/);
   assert.ok(!/NEVER ANNOUNCE A LOOKUP/.test(rachel));
-  const george = withPhoneRules("George's own script text. ".repeat(20), "george");
+  const george = withPhoneRules("Monica's own script text. ".repeat(20), "monica"); // Dec 25 2026: George now gets the master-prompt compact rules
   assert.match(george, /TWO-MINUTE LIMIT/);
   assert.ok(!/NEVER ANNOUNCE A LOOKUP/.test(george));
 });

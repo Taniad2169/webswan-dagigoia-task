@@ -1227,9 +1227,9 @@ export default async (req) => {
   // identity is Mariska Verna now; rachel's two rows are the same person in two different jobs). Kept as one
   // fixed list so the panel never silently grows or shrinks just because a new sync-status record appears.
   const BRAIN_PANEL_AGENTS = [
-    ["jenna", "Jenna Lightborn", "Compliance outbound caller (English)"],
-    ["george", "George Dominguez", "Doctor & attorney compliance (English/Spanish)"],
-    ["rebecca", "Rebecca", "Director of Marketing -- on-demand outbound caller and appointment setter (English/Spanish/Portuguese)"],
+    ["jenna", "Jenna Lightborn", "Compliance outreach: healthcare and nonprofit tracks (English)"],
+    ["george", "George Dominguez", "WSMN attorney outreach: SwanDesk AI, Sentinel DIY, video (English/Spanish)"],
+    ["rebecca", "Rebecca", "On-demand outbound sales and appointment setter for Jonathan and Tania (English/Spanish/Portuguese)"],
     ["rachel", "Rachel Bennett", "Inbound receptionist"],
     ["rachelout", "Rachel Bennett", "Outbound callback appointment setting"],
     ["jonathan", "Jonathan Peters", "Compliance Intelligence Director"],

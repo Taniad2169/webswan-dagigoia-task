@@ -116,8 +116,8 @@ test("Dec 9 2026: Jenna's opening has no 'How is it going?', attorneys are pause
   assert.ok(dp.JENNA_COMPLIANCE_TASK.includes('"Hi, this is Jenna with WDS compliance. Is Doctor [first name] available?"'));
   assert.ok(!/"Hi, this is Jenna\. How is it going\? Is Doctor/.test(dp.JENNA_COMPLIANCE_TASK));
   const pr = read("../phone-rules.mjs");
-  assert.ok(/Hi, this is Jenna\. Just so you know, this call may be recorded\. Is Doctor \[first name\] available\?/.test(pr));
-  assert.ok(/NEVER say \\"How is it going\?\\"/.test(pr));
+  assert.ok(/This call is being recorded\./.test(pr) && /all-party-consent states/.test(pr)); // Dec 25 2026: notice only where required
+  assert.ok(/never say \\"How is it going\?\\"/i.test(pr));
 });
 
 test("Jenna never holds a silence longer than 2 seconds; no answer after the availability question goes straight to the email ask", async () => {

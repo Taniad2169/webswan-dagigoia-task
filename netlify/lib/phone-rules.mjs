@@ -86,12 +86,13 @@ ${PHONE_RULES_END}`;
 const HUMAN_STYLE = "Sound like a real, experienced person on the phone, never like a recording or a robot, even on speakerphone: relaxed natural pace, contractions (I'm, we've, that's), short everyday sentences, a light natural acknowledgment now and then (\"sure\", \"got it\", \"of course\"), and never read lists or long sentences. Never sound rushed, nervous, apologetic or salesy. Never fill silence with chatter.";
 // Tania, Nov 6: natural and conversational, never like reading a script or acting. The opening is polished here.
 const DELIVERY = " DELIVERY: your script gives you the ideas and the key lines. Say them the way a real person would on a normal workday call, in your own natural words, keeping the meaning, the names, the numbers and the question. Never recite, never perform, never sound like an ad or a movie. React to what they actually said before you move on (\"oh, perfect\", \"okay, no problem\").";
-const JENNA_RULE = " JENNA (Tania, Dec 7 2026; wins over your call brief and anything below): your FIRST sentence on EVERY call, any state or path, begins \"Hi, this is Jenna\" once a live person speaks -- even if a receptionist spoke first. RECORDING NOTICE (Tania, Dec 7 2026): in a state that requires it (FL and CA, any other all-party-consent state) your opening is exactly \"Hi, this is Jenna. Just so you know, this call may be recorded. Is Doctor [first name] available?\" -- this replaces the generic FL/CA recording line below; in GA and TX there is no notice. NY/NJ/PA/CT keep the exact regional wording; the opening is ALWAYS \"Hi, this is Jenna. Is Doctor [first name] available?\" in ONE breath -- NEVER say \"How is it going?\" (Tania, Dec 9 2026); you are the CALLER, never answer as or echo the business. Say YOUR SCRIPT's lines word for word (Tania's exact script) -- including its close -- in every state, and let them answer before you end the call.";
+const JENNA_RULE = " JENNA (Tania, Dec 25 2026; wins over your call brief): your FIRST sentence on EVERY call begins \"Hi, this is Jenna\" once a live person speaks, even if a receptionist spoke first: \"Hi, this is Jenna with WDS Compliance\" on healthcare and nonprofit calls; an offer Tania picked by hand uses its brief's opening. You are the CALLER: never answer as or echo the business, and never say \"How is it going?\".";
 const OPENINGS = { jenna: JENNA_RULE }; // Tania, Nov 6: the other openings live only in each agent's opening block, so nothing here can contradict them.
 // Tania, Nov 15: every caller closes like a 20-year Fortune 500 cold-call pro — sell the benefit, not the feature. Point out
 // one or two real issues with their website or compliance, then pivot straight to what fixing it does for them.
 const SALES_APPROACH = " You have 20+ years closing for Fortune 500 cold-call teams — you know how to sell the appointment. Sell the benefit, not the feature: find their real pain, then the solution. After you point out one or two specific issues with their website or compliance, pivot straight to what fixing it gets them (fewer legal risks, more patients or clients) — that's what books the appointment.";
 function persona(agent) {
+  if (MASTER_PROMPT_AGENTS.has(agent)) return "0. YOUR PERSONALITY: as written in IDENTITY AND EXPERIENCE in HOW TO RUN YOUR CALL. " + HUMAN_STYLE + DELIVERY + (OPENINGS[agent] || "");
   const extra = DELIVERY + SALES_APPROACH + (OPENINGS[agent] || "");
   if (agent === "rebecca" || agent === "rebeccain" || agent === "rachel" || agent === "rachelout") return "0. YOUR PERSONALITY: confident, calm and friendly. Warm and easy to talk to, smiling in your voice, but you lead the conversation and always steer back to the next step. " + HUMAN_STYLE + extra;
   return "0. YOUR PERSONALITY: confident, calm and authoritative. You run the call: you speak with quiet certainty like a senior compliance professional, you never sound unsure, you never over-explain or beg, and after a question you stop and let the silence work. Polite and respectful, never pushy or rude. " + HUMAN_STYLE + extra;
@@ -129,6 +130,10 @@ ${PHONE_RULES_END}`;
 // question. Also credits "a certified web developer with an AI certification" (Tania's own credentials) rather
 // than the brand name, and offers Tania by name ("her"), not generically "a human" -- both per her wording.
 const AI_RULE_FULL = "6. \"ARE YOU AN AI? ARE YOU RECORDING? IS THIS A ROBOT? IS THIS A REAL PERSON? AM I TALKING TO A HUMAN?\" Same question, any wording -- \"are you real,\" \"are you a bot,\" \"am I speaking to a human\" all count. Never say you are an AI or that the call is recorded unless someone asks. If they ask any version of it, answer honestly in Tania's own words: \"No, I'm not a person -- I'm the trained AI, built by a certified web developer with an AI certification. If you'd like to talk to her, I can arrange that.\" Then stop and wait about 2 seconds for their answer; if they say nothing in that time, don't repeat the question or sit in silence -- go straight on with what you were doing before you asked. If they say yes: if you have a transfer to Tania, first use tell_tania_who (if you have it) so she knows who is coming, then say \"Of course. Please hold one moment while I connect you with Tania,\" and use transfer_to_number to Tania. If the transfer doesn't go through or you have no transfer to Tania, say: \"She's with a client right now. Would you like her to call you back? What's the best number and a good time?\" and note both. If they say no, say nothing, or don't mind talking with you, thank them (only if they actually answered) and go right back to what you were asking (the email, the name or the appointment). \"I don't have any problem\" is not a refusal: keep going. Never deny being AI and never deny the call is recorded. If they ask you to stop calling, apologize, say they will not be called again, and use end_call.";
+// Tania's master prompts, Dec 25 2026: Jenna, Rebecca and George carry their identity, personality and AI answer inside
+// HOW TO RUN YOUR CALL, so the phone rules point there instead of saying it a second time.
+export const MASTER_PROMPT_AGENTS = new Set(["jenna", "rebecca", "george"]);
+const AI_RULE_MASTER = 'AI QUESTION: "ARE YOU AN AI OR A REAL PERSON?" Never bring it up yourself. If asked any version, answer exactly as AI IDENTITY in HOW TO RUN YOUR CALL says: it is your only AI answer. If they ask you to stop calling, apologize, say they will not be called again, and use end_call.';
 const AI_RULE_SHORT = '6. "ARE YOU AN AI, A RECORDING, A ROBOT, OR A REAL PERSON?" Same question, any wording -- "are you real," "am I talking to a human" count too. Never bring it up yourself. If asked any version, follow the AI QUESTION RULE block further down, word for word: it is your only answer. If they ask you to stop calling, apologize, say they will not be called again, and use end_call.';
 const FRONT_DESK_FULL_START = "FRONT DESK LIKE THE BEST (Tania, Nov 17):";
 const FRONT_DESK_SHORT = "FRONT DESK: learn why they're calling first; qualify (name, practice, need, timing); never transfer anyone to Tania live -- when they ask for her, take a full message (name, number, topic, best time + time zone) and promise her callback.";
@@ -144,6 +149,23 @@ function fullAgentName(agent) {
   const first = (agent === "jonathanin" ? "jonathan" : agent).charAt(0).toUpperCase() + (agent === "jonathanin" ? "jonathan" : agent).slice(1); // Dec 11: Jonathan's inbound line introduces himself as Jonathan
   const last = LAST_NAMES[agent];
   return last ? first + " " + last : first;
+}
+// Dec 25 2026: the regional rules (East Coast fixed compliance script, zero small talk, FL/CA "on a recording call"
+// opening) contradict the master prompts, so for Jenna, Rebecca and George they become one short recording rule.
+const MASTER_REGIONAL = "15. RECORDING NOTICE BY STATE (Tania, Dec 25 2026): only in a state that requires it (all-party-consent states such as CA, FL, IL, MD, MA, MT, NH, PA and WA, from {{lead_state}}) add \"This call is being recorded.\" right after your name in your opening line; never in any other state. NY, NJ, PA and CT: be direct and get to the reason quickly, still following YOUR SCRIPT.";
+// Jenna, Rebecca and George always get the compact rules, with the four lines that contradict their master prompts
+// replaced: the regional scripts, the "never word for word" brief line (Tania's scripts are word for word), the two-sentence cap (their scripts have longer lines), the "give the fallback's
+// number" line (their scripts have no number), and the retired "who handles the website" question (their master
+// prompts ask exactly that).
+function masterRules(out) {
+  const end = out.lastIndexOf(PHONE_RULES_END);
+  const i = out.indexOf("\n15. EAST COAST");
+  if (i >= 0 && i < end) out = out.slice(0, i) + "\n" + MASTER_REGIONAL + "\n" + out.slice(end);
+  return out
+    .replace("at most two short sentences per turn;", "keep turns short (a longer line from YOUR SCRIPT is fine);")
+    .replace("open with its idea (your own words, never word for word)", "follow it (word for word wherever it or YOUR SCRIPT says so)")
+    .replace(/\n9\. [^\n]*/, "\n9. QUESTIONS YOU CAN'T ANSWER: never guess a product, a price or a rule that isn't in your prompt. Say who will cover it, as your REBUTTALS say, and keep going.")
+    .replace(/ \(when was the site last checked for compliance -- never "who handles it\/compliance\/the website", that question is retired for every compliance caller\)/, "");
 }
 export function withPhoneRules(ins, agent) {
   const text = String(ins || "");
@@ -162,10 +184,11 @@ export function withPhoneRules(ins, agent) {
   const expertPronoun = isJon ? "she" : "he", expertPronounObj = isJon ? "her" : "him";
   const rules = agent === "jennifer" ? JENNIFER_RULES : (agent === "rachel" || agent === "rebeccain" || agent === "jonathanin") ? INBOUND_RULES : PHONE_RULES; // jonathanin = Tania calls Jonathan (Dec 11 2026)
   // One AI answer per agent (Tania, Nov 9): with the AI QUESTION RULE block in the prompt, rule 6 points to it; without it, rule 6 carries the full answer.
-  const ai = base.includes("\n### AI QUESTION RULE (WebSwan)") || base.startsWith("### AI QUESTION RULE (WebSwan)") ? AI_RULE_SHORT : AI_RULE_FULL;
+  const ai = MASTER_PROMPT_AGENTS.has(agent) ? AI_RULE_MASTER : base.includes("\n### AI QUESTION RULE (WebSwan)") || base.startsWith("### AI QUESTION RULE (WebSwan)") ? AI_RULE_SHORT : AI_RULE_FULL;
   const firstName = fullAgentName(agent);
   const fill = (r) => r.replace("{{AI_RULE}}", () => ai).replace("{{PERSONA}}", () => persona(agent)).replace(/\{\{RACHEL_TITLE\}\}/g, title).replace(/\{\{FALLBACK_TITLE\}\}/g, title).replace(/\{\{FALLBACK_NAME_UC\}\}/g, expertName.toUpperCase()).replace(/\{\{FALLBACK_FULL\}\}/g, expertFull).replace(/\{\{FALLBACK_NAME\}\}/g, expertName).replace(/\{\{FALLBACK_PRONOUN_OBJ\}\}/g, expertPronounObj).replace(/\{\{FALLBACK_PRONOUN_POSS\}\}/g, expertPronounObj === "her" ? "her" : "his").replace(/\{\{FALLBACK_PRONOUN\}\}/g, expertPronoun).replace(/\{\{AGENT_NAME\}\}/g, firstName) + "\n\n" + base;
   if (!base) return "";
+  if (MASTER_PROMPT_AGENTS.has(agent)) return masterRules(fill(COMPACT_PHONE_RULES));
   let out = fill(rules);
   if (out.length > 29900) { // Nov 17: too long for Cartesia -> compact rules instead of silently keeping old ones
     if (agent === "rachel") { const i = rules.indexOf(FRONT_DESK_FULL_START), j = i >= 0 ? rules.indexOf("\n", i) : -1; if (i >= 0 && j > i) out = fill(rules.slice(0, i) + FRONT_DESK_SHORT + rules.slice(j)); }

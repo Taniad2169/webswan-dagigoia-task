@@ -16,14 +16,15 @@ const jenna = CALL_BLOCKS.jenna.join("\n");
 const tasks = { doctor: JENNA_COMPLIANCE_TASK, attorney: JENNA_ATTORNEY_TASK };
 
 test("Jenna: every opening starts with her name ('Hi, this is Jenna'), never the business echo", () => {
-  assert.ok(CALL_BLOCKS.jenna[1].includes('"Hi, this is Jenna. Is Dr. {{lead_name}} available?"') && !/"Hi, this is Jenna\. How is it going\?/.test(CALL_BLOCKS.jenna[1]), "Dec 9: no 'How is it going?' in the doctor opening");
+  assert.ok(CALL_BLOCKS.jenna[1].includes('"Hi, this is Jenna with WDS Compliance. Is Dr. {{lead_name}} available?"') && !/"Hi, this is Jenna\. How is it going\?/.test(CALL_BLOCKS.jenna[1]), "Dec 9: no 'How is it going?' in the doctor opening");
   for (const [k, t] of Object.entries(tasks)) assert.ok(t.includes('your very first sentence is: "Hi, this is Jenna'), k + " task opening");
   assert.ok(/CALLER: never answer as or echo the business|you are the CALLER/i.test(CALL_BLOCKS.jenna[0] + tasks.doctor));
   const rules = withPhoneRules(jenna, "jenna");
   assert.ok(/begins "Hi, this is Jenna"/.test(rules) && /wins over your call brief/.test(rules), "phone-rules persona carries the hard rule");
   assert.ok(!/begins "Hi, this is Jenna"/.test(withPhoneRules("x".repeat(300), "george")), "other agents unaffected");
   const src = read("../../functions/rachel-after-call.mjs");
-  assert.ok(src.includes('"Hi, this is Jenna. Is Doctor [first name] available?"') && /Your first sentence ALWAYS begins/.test(src), "synced MUST-SAY opening");
+  // Dec 25 2026: the opening lives once, in YOUR SCRIPT; the old synced MUST-SAY copy is retired from her live prompt
+  assert.ok(/const MUST_SAY_AGENTS = \[\];/.test(src) && /jenna: \[[^\n]*MUST-SAY GREETING AND CLOSING/.test(src), "MUST-SAY block retired for Jenna");
 });
 
 test("Jenna: NY/NJ/PA/CT greeting wording is untouched", () => {
@@ -33,7 +34,7 @@ test("Jenna: NY/NJ/PA/CT greeting wording is untouched", () => {
 });
 
 test("Jenna: Tania's Dec 7 doctor script is word-for-word in her baseline, per-call task and must-say block", () => {
-  const DOC_CLOSE = "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day.";
+  const DOC_CLOSE = "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Goodbye, have a nice rest of your day."; // Dec 25 2026 master prompt close
   const REBUT = "Plaintiff firms now run automated scans on doctors' websites. They look for two things: accessibility barriers on appointment booking and patient forms, and tracking pixels on appointment pages. Under HIPAA that can count as PHI (protected health information). The pixel issue is the bigger one for doctors.";
   const flat = (x) => x.replace(/\s+/g, " ");
   assert.ok(flat(CALL_BLOCKS.jenna[1]).includes(DOC_CLOSE), "baseline script close");
@@ -41,15 +42,15 @@ test("Jenna: Tania's Dec 7 doctor script is word-for-word in her baseline, per-c
   assert.ok(flat(JENNA_COMPLIANCE_TASK).includes(DOC_CLOSE), "per-call task close");
   assert.ok(flat(JENNA_COMPLIANCE_TASK).includes("I just need the best email to send the doctor the audit report concerning HIPAA, ADA and cookie privacy compliance"), "per-call task email ask");
   const ms = read("../../functions/rachel-after-call.mjs");
-  assert.ok(ms.includes(DOC_CLOSE) && ms.includes('name === "Jenna" ?'), "MUST-SAY closing is Jenna-specific");
+  assert.ok(/const MUST_SAY_AGENTS = \[\];/.test(ms), "no second copy of the close in a synced MUST-SAY block (Dec 25 2026)");
   assert.ok(!/office administrator/.test(jenna), "doctor-or-administrator question gone from Jenna");
   assert.ok(!ms.includes("Rebecca will follow up to arrange a brief appointment with Jonathan"), "old close gone from must-say");
 });
 
-test("Jenna: lets the person answer, ~3 seconds of silence then ends; shared GOODBYE_RULE untouched for others", () => {
-  assert.ok(/wait about three seconds, then end politely/.test(CALL_BLOCKS.jenna[0]));
-  assert.ok(/Never cut off or talk over someone still speaking/.test(CALL_BLOCKS.jenna[0]));
-  assert.ok(/wait for them to answer \("goodbye"/.test(CALL_BLOCKS.george[0]), "George keeps the shared GOODBYE_RULE");
+test("Jenna: lets the person answer, then closes with the master-prompt goodbye; shared GOODBYE_RULE untouched for others", () => {
+  assert.ok(/Close with "Goodbye, have a nice rest of your day\." and end the call/.test(CALL_BLOCKS.jenna[0]));
+  assert.ok(/never interrupt or talk over anyone/i.test(CALL_BLOCKS.jenna[0]));
+  assert.ok(/wait for them to answer \("goodbye"/.test(CALL_BLOCKS.rachelout[0] + CALL_BLOCKS.jonathan[0] + CALL_BLOCKS.monica[0]), "other agents keep the shared GOODBYE_RULE");
 });
 
 test("Jenna and Rachel assembled prompts stay under the Cartesia hard cap", () => {

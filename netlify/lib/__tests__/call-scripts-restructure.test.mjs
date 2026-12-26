@@ -146,7 +146,7 @@ test("withPhoneRules() rebuild for jonathan stays under the hard cap after the D
 // listening, and she never once said the call may be recorded. Guard both fixes.
 test("Rebecca's script discloses recording up front and asks for the decision-maker before the full campaign pitch", () => {
   const [, scriptSrc] = CALL_BLOCKS.rebecca;
-  assert.ok(/this call may be recorded/i.test(scriptSrc), "must disclose recording proactively, not only if asked");
+  assert.ok(/recording notice only where the phone rules require it/i.test(scriptSrc), "Dec 25 2026: recording notice only in states that require it (phone rules)");
   assert.ok(/available/i.test(scriptSrc) && /PAUSE/.test(scriptSrc), "must ask for the decision-maker and pause for the real answer");
   assert.ok(/NEVER folded into the same breath/i.test(scriptSrc), "must not fold the pitch and the availability question into one turn");
 });
@@ -349,7 +349,7 @@ test("HOW_PARTS: every agent is told to ask for the doctor/attorney by {{lead_na
 
 test("George's three 'ask if available' lines (HOW, English script, Spanish script) all reference {{lead_name}}", () => {
   const [howSrc, scriptSrc] = CALL_BLOCKS.george;
-  assert.ok(/is dr\. \{\{lead_name\}\}|is attorney \{\{lead_name\}\}/i.test(howSrc), "George's HOW must give a concrete {{lead_name}} phrasing, not just 'by name if you have one'");
+  assert.ok(/is dr\. \{\{lead_name\}\}|attorney \{\{lead_name\}\}/i.test(howSrc), "George's HOW must give a concrete {{lead_name}} phrasing, not just 'by name if you have one'");
   assert.ok(scriptSrc.includes("{{lead_name}}"), "George's English SCRIPT line 2 must reference {{lead_name}}");
   assert.ok(GEORGE_SPANISH_SCRIPT.includes("{{lead_name}}") || scriptSrc.includes("{{lead_name}}"), "the ask-if-available line must carry {{lead_name}} through to the Spanish script too");
 });

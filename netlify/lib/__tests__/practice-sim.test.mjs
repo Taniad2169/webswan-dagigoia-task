@@ -35,7 +35,7 @@ for (const a of SIM_AGENTS) {
 }
 test("Jenna practice runs the real per-call doctor task and locked opening", () => {
   const p = buildSimPrompt("jenna", { kind: "doctor", leadName: "Dr. Patel", state: "CA", findings: "copyright 2019" }, liveBlocksFor("jenna"));
-  assert.match(p, /Hi, this is Jenna\. Is Dr\. Dr\. Patel available\?|Hi, this is Jenna\. Is Dr\./);
+  assert.match(p, /Hi, this is Jenna with WDS compliance\. Is Doctor|Hi, this is Jenna with WDS Compliance\. Is Dr\./i);
   assert.match(p, /Rebecca will be calling to set the 10-minute appointment with Jonathan/);
 });
 test("attorney practice uses the attorney ADS script", () => {

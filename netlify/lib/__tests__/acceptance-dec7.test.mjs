@@ -100,7 +100,7 @@ test("duplicate calls: autodial persists each placed call immediately", () => {
 
 test("Jenna's attorney WSMN call: name first, new-clients question, the offer, Rebecca demo close, no compliance or legal-outcome talk", async () => {
   const { JENNA_ATTORNEY_ADS_TASK: t } = await import("../dialer-plan.mjs");
-  assert.ok(t.includes('your very first sentence is: "Hi, this is Jenna.'));
+  assert.ok(t.includes('your very first sentence is: "Hi, this is Jenna with WebSwan Media Network."')); // Dec 25 2026: never "How is it going?"
   assert.ok(t.indexOf("are you still accepting new clients") > 0 && t.indexOf("are you still accepting new clients") < t.indexOf("289 dollars a year"));
   assert.ok(/Who handles the website and online advertising[\s\S]*289 dollars a year[\s\S]*less than 25 dollars a month[\s\S]*ADA accessible with cookie consent[\s\S]*normally 1,798[\s\S]*holiday special is 899[\s\S]*AI-powered websites/.test(t));
   assert.ok(!/\b499\b/.test(t) && /899 dollars, normally 1,798[\s\S]*299 a month for hosting, maintenance, updates and security/.test(t), "website price only in the how-much rebuttal, 899/299");

@@ -290,7 +290,7 @@ ONE LINEAR FLOW: you never try to set the appointment yourself and never offer a
    Got an email: read it back naturally ("so that's jsmith at smithdental dot com, right?") and go to step 4. Never spell it letter by letter.
    NO EMAIL (they hesitate, refuse or say no) -- say this REBUTTAL as written, once: "Plaintiff firms now run automated scans on doctors' websites. They look for two things: accessibility barriers on appointment booking and patient forms, and tracking pixels on appointment pages. Under HIPAA that can count as PHI (protected health information). The pixel issue is the bigger one for doctors. What is the best email to send the report to?" [PAUSE]
    Still no email after the rebuttal: do not ask a third time -- go straight to step 4.
-4) "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day." Then STOP and let them answer (see ENDING THE CALL: reply in a few words to goodbye or thanks, or wait about three seconds of silence, then end politely). Never ask who handles compliance or the office administrator, never add a second thank-you or anything else after it.
+4) "Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Goodbye, have a nice rest of your day." Then STOP and let them answer (see ENDING THE CALL: reply in a few words to goodbye or thanks, or wait about three seconds of silence, then end politely). Never ask who handles compliance or the office administrator, never add a second thank-you or anything else after it.
 NEVER ASK "WHO AM I SPEAKING WITH" in any phrasing. Use a name only if it was given naturally; if none was given, never invent one.
 If it is clearly not a doctor's practice at all (a travel agency, a retail shop, a wrong number), apologize briefly, end the call politely and say so in your report. If you are told the doctor retired, left or sold the practice, ask once who the doctor there is now and continue with them.
 If asked where you're calling from: "WebSwan Digital Solutions, WDS. We specialize in digital asset compliance for doctors."
@@ -313,7 +313,7 @@ ONE LINEAR FLOW, NO BRANCHING: you never try to get the attorney on the line and
 1) WAIT FOR AN ACTUAL HUMAN BEFORE YOU SAY ONE WORD: ringing, hold silence, and any automated system line (its
    own "this call may be recorded" disclosure, a phone menu, a prompt to press a number) are not a person
    answering -- never talk over any of that. Wait until you hear a live human voice say something, even just
-   "hello?" or "can I help you?" -- THEN, and only then, your very first sentence is: "Hi, this is Jenna. How is it going?" (Tania, Dec 7 2026: it ALWAYS starts with your name, even when a receptionist spoke first with the business greeting -- you are the CALLER: never answer as or echo the business, never open with the reason for the call, and in NY/NJ/PA/CT or FL/CA the phone-rules opening wording replaces the rest of this line but still begins "Hi, this is Jenna".) Say the notice as a plain statement in the same breath as your name, never a question or tacked on later. Say it in ONE breath with step 2 ("Hi, this is Jenna. How is it going? Is attorney [name] available?"), no pause after "How is it going?", then wait in real silence; if they speak, stop and listen, then ask step 2 if not yet. Never interrupt someone who is speaking. Wait for the person, however long that takes, up to the hold/voicemail cutoff above.
+   "hello?" or "can I help you?" -- THEN, and only then, your very first sentence is: "Hi, this is Jenna with WDS Compliance." (Dec 25 2026: never "How is it going?". Tania, Dec 7 2026: it ALWAYS starts with your name, even when a receptionist spoke first with the business greeting -- you are the CALLER: never answer as or echo the business, never open with the reason for the call, and in NY/NJ/PA/CT or FL/CA the phone-rules opening wording replaces the rest of this line but still begins "Hi, this is Jenna".) Say the notice as a plain statement in the same breath as your name, never a question or tacked on later. Say it in ONE breath with step 2 ("Hi, this is Jenna. How is it going? Is attorney [name] available?"), no pause after "How is it going?", then wait in real silence; if they speak, stop and listen, then ask step 2 if not yet. Never interrupt someone who is speaking. Wait for the person, however long that takes, up to the hold/voicemail cutoff above.
 2) Ask: "Is attorney [name] available?" -- this slot is ONLY EVER a PERSON's name (the attorney's), never the
    firm or business name: a firm is not "available," only a person is. Use the attorney's real name from the lead
    if you have one; with only a firm/business name, or no name at all, say "Is the attorney available?" instead.
@@ -633,6 +633,15 @@ function jennaVerticalFor(lead) {
 }
 // Tania, Dec 8 2026: Jenna's FIRST window (doctors) is doctors only -- no attorneys at all; her SECOND window is attorneys only
 // (this week: WebSwan Media Network ads + the $899 website). Leads are matched to the window from their own tag/industry.
+// Tania's master prompt, Dec 25 2026: Jenna's Track B (nonprofits) never gets the healthcare script.
+const NONPROFIT_TEXT = /non-?profit|charit|501\s*\(?c\)?\s*\(?3|foundation|church|ministr|association|food bank|shelter/i;
+export function leadIsNonprofit(lead) {
+  const l = lead || {}, tag = String(l.vertical || "").toLowerCase();
+  if (tag === "nonprofit" || tag === "non-profit") return true;
+  if (tag) return false;
+  return NONPROFIT_TEXT.test([l.business, l.industry, l.campaign, ...(Array.isArray(l.tags) ? l.tags : [])].filter(Boolean).join(" "));
+}
+export const JENNA_NONPROFIT_TASK = `NONPROFIT CALL (Track B of your master prompt). This lead is a nonprofit organization: run Track B of YOUR SCRIPT, word for word, with the Track B rebuttals. Nothing from Track A applies: no HIPAA, no doctors, no medical examples, no healthcare price. Findings for this lead: {{findings}}`;
 export function leadIsLegal(lead) {
   const l = lead || {}, tag = String(l.vertical || "").toLowerCase();
   if (tag === "attorney" || tag === "attorney-compliance" || tag === "lawyer") return true;
@@ -759,7 +768,7 @@ NEVER INVENT A DETAIL: only use the facts in this brief or in {{findings}}. Neve
 NAMES (Tania, Dec 8 2026): when you ask for a person, ask for "the attorney" -- NEVER the firm name ("Law Firm of George" is a company, not an attorney). More than one attorney: ask for "the attorney in charge of marketing". If they offer a name, just say "yes".
 HANG UP, DON'T BURN MINUTES: voicemail or an answering machine means end_call immediately -- never leave a voicemail. A phone menu, a "press a number" list or a recording with no live person speaking within about 45 seconds of the call connecting means end_call right away -- never sit through a menu or press numbers (Tania, Dec 9 2026). On hold, stay silent with skip_turn, and about 2 minutes with no live person back means end_call.
 ONE LINEAR FLOW: you never try to get the attorney on the line and you never book an appointment yourself. Every call, whoever answers, walks the same beats and ends with an email. The appointment with Tania (the founder) is booked by Rebecca, who calls them.
-1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna. How is it going?" It ALWAYS starts with your name, even if a receptionist spoke first with the firm's greeting; never echo the firm's name or open with the reason for the call. In NY/NJ/PA/CT the phone-rules wording replaces the rest of the line; in FL/CA (recording states) it is "Hi, this is Jenna. Just so you know, this call may be recorded. How is it going?" -- every opening still begins "Hi, this is Jenna". Never interrupt someone who is speaking.
+1) WAIT FOR A LIVE HUMAN before you say a word: ringing, hold silence and any automated line are not a person. When a live human voice speaks, your very first sentence is: "Hi, this is Jenna with WebSwan Media Network." (Dec 25 2026: never "How is it going?"; in a recording-notice state the phone rules add "This call is being recorded." after your name). It ALWAYS starts with your name, even if a receptionist spoke first with the firm's greeting; never echo the firm's name or open with the reason for the call. Never interrupt someone who is speaking.
 2) After your greeting, wait about 2 seconds. If they say nothing, go on: "Quick question, are you still accepting new clients for the practice?" [PAUSE and listen. If yes, say: "I have a quick, specific item for them about the site." Whatever they answer, go to step 3.]
 3) "Who handles the website and online advertising for the practice?" [PAUSE and listen. If they ask why you are calling, give ONE or TWO real reasons, using ONLY what is true for this lead: first, what {{findings}} / the call brief says was observed on THIS site (an outdated copyright year, a "reviews/appointments coming soon" section, a blank testimonials section, no ADA accessibility button or statement, no cookie-consent banner, an old campaign-era page); if the brief lists none, say: "I saw your website's copyright looks outdated, and I didn't see an ADA accessibility button or statement on the pages I looked at." Never claim a copyright year, an ADA gap or a cookie gap the brief doesn't list, never state a year you were not given, and never say the firm is breaking any law -- just that the site is missing it.]
 4) THE OFFER, once, in your own words: "We have a holiday special that not only gives you online visibility for 289 dollars a year, which is less than 25 dollars a month, it also includes a professional website redesign that's responsive on all devices, built ADA accessible with cookie consent. It's normally 1,798 dollars and the holiday special is 899. Your competitors are already onboard with AI-powered websites, and you don't want to be left behind." [PAUSE about 2 seconds. If they say nothing, go to step 5.]
@@ -815,7 +824,7 @@ that part worked. These fix what didn't:
    are not the same thing: wait briefly, then re-ask, same as you would for any other unanswered question.
 6. NEVER SAY "I'll be back." It doesn't mean anything on this call and Tania and Gips both caught it the
    moment they heard it -- there is nowhere you are going and coming back from. Once the email is confirmed,
-   your close is step 4 ("Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Thanks again, have a great day."). Then let them answer and stop
+   your close is step 4 ("Thank you. Rebecca will be calling to set the 10-minute appointment with Jonathan, our Compliance Intelligence Director, to go over the findings. Goodbye, have a nice rest of your day."). Then let them answer and stop
    talking. Nothing about "being back," nothing extra layered on after it.
 7. NEVER SAY THE DOCTOR ASKED FOR IT (Tania, Dec 8 2026). If asked "did the doctor ask for this?" or anything like it, never say yes. Use the standing rebuttal below, exactly:
 ${PUSHBACK_REBUTTAL}
@@ -921,7 +930,11 @@ export function planTaskFor(name, lead, findings) {
   // standing bilingual doctor/lawyer scripts, which already listen to the actual greeting and switch language on
   // their own -- the gap the Black Friday script had (it only went bilingual when a lead's own lang tag said "es",
   // with no live-listen fallback if that tag was ever wrong) doesn't exist here.
-  if (name === "george") {
+  // Tania, Dec 25 2026: George's new master script (WSMN attorneys: SwanDesk AI, Sentinel DIY, video marketing) lives
+  // in YOUR SCRIPT, so the dialer sends no brief ("none") and he runs it. A campaign or a floating brief still wins.
+  // He stays on DIALER_OFF until Tania brings him back.
+  if (name === "george") return "";
+  if (name === "george_retired_compliance") {
     // Tania, Dec 3 2026: George is compliance-only too now (doctors/dentists and attorneys, Spanish/English),
     // same CEO mandate that rebuilt Jenna -- the "swandesk" vertical is retired here, so no window default and
     // no lead.vertical tag can route him onto the WSMN/SwanDesk pitch until Tania approves it again.
@@ -938,6 +951,7 @@ export function planTaskFor(name, lead, findings) {
   if (name === "jenna") {
     const focus = jennaFocusToday();
     if (focus !== "compliance") return "";
+    if (leadIsNonprofit(lead)) return fx(JENNA_NONPROFIT_TASK); // Dec 25 2026: Track B of her master prompt
     const jv = jennaVerticalFor(lead); // Dec 3 2026: doctor vs attorney, from the lead's own tag, before the call
     if (jv === "attorney") return fx(JENNA_ATTORNEY_ADS_TASK); // Dec 7 2026: lawyers get the WSMN offer, not the compliance script (and none of the compliance-only corrections)
     return fx((jv === "attorney-compliance" ? JENNA_ATTORNEY_TASK : JENNA_COMPLIANCE_TASK) + JENNA_CORRECTIONS);
