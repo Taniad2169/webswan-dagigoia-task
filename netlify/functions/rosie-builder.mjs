@@ -13,6 +13,7 @@ import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
 import { askAI, readPage, researchWeb } from "../lib/team.mjs";
+import { CODEPEN_KNOWLEDGE } from "../lib/ai-visual-tools-knowledge.mjs"; // Tania, Dec 25 2026: CodePen for Rosie
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
@@ -357,7 +358,7 @@ export default async (req) => {
 
   let text;
   try {
-    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM, turnMessages, 1200);
+    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM + CODEPEN_KNOWLEDGE, turnMessages, 1200);
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
     const sp = splitPieceMarker(text); text = sp.text || text;
     if (sp.done && client) { countPiece(client); try { await clientStore().setJSON("client/" + clientCode, client); } catch (e2) { /* never lose the visitor's answer over a counter write */ } }

@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { AGENTS } from "../team.mjs";
+import { BOTZO_KNOWLEDGE, CODEPEN_KNOWLEDGE } from "../ai-visual-tools-knowledge.mjs";
+
+test("Botzo knowledge goes to the strategy, research and outreach agents only", () => {
+  for (const k of ["claude", "dispatch", "mariska", "sebastien", "mitsouko"]) assert.ok(AGENTS[k].system.includes(BOTZO_KNOWLEDGE), k);
+  for (const k of ["jenna", "rebecca", "george", "rachel"]) if (AGENTS[k]) assert.ok(!AGENTS[k].system.includes("BOTZO"), k);
+  assert.match(BOTZO_KNOWLEDGE, /opt-in/); assert.match(BOTZO_KNOWLEDGE, /Never say WebSwan partners with/);
+});
+
+test("CodePen reaches Mitsouko and Rosie", () => {
+  assert.ok(AGENTS.mitsouko.system.includes(CODEPEN_KNOWLEDGE));
+  const r = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
+  assert.match(r, /ROSIE_SYSTEM \+ CODEPEN_KNOWLEDGE/);
+  assert.ok(!/BOTZO/.test(r), "no competitor talk on Rosie's public page");
+});
