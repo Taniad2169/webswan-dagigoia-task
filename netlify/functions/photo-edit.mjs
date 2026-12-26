@@ -20,7 +20,7 @@ export default async (req) => {
   if (!PHOTO_MODES.includes(mode)) return reply(400, { error: "Unknown picture job." }, origin);
   let prompt, img;
   let img2 = null;
-  try { prompt = buildEditPrompt(mode, b.details); img = checkImage(b.image); if (mode === "bgphoto") { if (!b.image2) throw new Error("Add the background picture too."); img2 = checkImage(b.image2); } } catch (e) { return reply(400, { error: e.message }, origin); }
+  try { prompt = buildEditPrompt(mode, b.details); img = mode === "create" ? null : checkImage(b.image); if (mode === "bgphoto") { if (!b.image2) throw new Error("Add the background picture too."); img2 = checkImage(b.image2); } } catch (e) { return reply(400, { error: e.message }, origin); }
   const st = getStore({ name: "photo-edit-usage", consistency: "strong" });
   const key = "day/" + today();
   let used = 0; try { used = ((await st.get(key, { type: "json" })) || {}).n || 0; } catch (e) { /* counter is best-effort */ }

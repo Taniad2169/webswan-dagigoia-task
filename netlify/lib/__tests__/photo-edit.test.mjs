@@ -88,3 +88,15 @@ test("Dec 25 2026: a new background from a second picture (bgphoto) sends both p
   await geminiEditImage({ mime: "image/jpeg", data: "X" }, "p", fake, "k");
   assert.equal(sent.contents[0].parts.length, 2, "one picture when there is no background picture");
 });
+
+test("Dec 25 2026: create a picture from words only (no photo), with the safety lines", async () => {
+  const { buildEditPrompt, geminiEditImage } = await import("../photo-edit.mjs");
+  assert.throws(() => buildEditPrompt("create", ""), /Describe the picture/);
+  const pr = buildEditPrompt("create", "a lighthouse at dusk, watercolor");
+  assert.match(pr, /lighthouse at dusk/); assert.match(pr, /Never show a real, identifiable person/);
+  let sent = null;
+  const fake = async (url, opt) => { sent = JSON.parse(opt.body); return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { data: "AAA", mimeType: "image/png" } }] } }] }) }; };
+  const out = await geminiEditImage(null, pr, fake, "k");
+  assert.equal(sent.contents[0].parts.length, 1); assert.equal(out.data, "AAA");
+  assert.match(readFileSync(new URL("../../functions/photo-edit.mjs", import.meta.url), "utf8"), /mode === "create" \? null : checkImage/);
+});

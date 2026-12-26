@@ -4,7 +4,8 @@
 import crypto from "node:crypto";
 
 // Dec 25 2026: "bgphoto" = new background taken from a second picture (Aleksandra's Smart edits).
-export const PHOTO_MODES = ["restore", "remove", "holiday", "special", "background", "bgphoto"];
+// Dec 25 2026: "create" = a brand-new picture from a description only, no photo uploaded (like Gemini).
+export const PHOTO_MODES = ["restore", "remove", "holiday", "special", "background", "bgphoto", "create"];
 const MAX_BYTES = 4 * 1024 * 1024;
 const MIMES = ["image/jpeg", "image/png", "image/webp"];
 export const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -28,6 +29,10 @@ export function buildEditPrompt(mode, details) {
     if (!d) throw new Error("Tell me the new background (for example: plain white, a soft blue studio, a sunny beach, or: remove the background and make it plain white).");
     return `Change only the background of this photo. New background: ${d}. Cut the person or main subject out cleanly, including hair and fine edges, with no halo, fringe or leftover pieces of the old background, then place them on the new background with matching light, shadow and perspective so it looks natural. If the owner asked to "remove" the background without naming a scene, use a plain, clean white background. Do not change the person or main subject. ${KEEP} ${NEVER}`;
   }
+  if (mode === "create") {
+    if (!d) throw new Error("Describe the picture you want (for example: a cozy coffee shop at sunrise, watercolor style).");
+    return `Create one original, high-quality picture of: ${d}. Make it look polished and well composed, in the style asked for (photo-like, illustration, watercolor, abstract and so on). Never show a real, identifiable person or public figure, a company logo or brand, or a copyrighted character; invent original people and designs instead. Never copy a real person's face, and never make an ID, passport, licence, certificate or other legal document, or a fake receipt or record. Nothing sexual, violent, hateful or frightening. Add written words only if the description asks for them, spelled exactly as given.`;
+  }
   if (mode === "bgphoto") return `You get two pictures. Change only the background of the FIRST picture: cut the person or main subject out cleanly, including hair and fine edges, with no halo or leftover pieces of the old background, and place them on the SECOND picture, used as the new background, with matching light, shadow, scale and perspective so it looks like one real photo.${d ? " Extra wish: " + d + "." : ""} ${KEEP} ${NEVER}`;
   throw new Error("Unknown picture job.");
 }
@@ -48,7 +53,7 @@ export async function geminiEditImage(img, prompt, fetchImpl = fetch, key = proc
   for (const m of models) for (const cfg of [{ responseModalities: ["IMAGE"] }, { responseModalities: ["TEXT", "IMAGE"] }]) {
     const r = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: img.mime, data: img.data } }].concat(extra ? [{ inlineData: { mimeType: extra.mime, data: extra.data } }] : []) }], generationConfig: cfg })
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }].concat(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []).concat(extra ? [{ inlineData: { mimeType: extra.mime, data: extra.data } }] : []) }], generationConfig: cfg })
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const er = `${m} ${r.status}: ${(j.error && j.error.message) || ""}`; if (r.status === 404) { if (!last) last = er; break; } last = er; continue; }
