@@ -16,3 +16,10 @@ test("CodePen reaches Mitsouko and Rosie", () => {
   assert.match(r, /ROSIE_SYSTEM \+ CODEPEN_KNOWLEDGE/);
   assert.ok(!/BOTZO/.test(r), "no competitor talk on Rosie's public page");
 });
+
+test("Midjourney, ComfyUI and Runway reach Mitsouko (full) and Rosie (public short version)", async () => {
+  const { AI_VISUAL_TOOLS } = await import("../ai-visual-tools-knowledge.mjs");
+  assert.ok(AGENTS.mitsouko.system.includes(AI_VISUAL_TOOLS));
+  const r = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
+  assert.match(r, /ROSIE_SYSTEM \+ CODEPEN_KNOWLEDGE \+ AI_VISUAL_TOOLS_SHORT/);
+});

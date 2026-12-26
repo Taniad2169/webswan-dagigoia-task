@@ -2064,7 +2064,7 @@ AGENTS.sentinel.system += ZEELY_AD_BRIEF;
 // Claudie Boo (CTO) and Sentinel (Sentinel DIY's own AI) both carry the Durable competitor brief Tania fed them, Dec 6 2026.
 AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
 // Tania, Dec 25 2026: Midjourney, ComfyUI, Runway and the Masters of AI course, for ClaudieBoo, Jimmy, Dispatch and Sentinel (Studio).
-for (const k of ["claude", "jimmy", "dispatch", "sentinel"]) AGENTS[k].system += AI_VISUAL_TOOLS;
+for (const k of ["claude", "jimmy", "dispatch", "sentinel", "mitsouko"]) AGENTS[k].system += AI_VISUAL_TOOLS;
 for (const k of ["claude", "sentinel", "mitsouko"]) AGENTS[k].system += CODEPEN_KNOWLEDGE; // Tania, Dec 25 2026: CodePen for ClaudieBoo, Sentinel (Studio) and Mitsouko (Rosie gets it in rosie-builder.mjs)
 for (const k of ["claude", "dispatch", "mariska", "sebastien", "mitsouko"]) AGENTS[k].system += BOTZO_KNOWLEDGE; // Tania, Dec 25 2026: Botzo market knowledge
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;

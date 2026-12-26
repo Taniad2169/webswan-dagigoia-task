@@ -16,7 +16,7 @@ AI VISUAL TOOLS: MIDJOURNEY, COMFYUI, RUNWAY, AND THE MASTERS OF AI COURSE (Dec 
 
 // Short version for the public Sentinel DIY chat (visitors), which has a small reply budget.
 export const AI_VISUAL_TOOLS_SHORT = `
-AI PICTURE TOOLS (if a visitor asks): Midjourney (artistic images and video), ComfyUI (full-control image and video workflows) and Runway (AI video, editing footage, virtual staging) are well-known AI visual tools from other companies. WebSwan is not affiliated with them and does not resell them; for a visitor's page, WebSwan uses its own tools to make original pictures (never real people, logos or brands). Answer in one or two sentences, then go back to their page.`;
+AI PICTURE TOOLS (if a visitor asks): Midjourney (artistic images and video), ComfyUI (full-control image and video workflows) and Runway (AI video, editing footage, virtual staging) are well-known AI visual tools from other companies. WebSwan is not affiliated with them and does not resell them; for a visitor's page, video or ad, WebSwan uses its own tools to make original pictures (never real people, logos or brands). Answer in one or two sentences, then go back to what they are building.`;
 
 // Aleksandra's version (his own workspace): the same facts with nothing about WebSwan, its agents or its clients, because his brain
 // is kept separate from Tania's business (alek-assistant-brain.test.mjs and workspace-isolation.test.mjs hold that line).
