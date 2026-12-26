@@ -30,3 +30,9 @@ test("Mariska knows the daily manifestation practice and the tools Tania shared"
   assert.match(MANIFESTATION_KNOWLEDGE, /MANIFESTIVE/); assert.match(MANIFESTATION_KNOWLEDGE, /Victoria Jackson/);
   assert.match(MANIFESTATION_KNOWLEDGE, /Never promise/);
 });
+
+test("Sebastien (229 line) books with Rachel's inbound calendar tools and never gets his AI Office notes on the phone", () => {
+  const vc = fs.readFileSync(new URL("../../functions/voice-calls.mjs", import.meta.url), "utf8");
+  assert.match(vc, /a === "sebastien" \? \["caller", "slotsIn", "bookIn"\]/);
+  assert.match(vc, /notes = name === "sebastien" \? \[\] : phoneNotes/);
+});

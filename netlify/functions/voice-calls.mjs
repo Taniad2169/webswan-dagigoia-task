@@ -89,7 +89,9 @@ const RECEPTIONISTS = ["jennifer"];
 // (compliance-topic) call fell through the keyword guess into "appointment with Jonathan" instead of orange.
 // Giving him his own "bookJon" tool (same booking, plus a fixed booked_by:"jonathan" field) instead of the
 // shared one fixes that at the source -- everyone else keeps "book" exactly as before.
-const TOOLSET = (a) => a === "jonathanin" ? [] : a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : a === "jonathan" ? ["slots", "bookJon", "headsUp"] : ["slots", "book", "headsUp"];
+// Tania, Dec 26 2026: "add it" -- Sebastien answers the 229 line and now books the 10-minute appointment with Tania himself,
+// with the same inbound calendar tools Rachel has (caller lookup, open times, booking).
+const TOOLSET = (a) => a === "jonathanin" ? [] : a === "sebastien" ? ["caller", "slotsIn", "bookIn"] : a === "jennifer" ? ["provider", "client", "slotsIn", "bookIn"] : a === "rachel" ? ["caller", "provider", "slotsIn", "bookIn"] : a === "rebeccain" ? ["caller", "slotsIn", "bookIn", "headsUp"] : (a === "george" || a === "jenna" || a === "monica") ? ["headsUp"] : a === "jonathan" ? ["slots", "bookJon", "headsUp"] : ["slots", "book", "headsUp"];
 // Virtual-receptionist plans. "basic" = appointment setter only: Jennifer gets name, practice, phone and hours, nothing else.
 const CLIENT_PLANS = {
   basic299: { label: "$299 Partial (standalone): appointment setter only", full: false },
@@ -1315,7 +1317,7 @@ export default async (req) => {
       // tagged category:"knowledge" (paid-source sales intelligence, vendor research, methodology) is for the AI
       // Office chat persona only and never gets written into a phone agent's live Cartesia call script, even on
       // a manual Voice Studio save.
-      try { const all = (await teamStore().get("brain-notes", { type: "json" })) || {}; notes = phoneNotes(all[name] || []); } catch (e) {}
+      try { const all = (await teamStore().get("brain-notes", { type: "json" })) || {}; notes = name === "sebastien" ? [] : phoneNotes(all[name] || []); } catch (e) {} // Dec 26 2026: Sebastien's brain-notes belong to his AI Office lead-profiler persona, never his inbound phone line (Tania: "remove them")
       if (notes.length) { ins = base + "\n\n" + NS + "\n" + notes.map((n) => "- " + n.note).join("\n") + "\n" + NE; notesKept = notes.length; }
       else ins = base;
     }
