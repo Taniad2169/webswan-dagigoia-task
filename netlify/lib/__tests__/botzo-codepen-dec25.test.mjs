@@ -23,3 +23,10 @@ test("Midjourney, ComfyUI and Runway reach Mitsouko (full) and Rosie (public sho
   const r = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
   assert.match(r, /ROSIE_SYSTEM \+ CODEPEN_KNOWLEDGE \+ AI_VISUAL_TOOLS_SHORT/);
 });
+
+test("Mariska knows the daily manifestation practice and the tools Tania shared", async () => {
+  const { MANIFESTATION_KNOWLEDGE } = await import("../ai-visual-tools-knowledge.mjs");
+  assert.ok(AGENTS.mariska.system.includes(MANIFESTATION_KNOWLEDGE));
+  assert.match(MANIFESTATION_KNOWLEDGE, /MANIFESTIVE/); assert.match(MANIFESTATION_KNOWLEDGE, /Victoria Jackson/);
+  assert.match(MANIFESTATION_KNOWLEDGE, /Never promise/);
+});

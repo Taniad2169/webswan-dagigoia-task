@@ -1,5 +1,5 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
-import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
+import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE, MANIFESTATION_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
 import { DURABLE_COMPETITOR_BRIEF } from "./durable-knowledge.mjs";
@@ -2067,6 +2067,7 @@ AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
 for (const k of ["claude", "jimmy", "dispatch", "sentinel", "mitsouko"]) AGENTS[k].system += AI_VISUAL_TOOLS;
 for (const k of ["claude", "sentinel", "mitsouko"]) AGENTS[k].system += CODEPEN_KNOWLEDGE; // Tania, Dec 25 2026: CodePen for ClaudieBoo, Sentinel (Studio) and Mitsouko (Rosie gets it in rosie-builder.mjs)
 for (const k of ["claude", "dispatch", "mariska", "sebastien", "mitsouko"]) AGENTS[k].system += BOTZO_KNOWLEDGE; // Tania, Dec 25 2026: Botzo market knowledge
+AGENTS.mariska.system += MANIFESTATION_KNOWLEDGE; // Tania, Dec 26 2026: daily manifestation practice for Mariska
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.
