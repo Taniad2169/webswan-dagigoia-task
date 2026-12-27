@@ -41,24 +41,23 @@ test("the pay link spells the bundle out on the invoice", () => {
 });
 
 // ---------------------------------------------------------------- he opens with the price, and names the issues
-test("Sentinel says the price in his very first reply", () => {
-  assert.match(sb, /SAY THE PRICE PLAINLY in that same first reply/, "the opening must state the price");
-  assert.match(sb, /\$698 to build the page, then \$199 a month after launch/, "both figures, in the opening");
-  assert.match(sb, /never as a sales pitch/, "said matter-of-factly, not pitched");
+test("Sentinel saves the price for the end (Tania, Dec 26 2026)", () => {
+  assert.match(sb, /Do NOT bring up the price at the start/);
+  assert.match(sb, /\$698 one time for the setup/);
+  assert.match(sb, /monitoring, hosting, maintenance and security/);
 });
 
-test("he names the KINDS of issues, and still refuses to hand over a report", () => {
-  assert.match(sb, /NAMES the kinds of issues the review actually flagged -- up to three of them/);
-  assert.match(sb, /never name a kind that is not in the flags below/, "he may not invent an issue");
-  // The report is still withheld -- "name the issues NOT giving them a full report".
-  assert.match(sb, /You do NOT give a report, a PDF, a checklist, a list or a written breakdown of any kind/);
-  assert.match(sb, /never name a specific link, page, image, number, quote or fix, never say how many/);
-  assert.match(sb, /takes a full inspection and audit, which is a separate paid service/);
+test("compliance is one Yes/No question, and the answer is saved with who gave it", () => {
+  assert.match(sb, /ADA accessibility and cookie privacy banners for \$399/);
+  assert.match(sb, /never explain or promise anything about compliance, penalties, lawsuits, waivers, audits or reports/);
+  assert.match(sb, /store\.setJSON\("compliance\/" \+ sessionId, record\)/);
+  assert.match(sb, /company: f\.businessName[\s\S]*name: f\.contactName[\s\S]*email: f\.email[\s\S]*phone: f\.phone/);
+  assert.match(sb, /paySettled && session\.complianceAddon && !session\.payLink/, "no payment before the answer is on file");
 });
 
 test("he still checks their site when they have one, and stays conversational", () => {
   assert.match(sb, /Ask whether they ALREADY HAVE A WEBSITE\. If yes, ask for the web address/);
-  assert.match(sb, /SITE REVIEW RESULT/, "a real read of their page feeds the headline");
+  assert.match(sb, /Never review, grade or criticize their current site/);
   assert.match(sb, /Stay warm and talkative the whole way through/);
   assert.match(sb, /MATCH THEIR ENERGY/);
 });

@@ -63,6 +63,7 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
     </div>
     <p class="err" id="err"></p>
   </section>
+  <div class="card"><h2>Compliance banner answers ($399)</h2><p class="muted">Every Yes and No, with who answered and when.</p><div id="compList" class="muted">Loading...</div></div>
   <section class="card">
     <h2>Stuck builds you can help finish</h2>
     <p class="muted">People who gave Sentinel a phone or email but never finished or paid. A session like this ages out and disappears after 90 days with no activity, so reach out while it's still here.</p>
@@ -126,6 +127,16 @@ header h1{margin:0;font-size:1.2rem}header .r{margin-left:auto}
         + '<div class="muted" style="margin-top:4px">' + [tel, mail].filter(Boolean).join(" &middot; ") + '</div>'
         + '<div class="muted" style="margin-top:4px">Last active ' + escH(when) + (s.deliveryChoice ? ' &middot; wanted to ' + (s.deliveryChoice === "pay" ? "pay now" : "book an appointment") : '') + '</div></div>';
     }).join("");
+  }
+  async function loadComp() {
+    var box = $("compList");
+    try {
+      var j = await call({ action: "compliance" });
+      var list = j.answers || [];
+      box.innerHTML = list.length ? list.map(function (r) {
+        return "<p><b>" + (r.answer === "yes" ? "YES" : "NO") + "</b> · " + escH(r.company || "no company") + " · " + escH(r.name || "no name") + "<br>" + escH(r.email) + " · " + escH(r.phone) + "<br>" + escH(new Date(r.answeredAt).toLocaleString()) + " · asked: " + escH(r.question) + "</p>";
+      }).join("") : "No answers yet.";
+    } catch (e) { box.textContent = "Couldn't load the answers. Refresh to try again."; }
   }
   async function loadStuck() {
     $("stuckErr").textContent = "";

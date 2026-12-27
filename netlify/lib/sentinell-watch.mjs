@@ -159,6 +159,22 @@ export function upsertRachelNote(chat, snap, now, newId) {
   return h.slice(-500);
 }
 
+// Tania, Dec 26 2026: every Yes/No on the $399 banners, with who answered. Its own sid ("comp-...") so the visitor note never replaces it.
+export function upsertComplianceNote(chat, r, now, newId) {
+  const h = Array.isArray(chat) ? chat.slice() : [];
+  const text = [
+    "📋 Sentinel DIY: compliance banners " + (r.answer === "yes" ? "YES ($399)" : "NO") + " (" + timeLabel(now) + ")",
+    "Company: " + (clip(r.company, 120) || "not given"),
+    "Name: " + (clip(r.name, 120) || "not given"),
+    "Email: " + (clip(r.email, 120) || "not given"),
+    "Phone: " + (clip(r.phone, 40) || "not given"),
+    "Asked: " + clip(r.question, 200),
+    "Answered: " + r.answeredAt
+  ].join("\n");
+  h.push({ id: newId, at: new Date(now).toISOString(), role: "assistant", kind: WATCH_KIND, from: "sentinell", ev: "compliance", sid: "comp-" + r.sessionId, text });
+  return h.slice(-500);
+}
+
 // Tania, Dec 15 2026: "add her also on sentinel to find out people that interact with her" -- Rosie
 // (video/ad/blog/slide content demo, diy-starter/index.html) gets the same Dispatch-chat visibility
 // Sentinel, the compliance checker and Rachel already have, so Tania can see real visitor activity

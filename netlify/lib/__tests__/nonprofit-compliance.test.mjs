@@ -31,7 +31,7 @@ test("builders get the full spec, talkers get the short one", () => {
   for (const k of ["claude", "sentinel"]) { assert.ok(AGENTS[k].system.includes(NONPROFIT_BUILD_SPEC), k); assert.ok(AGENTS[k].system.includes(NONPROFIT_REG_STACK), k); }
   for (const k of ["linda", "george", "rebecca", "jenna", "sebastien"]) { assert.ok(AGENTS[k].system.includes(NONPROFIT_CALL_BRIEF), k); assert.ok(!AGENTS[k].system.includes(NONPROFIT_BUILD_SPEC), k + " does not need the build spec"); }
   assert.ok(!AGENTS.dispatch.system.includes(NONPROFIT_BUILD_SPEC));
-  assert.match(builder, /\$\{NONPROFIT_REG_STACK\}\s*\n\$\{NONPROFIT_BUILD_SPEC\}/);
+  assert.doesNotMatch(builder, /\$\{NONPROFIT_(REG_STACK|BUILD_SPEC)\}/, "Tania, Dec 26 2026: Sentinel DIY does not talk compliance in chat");
 });
 
 test("the short nonprofit pitch is in Jenna's and Rebecca's phone scripts and stays under the phone cap", async () => {

@@ -47,6 +47,15 @@ async function stuckSessions() {
   return out.slice(0, 200);
 }
 
+// Tania, Dec 26 2026: every Yes/No on the compliance banners, newest first. Never purged.
+async function complianceAnswers() {
+  const st = diyStore();
+  const { blobs } = await st.list({ prefix: "compliance/" });
+  const out = [];
+  for (const b of (blobs || [])) { const r = await st.get(b.key, { type: "json" }).catch(() => null); if (r && !r.founderTest) out.push(r); }
+  return out.sort((a, b) => String(b.answeredAt).localeCompare(String(a.answeredAt)));
+}
+
 export default async (req, context) => {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
@@ -58,6 +67,10 @@ export default async (req, context) => {
   if (body.action === "stuck") {
     try { return reply(200, { sessions: await stuckSessions() }, origin); }
     catch (e) { return reply(500, { error: "Couldn't read sessions just now." }, origin); }
+  }
+  if (body.action === "compliance") {
+    try { return reply(200, { answers: await complianceAnswers() }, origin); }
+    catch (e) { return reply(500, { error: "Couldn't read the answers just now." }, origin); }
   }
   if (body.action !== "stats") return reply(400, { error: "Unknown action." }, origin);
 

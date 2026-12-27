@@ -45,11 +45,9 @@ test("business lookup needs a server key; without one it returns no Google data,
   } finally { globalThis.fetch = real; }
 });
 
-test("prompt: how-it-works + laptop tip, profile use, audit offer with the two exact tiers, and the payment wording", () => {
+test("prompt: laptop tip, profile use, no audit upsell in chat (Tania, Dec 26 2026)", () => {
   assert.match(src, /laptop or desktop computer, not a tablet or cell phone/);
   assert.match(src, /compliment their reviews and rating/);
-  assert.match(src, /Full Compliance Report \(\$399\)/);
-  assert.match(src, /Full Compliance \+ Website Analysis Report \(\$1,099/);
-  assert.match(src, /NEVER describe it as a "tech issue"/);
-  assert.match(src, /delivered only after payment clears, never in this chat/);
+  assert.doesNotMatch(src, /THE FULL AUDIT ADD-ON \(Tania/);
+  assert.match(src, /const SITE_REVIEW_ON = false/);
 });

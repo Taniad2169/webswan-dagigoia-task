@@ -35,9 +35,9 @@ test("Jonathan's OUTBOUND prompt carries it too and stays under Cartesia's hard 
   assert.match(out, /AFTER THE CALL: save the consultation results/); // the after-call/orange/Mariska rule survived the trim
   assert.match(out, /the lead turns orange automatically and Mariska is notified immediately/);
 });
-test("Sentinel DIY carries the customer-safe compliance-check section, with no vendor name and no certification claims", () => {
+test("Sentinel DIY no longer carries the compliance section; the section itself still has no vendor name and no certification claims", () => {
   const src = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
-  assert.ok(src.includes("${SENTINEL_DIY_COMPLIANCE_KNOWLEDGE}"));
+  assert.ok(!src.includes("${SENTINEL_DIY_COMPLIANCE_KNOWLEDGE}"), "Tania, Dec 26 2026: Sentinel DIY does not talk compliance in chat");
   assert.ok(!/comp ?ai|trycomp/i.test(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE));
   assert.match(SENTINEL_DIY_COMPLIANCE_KNOWLEDGE, /Never say a site is "HIPAA certified,"/);
 });

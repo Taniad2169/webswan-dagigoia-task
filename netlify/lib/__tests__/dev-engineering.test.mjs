@@ -44,7 +44,7 @@ import { NONPROFIT_SITE_AUDIT, NONPROFIT_AUDIT_ASK } from "../nonprofit-site-kno
 import { TATIANA_SYSTEM } from "../tatiana-assistant-brain.mjs";
 import { GRACE_SYSTEM } from "../grace-brain.mjs";
 
-test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel, Dispatch and Sentinel DIY (not Tatiana)", () => {
+test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel and Dispatch (not Tatiana, not Sentinel DIY)", () => {
   for (const a of ["claude", "sentinel", "dispatch"]) {
     assert.ok(AGENTS[a].system.includes("A READY, COMPLIANT NONPROFIT WEBSITE"), a);
     assert.ok(AGENTS[a].system.includes("HOW TANIA ASKS FOR A NONPROFIT WEBSITE AUDIT"), a);
@@ -54,7 +54,7 @@ test("the nonprofit-website audit is shared: Grace, Claudie Boo, Sentinel, Dispa
   assert.ok(GRACE_SYSTEM.includes("A READY, COMPLIANT NONPROFIT WEBSITE"));
   assert.ok(GRACE_SYSTEM.includes("THE FREE READINESS CHECK"));
   const src = readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
-  assert.ok(src.includes("${NONPROFIT_SITE_AUDIT}"));
+  assert.ok(!src.includes("${NONPROFIT_SITE_AUDIT}"), "Tania, Dec 26 2026: no audits or compliance talk in Sentinel DIY");
 });
 
 test("the nonprofit audit stays honest: no invented numbers, not legal advice, says what it could not see", () => {
