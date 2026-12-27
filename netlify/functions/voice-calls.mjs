@@ -1418,7 +1418,7 @@ export default async (req) => {
     const f = fl.find((x) => x.id === fid);
     if (!f) return reply(404, { error: "That follow-up wasn't found." }, origin);
     if (f.status !== "scheduled") return reply(409, { error: "That follow-up is already " + f.status + "." }, origin);
-    if (f.approved === false) return reply(409, { error: "Approve this follow-up's script in Rachel's chat first, then call." }, origin);
+    if (f.approved === false) return reply(409, { error: "This follow-up is on hold. Approve its script on the follow-up card first, then call." }, origin);
     const fphone = e164(f.phone);
     if (!fphone) return reply(400, { error: "This follow-up has no valid US phone number." }, origin);
     const d10 = (x) => String(x || "").replace(/\D/g, "").slice(-10);

@@ -685,7 +685,7 @@ export async function sebastienScreenAll(source) {
 
 // Tania, Nov 25: "yes baby on demand report for both sebastien and mariska" -- a real "who sounded genuinely
 // interested across recent calls, and why" digest, separate from Sebastien's silent background screening in
-// rachel-pipeline.mjs (callHistory/sebastienScreen there only run per-lead to sharpen Rachel's NEXT follow-up
+// rachel-pipeline.mjs (callHistory/sebastienScreen there only run per-lead to sharpen Rebecca's NEXT follow-up
 // script, never as a report Tania can pull). This reads transcripts of calls already placed and already paid
 // for (a Cartesia GET, no new call placed), so the only new cost is the reasoning pass, same class as
 // sebastienScreenAll above. Posts the same result into BOTH Sebastien's and Mariska's chat, since she asked for both.
@@ -768,7 +768,7 @@ export function dueJobs(now = new Date()) {
   return jobs.filter((j) => { const agent = j.split("_")[0]; return !PAUSED_OFFICE_AGENTS.has(agent); });
 }
 // Tania, Dec 2 2026: lavender stage -- she adds the audit PDF and turns the lead lavender, which fires this.
-// Sebastien profiles/inspects/writes the findings paragraph, a punchy specific subject, and Rachel's script;
+// Sebastien profiles/inspects/writes the findings paragraph, a punchy specific subject, and Rebecca's script;
 // Jonathan researches the real state law, penalty and a real lawsuit, each with a clickable source link, for
 // paragraph 1. "They need to communicate among themselves" -- her words -- so they hand their pieces straight
 // to Eva's light grey queue (see the prewritten branch in evaQueue() above); nobody needs her to relay it.
@@ -812,12 +812,12 @@ async function lavenderQueue() {
       const eidx = ((await st.get("evaq-index", { type: "json" })) || []).filter((x) => x.id !== it.id);
       eidx.push({ id: it.id, practice: pkg.practice, to: pkg.to, status: "pending", at: new Date().toISOString() });
       await st.setJSON("evaq-index", eidx.slice(-400));
-      try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rachel's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${law.warn ? "\u26a0\ufe0f Check paragraph 1 links before sending: " + law.warn + "\n\n" : ""}${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
+      try { await addMessages("sebastien", [{ role: "agent", kind: "lavender", text: `## \ud83d\udfe3 Lavender \u2192 findings, subject and Rebecca's script sent to Eva\n**${pkg.practice || pkg.to}**\n**Subject:** ${assembled.subject}\n\n${law.warn ? "\u26a0\ufe0f Check paragraph 1 links before sending: " + law.warn + "\n\n" : ""}${sebOut.findings || "(no findings paragraph came back)"}\n\n${sebOut.script || "(no script came back -- Rachel will get the fallback script)"}` }]); } catch (e) {}
       // Dec 8 2026 (Tania): Jonathan is not part of this email -- no hand-off message to his chat.
       // Tania, Dec 17 2026, her exact words: "sebastien is supposed to as soon as he send it to eva" notify
       // Mariska -- reverted to per-lead/immediate (the Dec 6 whole-queue-done version below is removed; she
       // chose "per-lead, immediately" over keeping both).
-      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: `📨 From Sebastien (automatic -- lavender profiling done):\n\n**${pkg.practice || pkg.to}**: email sent to Eva, Rachel's script is ready${kind !== "advertising" ? ", Jonathan is notified" : ""}.` }]); } catch (e) {}
+      try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "sebastien", text: `📨 From Sebastien (automatic -- lavender profiling done):\n\n**${pkg.practice || pkg.to}**: email sent to Eva, Rebecca's script is ready${kind !== "advertising" ? ", Jonathan is notified" : ""}.` }]); } catch (e) {}
       try { const { startJobs } = await import("../functions/team-daily.mjs"); await startJobs(["eva_queue"]); } catch (e) {}
       Object.assign(it, { status: "done", doneAt: new Date().toISOString(), error: "" });
     } catch (e) {
@@ -924,7 +924,7 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const fu = (await st.get("followups", { type: "json" })) || [];
       fu.push({ to: pkg.to, practice: pkg.practice || "", phone: pkg.phone || "", state: pkg.state || "", at: new Date().toISOString(), done: false });
       await st.setJSON("followups", fu.slice(-1000));
-      // Tania, Nov 24: mandatory -- Sebastien writes Rachel's script and Rachel's call is scheduled for the next weekday 8 AM PT.
+      // Tania, Nov 24: mandatory -- Sebastien writes Rebecca's script and Rachel's call is scheduled for the next weekday 8 AM PT.
       const rq = await queueRachelFollowup({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, findings: pkg.findings, emailText: body, subject });
       it.rachel = rq.ok ? rq.callAt : "not scheduled: " + rq.why;
       await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Light grey → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})${legal ? "\n⚖️ Jonathan added the compliance paragraph" + (pdfText ? " (he read the attached audit PDF)." : ".") : ""}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}${booked}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. WorkPilot turns this lead light green.*` }]);

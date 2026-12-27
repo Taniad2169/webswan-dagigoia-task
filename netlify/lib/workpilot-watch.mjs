@@ -47,7 +47,7 @@ export function findFollowupProblems(list, maxTries = 3) {
     const name = c.business || c.name || "a follow-up";
     if (Number(c.autoTries || 0) >= maxTries) out.push({ key: "rebecca:" + c.id, kind: "rebecca", severity: "urgent", text: "Rebecca gave up calling " + name + " after " + maxTries + " tries" + (note ? " (" + note.replace(/^auto-dial:\s*/, "").slice(0, 140) + ")" : "") + "." });
     else if (/NEEDS REVIEW/i.test(note)) out.push({ key: "rebecca:" + c.id, kind: "rebecca", severity: "watch", text: "Rebecca is waiting on Tania for " + name + ": " + note.replace(/^auto-dial:\s*/, "").slice(0, 140) + "." });
-    else if (c.approved === false) out.push({ key: "rebecca-ok:" + c.id, kind: "rebecca", severity: "watch", text: "Rebecca's follow-up for " + name + " is waiting for Tania's OK on the script." });
+    else if (c.approved === false) out.push({ key: "rebecca-ok:" + c.id, kind: "rebecca", severity: "watch", text: "Rebecca's follow-up for " + name + " is on hold from the old OK step." });
   }
   return out;
 }

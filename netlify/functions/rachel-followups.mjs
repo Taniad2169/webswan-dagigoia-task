@@ -9,7 +9,7 @@
 // Runs every 15 minutes on weekdays (unchanged cron -- not widened).
 import { getStore } from "@netlify/blobs";
 import { titleOf, ptTime } from "../lib/rachel-pipeline.mjs";
-import { autoDialKey, pickAutoDial, isWaitError, REBECCA_AUTO_DIAL } from "../lib/rebecca-auto.mjs";
+import { autoDialKey, pickAutoDial, isWaitError, REBECCA_AUTO_DIAL, AUTO_DIAL_RESUMES } from "../lib/rebecca-auto.mjs";
 import { addMessages } from "../lib/team.mjs";
 
 // Tania, Nov 14: the internal rule below already cuts calls off at 6 PM New York, so waking past that was
@@ -28,13 +28,6 @@ export default async () => {
   try { await rachelDailyDoneReport(store, list); } catch (e) {}
   // Tania, Nov 24: Rachel dials ONLY scripts Tania approved in Rachel's chat (records from before this rule have no
   // "approved" field and keep working). Waiting ones get one reminder a day in Rachel's chat.
-  const waiting = list.filter((c) => c.status === "scheduled" && c.approved === false && Date.parse(c.callAt) <= Date.now());
-  const today = new Date().toISOString().slice(0, 10);
-  const remind = waiting.filter((c) => c.notifiedAt && c.remindedOn !== today);
-  if (remind.length) {
-    try { await addMessages("rachel", [{ role: "agent", kind: "rachel_approval", text: "## ⏳ Waiting for your OK before I call\n" + remind.map((c) => "- " + titleOf(c)).join("\n") + "\n\nReply **OK** here to approve the script, then tap Call now with Rebecca in Voice Studio (or **skip** + the practice name)." }]); } catch (e) {}
-    remind.forEach((c) => { c.remindedOn = today; }); dirty = true;
-  }
   // Nothing is dialed from here any more (see the header). Persist only what the report/reminder steps changed.
   if (dirty) await store.setJSON("rachel-followups", list);
   // Tania, Dec 8 2026: Rebecca's approved compliance follow-ups now dial automatically (details and every safety gate: lib/rebecca-auto.mjs).
@@ -47,6 +40,7 @@ async function autoDialRebecca(store) {
   if (!REBECCA_AUTO_DIAL) return; // Dec 10 2026: Rebecca is on-demand only
   const q = (await store.get("queue", { type: "json" })) || {};
   if (q.paused) return; // the Voice Studio dialer pause switch stops her too
+  if (Date.now() < Date.parse(AUTO_DIAL_RESUMES)) return; // Tania: the flow restarts about Jan 9 2027
   const due = pickAutoDial((await store.get("rachel-followups", { type: "json" })) || [], new Date());
   if (!due.length) return;
   const key = autoDialKey(); if (!key) return;
@@ -77,7 +71,7 @@ async function reportFinished(store, list) {
     try { const r = await fetch(API + "/agents/calls/" + encodeURIComponent(c.callId), { headers: { Authorization: "Bearer " + process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ } }); call = await r.json().catch(() => ({})); } catch (e) { continue; }
     const done = call.end_time || call.ended_at || /complet|ended|failed|cancel|no.?answer|busy/i.test(String(call.status || ""));
     if (!done && Date.now() - Date.parse(c.calledAt) < 30 * 60e3) continue;
-    const tr = (Array.isArray(call.transcript) ? call.transcript : []).filter((t) => t && (t.text || t.content)).map((t) => (t.role === "user" ? "Them" : c.caller === "rebecca" ? "Rebecca" : "Rachel") + ": " + String(t.text || t.content).trim());
+    const tr = (Array.isArray(call.transcript) ? call.transcript : []).filter((t) => t && (t.text || t.content)).map((t) => (t.role === "user" ? "Them" : c.caller === "rachel" ? "Rachel" : "Rebecca") + ": " + String(t.text || t.content).trim());
     const reason = String(call.end_reason || call.endReason || call.status || "").replace(/_/g, " ");
     const humans = tr.filter((l) => l.startsWith("Them")).length;
     const booked = bookings.find((x) => Date.parse(x.at) >= Date.parse(c.calledAt) && d10(x.phone) === d10(c.phone));
@@ -86,7 +80,7 @@ async function reportFinished(store, list) {
       : /voicemail/i.test(reason) ? "📭 Voicemail (I didn't leave a message)" : !humans ? "📵 No one picked up (" + (reason || "no answer") + ")" : "💬 Talked, no appointment yet";
     const summary = String(call.summary || "").trim();
     const text = "## 📞 Call report\n" + titleOf(c) + " · " + c.phone + "\n" + outcome + (summary ? "\n\n**Summary:** " + summary.slice(0, 700) : "") + (humans ? "\n\n**Last lines:**\n" + tr.slice(-6).join("\n").slice(0, 900) : "");
-    try { await addMessages("rachel", [{ role: "agent", kind: "rachel_report", text }]); c.reportedAt = new Date().toISOString(); c.outcome = outcome.replace(/\*\*/g, ""); changed = true; } catch (e) {}
+    try { await addMessages("rebecca", [{ role: "agent", kind: "rachel_report", text }]); c.reportedAt = new Date().toISOString(); c.outcome = outcome.replace(/\*\*/g, ""); changed = true; } catch (e) {}
     // Tania, Dec 17 2026 (same day, earlier): a per-call/immediate Mariska ping used to fire right here. Her
     // own later word that same day -- "Rebecca run the calls she is done with all the calls for the day she
     // notified mariska" -- replaces it with one daily done-for-today message instead: see
@@ -96,7 +90,7 @@ async function reportFinished(store, list) {
     // or delayed behind the Mariska summary below (her exact words: "without delaying ... Jonathan's receipt
     // of confirmed appointments") -- this is its own message, own try/catch, sent immediately.
     if (booked && jon) {
-      try { await addMessages("linda", [{ role: "user", kind: "handoff", from: "rachel", text: "\ud83d\udce8 From Rachel (automatic -- appointment received): " + titleOf(c) + " \u00b7 " + c.phone + " booked for " + ptTime(booked.start) + ". Ready for your calendar pickup." }]); } catch (e) {}
+      try { await addMessages("linda", [{ role: "user", kind: "handoff", from: "rebecca", text: "\ud83d\udce8 From Rebecca (automatic -- appointment received): " + titleOf(c) + " \u00b7 " + c.phone + " booked for " + ptTime(booked.start) + ". Ready for your calendar pickup." }]); } catch (e) {}
     }
   }
   // Nothing here sends Mariska a per-run or per-call message any more -- see rachelDailyDoneReport() below,

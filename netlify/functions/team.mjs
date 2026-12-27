@@ -1,6 +1,7 @@
 // WebSwan AI Office API (owner only): chat with Eva, Tatiana, Jonathan and Rachel's desk,
 // Jonathan's website legal review, Eva's Gmail drafts (with the audit PDF attached) and briefings on demand.
 import { brandedEmailHtml, emailKind } from "../lib/email-layout.mjs";
+import { addEmailFile } from "../lib/email-files.mjs";
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, verifyOwner, ALLOWED_ORIGINS, OWNERS } from "../lib/auth.mjs";
@@ -15,7 +16,7 @@ import { readNumbers } from "../lib/activity-stats.mjs";
 import { pickSite } from "../lib/outreach-knowledge.mjs";
 import { coldEmailContext } from "../lib/cold-email.mjs";
 import { planDialerAdds, planDialerSettings, dialerSummary } from "../lib/dispatch-dialer.mjs";
-import { cleanLinks, queueRachelFollowup, rachelApproval, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
+import { cleanLinks, queueRachelFollowup, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
 
 // Eva's inbox (Tania, Nov 8): Gmail can be slow to read 40 threads, which made Eva say "Gmail didn't answer".
@@ -194,7 +195,7 @@ async function rebeccaDeskReply() {
   try {
     const q = (await listForBoard()).filter((c) => c.status === "scheduled");
     const ok = q.filter((c) => c.approved), wait = q.length - ok.length;
-    line = q.length ? `\n\nRight now in my queue: ${q.length} lead${q.length === 1 ? "" : "s"} (${ok.length} approved, ${wait} waiting for your check). ` + q.slice(0, 5).map((c) => (c.business || c.name || "a lead") + (c.callAt ? " (" + String(c.callAt).slice(0, 10) + ")" : "")).join("; ") + "." : "\n\nMy queue is empty right now -- no light grey lead has been checked Done yet.";
+    line = q.length ? `\n\nRight now in my queue: ${q.length} lead${q.length === 1 ? "" : "s"} (${ok.length} ready to call, ${wait} on hold). ` + q.slice(0, 5).map((c) => (c.business || c.name || "a lead") + (c.callAt ? " (" + String(c.callAt).slice(0, 10) + ")" : "")).join("; ") + "." : "\n\nMy queue is empty right now -- no light grey lead has been checked Done yet.";
   } catch { /* the queue is a nice-to-have, never block the reply */ }
   return "Hi Tania, it's Rebecca. I'm the one who calls your light grey leads: when you press the Done check mark on a light grey lead in WorkPilot, it lands in Rebecca's Calls with the script Sebastien prepared, and I call it, word for word, to set the 10-minute appointment with Jonathan. I keep the standing rebuttals for \"did the doctor ask for it?\", the car comparison, and the office administrator or manager question if the doctor is not available. Rachel only takes inbound calls and never calls these leads. I can also call anyone you send me from Voice Studio with a campaign or your own brief. This chat itself is paused to save cost, so I can't discuss a lead here, but my queue and call reports show up in WorkPilot and Voice Studio." + line;
 }
@@ -534,11 +535,6 @@ export default async (req) => {
       // and PII before they ever enter his context -- the same filter used on anything he reads from GitHub.
       if (agent === "sentinel") text = sentinelScrub(text);
       if (!text) return reply(400, { error: "Type a message." }, origin);
-      // Tania, Nov 24: her "OK" (or "skip <practice>") in Rachel's chat approves the call scripts waiting there -- in code, not left to the AI.
-      if (agent === "rachel" && !att && !b.meeting && !b.roleplay && !b.rpEnd) {
-        const ap = await rachelApproval(text).catch(() => "");
-        if (ap) { const ms = await addMessages("rachel", [{ role: "user", text }, { role: "agent", kind: "rachel_approved", text: ap }]); return reply(200, { messages: ms.slice(-2) }, origin); }
-      }
       if (att && att.image && String(att.image).length > 5_600_000) return reply(413, { error: "Picture too large (max about 4 MB)." }, origin);
       const meeting = !!b.meeting && !b.roleplay && !b.rpEnd; // live AI Office meeting: don't persist, keep the grounding, feed the shared transcript
       const s = await getSettings();
@@ -746,7 +742,7 @@ Never invent a source that is not in the research above. If the research above c
       }
       if (agent === "eva" && /email|inbox|mail|today|tomorrow|brief|morning|formspree|calendar|schedule|appointment|meeting|zoom|task|to-?do|week|agenda|book|remind|reschedul|cancel|junk|spam|trash|clean|delete|promotion|draft|repl|sent ?box|sent ?folder/i.test(text)) {
         const wantMail = /email|inbox|mail|brief|morning|formspree|today|repl|junk|spam|trash|clean|delete|promotion|draft/i.test(text), wantCal = /today|tomorrow|calendar|schedule|appointment|meeting|zoom|task|to-?do|week|agenda|brief|morning|book|remind|reschedul|cancel/i.test(text);
-        // Tania, Nov 28: Rachel's callback-appointment flow needs a real sent date before she calls an "email lead" --
+        // Tania, Nov 28: Rebecca's callback-appointment flow needs a real sent date before she calls an "email lead" --
         // never a guess from WorkPilot's own color/notes timestamps. "sent box", "when was it sent", "date ... sent" etc.
         const wantSent = /sent ?box|sent ?folder|(already|when|date).{0,20}\bsent\b|\bsent\b.{0,20}(email|the email|it|date)/i.test(text);
         const now = new Date();
@@ -1415,6 +1411,11 @@ if (!b.roleplay && !b.rpEnd && !meeting) { try { const ra = await runActions(age
       return reply(200, { messages: [userMsg, msgs[msgs.length - 1]] }, origin);
     }
     // Eva: create a Gmail draft (optionally with the audit report PDF attached). Never sends.
+    if (b.action === "email_file_add") { // Dec 26 2026: a file Tania turns into a button in an email (owner only, like every action here)
+      const r = await addEmailFile({ name: clean(b.name, 120), dataBase64: b.dataBase64 });
+      if (!r.ok) return reply(400, { error: r.why }, origin);
+      return reply(200, { ok: true, url: String(process.env.URL || "https://webswan-billing.netlify.app").replace(/\/$/, "") + "/.netlify/functions/email-file?id=" + r.id }, origin);
+    }
     if (b.action === "eva_draft") {
       const to = clean(b.to, 200).trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply(400, { error: "Add a valid email address first." }, origin);
@@ -1440,11 +1441,11 @@ Pick the ONE finding here that would actually make this specific practice sit up
       const fu = (await teamStore().get("followups", { type: "json" })) || [];
       fu.push({ to, practice: clean(b.practice, 200), phone: clean(b.phone, 40), state: clean(b.state, 40), at: new Date().toISOString(), done: false });
       await teamStore().setJSON("followups", fu.slice(-1000));
-      // Tania, Nov 23 (reconfirmed same day -- profiling and Rachel's script stay Sebastien's; Jonathan is
+      // Tania, Nov 23 (reconfirmed same day -- profiling and Rebecca's script stay Sebastien's; Jonathan is
       // legal/compliance only and never profiles): EVERY email Eva sends -- compliance/audit, advertising, or
       // SwanDesk -- hands the lead straight to Sebastien automatically, no need for Tania to ask each time. He
       // investigates/inspects/profiles the lead (site, style, social media, the original call recording if
-      // there is one) and writes Rachel's individual, word-for-word script for the next day; Rachel calls to
+      // there is one) and writes Rebecca's individual, word-for-word script for the next day; Rachel calls to
       // set the appointment, routed to Jonathan if it's compliance, or landing as an inbound call for Sebastien
       // for everything else WebSwan does.
       try {
@@ -1456,7 +1457,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
           "\n**Email sent to:** " + to + "\n**State:** " + (clean(b.state, 40) || "(unknown)") +
           "\n**Phone:** " + (clean(b.phone, 40) || "(unknown)") + "\n**Type:** " + kindGuess +
           "\n\n**What the email actually said:**\n" + text.slice(0, 2500) +
-          "\n\nInvestigate/inspect/profile this lead (their site and its style, their social media, and the original call recording/transcript if WorkPilot has one), then write Rachel's individual, word-for-word script for this prospect for tomorrow. Say plainly whether the appointment it books should go to Jonathan (compliance), or land as an inbound call for you, Sebastien (everything else WebSwan does), and tag it approved only once the script is actually checked against this lead's real notes."
+          "\n\nInvestigate/inspect/profile this lead (their site and its style, their social media, and the original call recording/transcript if WorkPilot has one), then write Rebecca's individual, word-for-word script for this prospect for tomorrow. Say plainly whether the appointment it books should go to Jonathan (compliance), or land as an inbound call for you, Sebastien (everything else WebSwan does), and tag it approved only once the script is actually checked against this lead's real notes."
         }]);
         try { await startJobs(["relay:sebastien|eva|1"]); } catch (e) {}
       } catch (e) {}
@@ -1493,7 +1494,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       return reply(r.ok ? 200 : 404, r, origin);
     }
     // Tania, Dec 2 2026: the lavender stage -- she adds the audit PDF, turns the lead lavender, and this fires
-    // Sebastien (profile/inspect/write the findings paragraph, a punchy specific subject, and Rachel's script)
+    // Sebastien (profile/inspect/write the findings paragraph, a punchy specific subject, and Rebecca's script)
     // and Jonathan (the real state law/penalty/lawsuit paragraph, each with a clickable source link) automatically.
     // "They need to communicate among themselves" -- her words -- so they hand it straight to Eva; she only
     // assembles and pushes to Gmail (see lavenderQueue() / the prewritten branch in evaQueue()). Rachel's call
@@ -1522,7 +1523,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       try { await addMessages("claude", [{ role: "agent", kind: "watch", text: "🟣 Tracking started: **" + (clean(L.practice, 120) || id) + "** went to Sebastien (lavender). I'll follow it through Sebastien -> Eva -> Tania (send + Done) -> Rebecca -> Jonathan -> Tania, and tell Mariska if it gets stuck anywhere." }]); } catch (e) {}
       return reply(200, { ok: true, queued: id, started }, origin);
     }
-    // Tania's Done click on a grey lead she actually sent: Sebastien already wrote Rachel's script at the
+    // Tania's Done click on a grey lead she actually sent: Sebastien already wrote Rebecca's script at the
     // lavender stage (stored on this same lead record), so this just schedules it and asks Tania to OK it in
     // Rachel's chat -- it never re-runs Sebastien. If this lead never went through lavender (no script on file),
     // it quietly does nothing; WorkPilot's own "Ready for Eva" path still schedules Rachel the old way.
@@ -1711,7 +1712,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
     // email draft himself, BEFORE it reaches Eva. Eva then just saves it to Gmail Drafts and the lead turns
     // light green. Additive + safe: this ONLY returns {subject, body} -- it sends nothing, queues nothing and
     // emails nobody. The WorkPilot client feeds the returned draft into the normal eva_draft path, which keeps
-    // the existing auto-handoff (Eva -> Sebastien writes Rachel's script -> Rachel calls next day 8am PT).
+    // the existing auto-handoff (Eva -> Sebastien writes Rebecca's script -> Rachel calls next day 8am PT).
     if (b.action === "sebastien_draft_email") {
       const lead = b.lead || {};
       if (leadIsDoNotCall(lead)) return reply(403, { error: "This lead is marked do-not-call/unsubscribed -- Sebastien will not draft an email to them." }, origin);

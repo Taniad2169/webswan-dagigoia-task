@@ -11,6 +11,7 @@ export const AUTO_MAX_PER_RUN = 3, AUTO_MAX_TRIES = 3;
 // follows the Done check marks and calls for Jonathan's appointments. The newest word wins: automatic dialing stays ON.
 // true = Rebecca dials a Done-checked lead by herself at its time; false = only when Tania presses "Call now with Rebecca" (one-word switch, kept tested).
 export const REBECCA_AUTO_DIAL = true;
+export const AUTO_DIAL_RESUMES = "2027-01-09T00:00:00-08:00"; // Tania: no automatic follow-up calls before this; "Call now" still works
 const WEST = ["CA", "OR", "WA", "NV"];
 
 // Server-to-server key: derived from a secret that only exists on the server, so no new setting is needed and nothing is sent to a browser.
