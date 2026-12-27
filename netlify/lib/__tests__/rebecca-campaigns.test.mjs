@@ -20,7 +20,7 @@ test("campaignScriptFor: a missing campaign is refused, never a silent default",
 });
 
 test("campaignScriptFor: an unrecognized campaign name is refused, never guessed at", () => {
-  const r = campaignScriptFor("black_friday_special");
+  const r = campaignScriptFor("retired_promo_special");
   assert.equal(r.ok, false);
   assert.match(r.reason, /unrecognized campaign/i);
 });
