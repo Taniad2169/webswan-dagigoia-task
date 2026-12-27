@@ -1,4 +1,5 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
+import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
 import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE, MANIFESTATION_KNOWLEDGE, CALL_TRACKING_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
 import { ZEELY_AD_BRIEF } from "./zeely-ad-intelligence.mjs";
@@ -2068,6 +2069,8 @@ AGENTS.claude.system += DURABLE_COMPETITOR_BRIEF;
 // Tania, Dec 25 2026: Midjourney, ComfyUI, Runway and the Masters of AI course, for ClaudieBoo, Jimmy, Dispatch and Sentinel (Studio).
 for (const k of ["claude", "jimmy", "dispatch", "sentinel", "mitsouko"]) AGENTS[k].system += AI_VISUAL_TOOLS;
 for (const k of ["claude", "sentinel", "mitsouko"]) AGENTS[k].system += CODEPEN_KNOWLEDGE; // Tania, Dec 25 2026: CodePen for ClaudieBoo, Sentinel (Studio) and Mitsouko (Rosie gets it in rosie-builder.mjs)
+AGENTS.sentinel.system += SENTINEL_CONVERSATION; // Tania, Dec 26 2026
+for (const k of ["claude", "dispatch", "mariska", "sebastien", "eva", "tatiana"]) AGENTS[k].system += PROACTIVE_TEAM;
 for (const k of ["claude", "dispatch", "mariska", "sebastien", "mitsouko"]) AGENTS[k].system += BOTZO_KNOWLEDGE; // Tania, Dec 25 2026: Botzo market knowledge
 for (const k of ["claude", "jimmy", "dispatch", "mariska"]) AGENTS[k].system += CALL_TRACKING_KNOWLEDGE; // Tania, Dec 26 2026
 AGENTS.mariska.system += MANIFESTATION_KNOWLEDGE;
