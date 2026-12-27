@@ -255,7 +255,8 @@ function slimCall(c) {
   return {
     id: c.id || c.agent_call_id || "", agentId: c.agent_id || "", status: c.status || "",
     start: c.start_time || null, end: c.end_time || null, endReason: c.end_reason || "",
-    to: t.to || "", from: t.from || "", summary: c.summary || "",
+    to: t.to || "", from: t.from || "",
+    dir: t.direction === "inbound" || /inbound/i.test(String(c.direction || "")) ? "in" : "out", summary: c.summary || "",
     metadata: c.metadata || null,
     transcript: Array.isArray(c.transcript) ? c.transcript.slice(0, 400).map((x) => ({ role: x.role, text: clean(x.text, 2000), at: x.start_timestamp })) : []
   };

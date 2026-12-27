@@ -841,6 +841,49 @@ function callsTable() {
     : (q ? `<div class="empty">No call matches “${esc($('callSearch').value.trim())}”.</div>` : '<div class="empty">No call records yet.<br>Practice a call or log one you made, and it will appear here. Live AI call transcripts arrive here automatically, or press 🔄 Pull live results.</div>');
 }
 
+/* ---------- calls recovered (Tania, Dec 26 2026): inbound and outbound callers per agent, and where inbound calls came from ---------- */
+const LR_AGENTS = ['jennifer', 'rachel', 'jenna', 'jonathan', 'jonathanin', 'sebastien', 'rebecca', 'rebeccain', 'george', 'monica', 'alek'];
+const LR_SOURCES = ['Not tagged', 'Google Business Profile', 'Website (organic search)', 'Ads', 'Email', 'Other'];
+let lrRows = [], lrNotes = [];
+function lrTags() { try { return JSON.parse(localStorage.getItem('ws_lr_sources')) || {}; } catch (e) { return {}; } }
+function lrTag(num, v) { const t = lrTags(); t[num] = v; try { localStorage.setItem('ws_lr_sources', JSON.stringify(t)); } catch (e) {} lrDraw(); }
+function leadsCard() {
+  return `<div class="card section" id="leadsCard"><h2>📈 Calls recovered (WebSwan Digital Solutions)</h2><p class="muted">Inbound and outbound calls per agent. Tag each of your numbers with where you publish it, and inbound calls are credited to that source.</p>
+    <div class="actions" style="justify-content:flex-start"><select id="lrDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select><button class="btn small" type="button" onclick="lrRun()">Show report</button><button class="btn outline small" type="button" onclick="lrCsv()">Download CSV</button></div><div id="lrOut" aria-live="polite"></div></div>`;
+}
+async function lrRun() {
+  const out = $('lrOut'), since = Date.now() - Number($('lrDays').value) * 864e5;
+  out.innerHTML = '<p class="muted">Reading the calls…</p>'; lrRows = []; lrNotes = [];
+  for (const name of LR_AGENTS) {
+    try {
+      const d = await voiceApi({ action: 'list', agent: name, since, limit: 100 });
+      if (d.hasMore) lrNotes.push(name + ' has more than 100 calls, so only the newest 100 are counted.');
+      (d.calls || []).forEach((c) => {
+        const said = (c.transcript || []).filter((x) => x.role === 'user' && String(x.text || '').trim());
+        const machine = /voicemail|leave (a|your) message|after the (tone|beep)/i.test([c.endReason, c.summary, ...said.map((x) => x.text)].join(' '));
+        lrRows.push({ agent: name, when: c.start, dir: c.dir === 'in' ? 'in' : 'out', live: said.length > 0 && !machine, ours: c.dir === 'in' ? c.to : c.from, them: c.dir === 'in' ? c.from : c.to });
+      });
+    } catch (e) { if (!/No Cartesia agent|Unknown agent/i.test(e.message)) lrNotes.push(name + ': ' + e.message); }
+  }
+  lrDraw();
+}
+function lrDraw() {
+  const out = $('lrOut'); if (!out) return;
+  const tags = lrTags(), tr = (a) => '<tr>' + a.map((x) => '<td>' + x + '</td>').join('') + '</tr>';
+  const count = (rows) => { const i = rows.filter((r) => r.dir === 'in'), o = rows.filter((r) => r.dir !== 'in'); return [i.length, i.filter((r) => r.live).length, new Set(i.map((r) => r.them).filter(Boolean)).size, o.length, o.filter((r) => r.live).length]; };
+  const by = LR_AGENTS.map((a) => [a, lrRows.filter((r) => r.agent === a)]).filter((x) => x[1].length);
+  const nums = [...new Set(lrRows.filter((r) => r.dir === 'in' && r.ours).map((r) => r.ours))];
+  out.innerHTML = (by.length ? `<div class="tablewrap"><table><thead><tr><th>AGENT</th><th>INBOUND</th><th>IN, SPOKE</th><th>IN, CALLERS</th><th>OUTBOUND</th><th>OUT, SPOKE</th></tr></thead><tbody>${by.map((x) => tr([esc(x[0]), ...count(x[1])])).join('')}${tr(['<b>Total</b>', ...count(lrRows)])}</tbody></table></div>` : '<p>No calls in this period.</p>')
+    + (nums.length ? `<h3>Where inbound calls came from</h3><div class="tablewrap"><table><thead><tr><th>OUR NUMBER</th><th>PUBLISHED ON</th><th>CALLS</th><th>SPOKE</th></tr></thead><tbody>${nums.map((n) => { const r = lrRows.filter((x) => x.dir === 'in' && x.ours === n); return tr([esc(n), `<select aria-label="Source for ${esc(n)}" onchange="lrTag('${esc(n).replace(/'/g, '')}', this.value)">${LR_SOURCES.map((s) => `<option${(tags[n] || LR_SOURCES[0]) === s ? ' selected' : ''}>${s}</option>`).join('')}</select>`, r.length, r.filter((x) => x.live).length]); }).join('')}</tbody></table></div><p class="muted">A number published in more than one place cannot prove which one brought the call. Use one number per source. “Spoke” is read from the transcript, so spot-check before quoting it to a client.</p>` : '')
+    + lrNotes.map((n) => '<p class="note">⚠️ ' + esc(n) + '</p>').join('');
+}
+function lrCsv() {
+  if (!lrRows.length) return toast('Show the report first.');
+  const tags = lrTags(), q = (v) => '"' + String(v == null ? '' : v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const csv = [['when', 'agent', 'direction', 'caller', 'our number', 'source', 'spoke with a person'], ...lrRows.map((r) => [r.when, r.agent, r.dir === 'in' ? 'inbound' : 'outbound', r.them, r.ours, r.dir === 'in' ? tags[r.ours] || 'Not tagged' : '', r.live ? 'yes' : 'no'])].map((a) => a.map(q).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'WebSwan Digital Solutions calls report.csv'; a.click();
+}
+
 /* ---------- setup ---------- */
 async function qualityReport() {
   const out = $('qOut'); out.innerHTML = '<p class="muted">Reading the calls… (about 20 seconds)</p>';
@@ -860,7 +903,7 @@ async function qualityReport() {
 }
 function renderSetup(c) {
   if (!liveStatus && window.cloudUser) setTimeout(() => liveRefresh(true), 50);
-  c.innerHTML = `${budgetCard()}<div class="card section" id="qualityCard"><h2>📊 Call quality</h2><p class="muted">From Cartesia's own timing on every call: how fast the agents greet a live person, interrupted greetings, missed greetings. Greeting = the person finishes speaking → the agent's voice starts.</p>
+  c.innerHTML = `${budgetCard()}${leadsCard()}<div class="card section" id="qualityCard"><h2>📊 Call quality</h2><p class="muted">From Cartesia's own timing on every call: how fast the agents greet a live person, interrupted greetings, missed greetings. Greeting = the person finishes speaking → the agent's voice starts.</p>
     <div class="actions" style="justify-content:flex-start"><select id="qRange"><option value="today">Today</option><option value="morning">This morning (before noon PT)</option><option value="afternoon">This afternoon (after noon PT)</option><option value="week">Last 7 days</option></select><button class="btn small" onclick="qualityReport()">Run report</button></div><div id="qOut"></div></div>
   <div class="two section"><div class="card"><h2>Connections</h2>
     ${liveRows()}
