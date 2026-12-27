@@ -31,7 +31,7 @@ export async function scriptCall(body) {
   if (MAIL_ACTIONS.has(body && body.action)) return callMailScript(cal, secret, body);
   return callScript(cal, secret, body);
 }
-export const MAIL_ACTIONS = new Set(["inbox", "draft", "reply_draft", "trash"]);
+export const MAIL_ACTIONS = new Set(["inbox", "draft", "reply_draft", "trash", "send_draft"]); // send_draft must reach the same inbox the draft was saved in
 
 // Tania, Dec 3 2026: lead/prospect outreach drafts (audit emails, SwanDesk demos) go to her business inbox
 // (thewebswann@gmail.com) instead of her personal one -- same bridge setup, second deployment. Falls back to
@@ -858,7 +858,7 @@ async function evaQueue() {
         fu.push({ to: pkg.to, practice: pkg.practice || "", phone: pkg.phone || "", state: pkg.state || "", at: new Date().toISOString(), done: false });
         await st.setJSON("followups", fu.slice(-1000));
         it.rachel = "waiting for Tania to send it and mark it Done";
-        await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Lavender → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})\n🟣 Sebastien and Jonathan wrote this one; I only pushed it to Gmail.\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. Rachel's call waits until you mark this lead Done.*` }]);
+        await addMessages("eva", [{ role: "agent", kind: "evaq", draft: { id: r.draftId || "", to: pkg.to, subject }, text: `## ✉️ Lavender → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})\n🟣 Sebastien and Jonathan wrote this one; I only pushed it to Gmail.\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. Rebecca's call waits until you mark this lead Done.*` }]);
         // Tania, Dec 17 2026, her exact words: "eva is suppose to as soon as she added it to my draft i put
         // the check mark" notify Mariska -- reverted to per-lead/immediate (the Dec 6 whole-queue-done
         // version at the bottom of this function is removed; she chose per-lead over keeping both).
@@ -924,10 +924,10 @@ APPOINTMENT (Tania, Nov 16): if TANIA'S NOTES say a call, review or appointment 
       const fu = (await st.get("followups", { type: "json" })) || [];
       fu.push({ to: pkg.to, practice: pkg.practice || "", phone: pkg.phone || "", state: pkg.state || "", at: new Date().toISOString(), done: false });
       await st.setJSON("followups", fu.slice(-1000));
-      // Tania, Nov 24: mandatory -- Sebastien writes Rebecca's script and Rachel's call is scheduled for the next weekday 8 AM PT.
+      // Tania, Nov 24: mandatory -- Sebastien writes Rebecca's script and Rebecca's call is scheduled for the next weekday 8 AM PT.
       const rq = await queueRachelFollowup({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, findings: pkg.findings, emailText: body, subject });
       it.rachel = rq.ok ? rq.callAt : "not scheduled: " + rq.why;
-      await addMessages("eva", [{ role: "agent", kind: "evaq", text: `## ✉️ Light grey → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})${legal ? "\n⚖️ Jonathan added the compliance paragraph" + (pdfText ? " (he read the attached audit PDF)." : ".") : ""}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}${booked}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. WorkPilot turns this lead light green.*` }]);
+      await addMessages("eva", [{ role: "agent", kind: "evaq", draft: { id: r.draftId || "", to: pkg.to, subject }, text: `## ✉️ Light grey → Gmail Drafts\n**${pkg.practice || pkg.to}** (${pkg.to})${legal ? "\n⚖️ Jonathan added the compliance paragraph" + (pdfText ? " (he read the attached audit PDF)." : ".") : ""}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + (pkg.filename || "Website-Audit-Report.pdf") : "\n⚠️ No audit PDF was attached in WorkPilot."}${booked}\n\n${body}\n\n*It's in Gmail → Drafts for you to review and send. WorkPilot turns this lead light green.*` }]);
       // Tania, Dec 17 2026: same per-lead Mariska ping as the lavender-prewritten branch above, restored here
       // for this (legacy, Eva-writes-it-herself) branch too -- both share one evaq-index.
       try { await addMessages("mariska", [{ role: "user", kind: "handoff", from: "eva", text: `📨 From Eva (automatic): I added the **${pkg.practice || pkg.to}** email to your Gmail drafts -- ready for you to review and send.` }]); } catch (e) {}

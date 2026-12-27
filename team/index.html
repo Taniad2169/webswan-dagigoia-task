@@ -265,6 +265,24 @@ async function api(body) {
   }
   return rawApi(body);
 }
+// Tania, Dec 26 2026: Approve and send, right under the draft in Eva's chat.
+function draftOf(m) {
+  if (m.draft && m.draft.id) return m.draft;
+  const x = /saved in your Gmail to \*\*([^*\s]+)\*\*: "(.*?)" \(draft ([\w-]+)\)/.exec(m.text || "");
+  return x ? { to: x[1], subject: x[2], id: x[3] } : null;
+}
+function sendBtn(m) {
+  const d = draftOf(m); if (!d) return "";
+  if (m.sentAt) return '<span class="hint" style="margin-right:6px">✅ Sent</span>';
+  return '<button class="copy" data-approve="' + esc(m.id) + '" style="margin-right:6px;background:#157a5e;color:#fff;border-color:#157a5e">✅ Approve &amp; send</button>';
+}
+async function approveSend(el) {
+  const m = msgs.find((x) => x.id === el.dataset.approve), d = m && draftOf(m); if (!d) return;
+  if (!confirm("Send this email now?\n\nTo: " + d.to + "\nSubject: " + d.subject + "\n\nOnce it is sent it cannot be pulled back.")) return;
+  el.disabled = true; el.textContent = "Sending…";
+  try { await api({ action: "eva_send_draft", draftId: d.id, to: d.to, messageId: m.id }); m.sentAt = new Date().toISOString(); toast("📨 Sent to " + d.to); drawMsgs(); }
+  catch (e) { el.disabled = false; el.textContent = "✅ Approve & send"; toast(e.message); }
+}
 async function rawApi(body) {
   const tok = await window._auth.token();
   const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify(body) });
@@ -324,10 +342,11 @@ function drawMsgs() {
     const ok = cur + g.d, open = q || (ok in openDays ? openDays[ok] : (g.d === today || g.d === lastDay));
     h += `<div class="day ${g.d === today ? "today" : ""}" data-day="${esc(g.d)}" title="Click to open or close">${open ? "▾" : "▸"} ${esc(g.d)} <small>(${g.ms.length})</small></div>`;
     if (!open) continue;
-    for (const m of g.ms) h += `<div class="m ${m.role === "user" ? "me" : ""}"><div class="meta"><input type="checkbox" data-sel="${esc(m.id)}" ${SEL[m.id] ? "checked" : ""} aria-label="Select this message to delete" style="margin:0 6px 0 0;vertical-align:middle">${m.role === "user" ? "You" : esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)} · ${esc(timeOf(m.at))}${m.provider ? " · " + esc(S.providers[m.provider] || m.provider) : ""}</div><div class="body">${m.role === "user" ? esc(m.text).replace(/\n/g, "<br>") : md((m.rep = parseReport(m.text)) ? (m.text.replace(m.rep.raw, "").trim() || "📄 Report ready — see below.") : m.text)}</div>${m.media ? `<div class="jm" data-media="${esc(m.media.key)}" data-mtype="${esc(m.media.type)}"><p class="hint">Loading ${m.media.type === "video" ? "the video" : "the picture"}…</p></div>` : ""}${m.rep ? `<div class="jm" data-report="${esc(m.id)}"><p class="hint">Building the PDF…</p></div>` : ""}${cur === "sentinel" && m.role !== "user" && (m.items || m.kind === "weekly") ? `<div class="pcards" data-cards="${esc(m.id)}"><p class="hint">Loading the posts…</p></div>` : ""}<button class="copy" data-copy="${esc(m.id)}">Copy</button>${m.role !== "user" ? `<select class="copy" data-send="${esc(m.id)}" aria-label="Send this to another agent" style="margin-left:6px"><option value="">➡️ Send to…</option>${ORDER.filter((k) => k !== cur && k !== "rachel").map((k) => `<option value="${k}">${esc((((S.agents || FALLBACK)[k]) || FALLBACK[k]).name)}</option>`).join("")}</select>` : ""}</div>`;
+    for (const m of g.ms) h += `<div class="m ${m.role === "user" ? "me" : ""}"><div class="meta"><input type="checkbox" data-sel="${esc(m.id)}" ${SEL[m.id] ? "checked" : ""} aria-label="Select this message to delete" style="margin:0 6px 0 0;vertical-align:middle">${m.role === "user" ? "You" : esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)} · ${esc(timeOf(m.at))}${m.provider ? " · " + esc(S.providers[m.provider] || m.provider) : ""}</div><div class="body">${m.role === "user" ? esc(m.text).replace(/\n/g, "<br>") : md((m.rep = parseReport(m.text)) ? (m.text.replace(m.rep.raw, "").trim() || "📄 Report ready — see below.") : m.text)}</div>${m.media ? `<div class="jm" data-media="${esc(m.media.key)}" data-mtype="${esc(m.media.type)}"><p class="hint">Loading ${m.media.type === "video" ? "the video" : "the picture"}…</p></div>` : ""}${m.rep ? `<div class="jm" data-report="${esc(m.id)}"><p class="hint">Building the PDF…</p></div>` : ""}${cur === "sentinel" && m.role !== "user" && (m.items || m.kind === "weekly") ? `<div class="pcards" data-cards="${esc(m.id)}"><p class="hint">Loading the posts…</p></div>` : ""}${cur === "eva" && m.role !== "user" ? sendBtn(m) : ""}<button class="copy" data-copy="${esc(m.id)}">Copy</button>${m.role !== "user" ? `<select class="copy" data-send="${esc(m.id)}" aria-label="Send this to another agent" style="margin-left:6px"><option value="">➡️ Send to…</option>${ORDER.filter((k) => k !== cur && k !== "rachel").map((k) => `<option value="${k}">${esc((((S.agents || FALLBACK)[k]) || FALLBACK[k]).name)}</option>`).join("")}</select>` : ""}</div>`;
   }
   if (!days.length) h += q ? `<p class="hint">Nothing matches "${esc(findQ)}".</p>` : `<p class="hint">No messages yet. Say hi to ${esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)}.</p>`;
   $("msgs").innerHTML = h;
+  $("msgs").querySelectorAll("[data-approve]").forEach((el) => el.onclick = () => approveSend(el));
   $("msgs").querySelectorAll("[data-sel]").forEach((c) => c.onchange = () => { if (c.checked) SEL[c.dataset.sel] = 1; else delete SEL[c.dataset.sel]; const n = msgs.filter((m) => SEL[m.id]).length, b = $("delSel"); b.disabled = !n; b.textContent = "🗑 Delete selected" + (n ? " (" + n + ")" : ""); });
   // Tania, Dec 17 2026: copy a whole chat (or just the messages she ticked) in one click, to paste into an email or another agent.
   $("copyConv").onclick = () => {

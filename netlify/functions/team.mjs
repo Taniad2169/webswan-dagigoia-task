@@ -1416,6 +1416,17 @@ if (!b.roleplay && !b.rpEnd && !meeting) { try { const ra = await runActions(age
       if (!r.ok) return reply(400, { error: r.why }, origin);
       return reply(200, { ok: true, url: String(process.env.URL || "https://webswan-billing.netlify.app").replace(/\/$/, "") + "/.netlify/functions/email-file?id=" + r.id }, origin);
     }
+    // Tania, Dec 26 2026: "Approve and send" under Eva's draft in the chat. Only her click reaches this (owner sign-in above); sends that one draft.
+    if (b.action === "eva_send_draft") {
+      const draftId = clean(b.draftId, 80).trim(), to = clean(b.to, 200).trim();
+      if (!/^[\w-]{6,80}$/.test(draftId) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply(400, { error: "I don't have that draft's details. Send it from Gmail → Drafts." }, origin);
+      const r = await scriptCall({ action: "send_draft", draftId, to });
+      if (!r || !r.ok) return reply(502, { error: "Not sent: " + ((r && r.error) || "Gmail gave no confirmation") }, origin);
+      const chat = (await teamStore().get("chat-eva", { type: "json" })) || [];
+      const m = chat.find((x) => x.id === clean(b.messageId, 40));
+      if (m) { m.sentAt = new Date().toISOString(); await teamStore().setJSON("chat-eva", chat); }
+      return reply(200, { ok: true, to: r.to || to, subject: r.subject || "" }, origin);
+    }
     if (b.action === "eva_draft") {
       const to = clean(b.to, 200).trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply(400, { error: "Add a valid email address first." }, origin);
@@ -1437,7 +1448,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       html = brandedEmailHtml(html, { kind: emailKind(subject + " " + text), state: clean(b.state, 40) }); // Dec 26 2026: the WebSwan layout
       const r = await scriptCallBiz({ action: "draft", to, subject, text, html, pdfBase64: pdf, filename: clean(b.filename || "Website-Audit-Report.pdf", 120), fromName: "Tania | WebSwan Digital Solutions" });
       if (!r || !r.ok || !r.draftId) return reply(502, { error: "Gmail didn't save the draft: " + ((r && r.error) || "no draft ID came back") }, origin);
-      await addMessages("eva", [{ role: "agent", text: `## ✉️ Draft ready in Gmail\n**To:** ${to}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + clean(b.filename || "Website-Audit-Report.pdf", 120) : ""}\n\n${text}\n\n*Open Gmail → Drafts to review and send.*` }]);
+      await addMessages("eva", [{ role: "agent", draft: { id: r.draftId, to, subject }, text: `## ✉️ Draft ready in Gmail\n**To:** ${to}\n**Subject:** ${subject}${pdf ? "\n**Attached:** " + clean(b.filename || "Website-Audit-Report.pdf", 120) : ""}\n\n${text}\n\n*Open Gmail → Drafts to review and send.*` }]);
       const fu = (await teamStore().get("followups", { type: "json" })) || [];
       fu.push({ to, practice: clean(b.practice, 200), phone: clean(b.phone, 40), state: clean(b.state, 40), at: new Date().toISOString(), done: false });
       await teamStore().setJSON("followups", fu.slice(-1000));
@@ -1461,7 +1472,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
         }]);
         try { await startJobs(["relay:sebastien|eva|1"]); } catch (e) {}
       } catch (e) {}
-      // Tania, Nov 24: mandatory, not left to chat -- Rachel's call is scheduled (next weekday 8 AM PT) with Sebastien's script on it.
+      // Tania, Nov 24: mandatory, not left to chat -- Rebecca's call is scheduled (next weekday 8 AM PT) with Sebastien's script on it.
       const rq = await queueRachelFollowup({ name: clean(b.contact, 120), business: clean(b.practice, 200), phone: clean(b.phone, 40), email: to, state: clean(b.state, 40), website: clean(b.website, 300), findings: clean(b.findings, 900), emailText: text, subject, defer: true });
       if (rq.ok && rq.id) { try { await startJobs(["rachel_prep:" + rq.id]); } catch (e) {} } // Sebastien profiles + inspects + writes, in the background
       return reply(200, { ok: true, draftId: r.draftId, subject, rachel: rq }, origin);
@@ -1549,7 +1560,7 @@ Pick the ONE finding here that would actually make this specific practice sit up
       const r = await scheduleApprovedScript({ name: pkg.contact, business: pkg.practice, phone: pkg.phone, email: pkg.to, state: pkg.state, website: pkg.website, note: pkg.findings, kind: pkg.kind, emailText: pkg.body, script: pkg.rachelScript, brief: pkg.rachelBrief, wpLeadId: id });
       if (!(r && r.ok)) await refusedNote(pkg.practice || pkg.contact || pkg.to, (r && (r.why || r.error)) || "the scheduler returned no confirmation");
       // CEO's operating vision, Dec 4, item #4: "Mariska as central notification hub." Tania's own Done click
-      // is the moment a grey lead actually moves (email sent, Rachel's call now scheduled) -- previously this
+      // is the moment a grey lead actually moves (email sent, Rebecca's call now scheduled) -- previously this
       // reached only Rachel's own chat/WorkPilot's mirror card, never Mariska's chat. Own try/catch so it can
       // never affect the scheduling result returned below.
       try {
