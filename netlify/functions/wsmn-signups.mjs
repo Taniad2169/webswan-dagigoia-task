@@ -4,7 +4,10 @@
 // Stripe key needs: Payment Links -> Read, Checkout Sessions -> Read.
 import { verifyOwner, reply, cors, ALLOWED_ORIGINS } from "../lib/auth.mjs";
 
-// The self-serve link shown on ads.webswanmedianetwork.com ($400 setup + $289 first year today, then $29/month after 30 days)
+// The self-serve link shown on ads.webswanmedianetwork.com ($400 setup + $289 first year today, then $69/month flat
+// after 30 days -- Tania, Dec 27 2026: raised from $29/month to $69/month, the same flat fee every WSMN member now
+// pays everywhere, covering maintenance, security and hosting of their directory profile; no tiers, no optional
+// version. This comment is documentation only -- Tania updates the actual Stripe price herself, not this function.)
 const SELF_SERVE_URLS = ["https://buy.stripe.com/5kQ28rgWs0m9fIO3hY5ZC04"];
 
 async function sget(secret, path) {

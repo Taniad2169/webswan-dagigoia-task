@@ -693,7 +693,7 @@ function renderPracticeLive(c) {
     <div class="formgrid"><div>${field('Name of the person she calls', 'lpName', v.name || 'Tania')}</div><div>${field('Phone number to call', 'lpPhone', v.phone || '', 'tel')}</div></div>
     <div class="formgrid"><div>${field('Practice name (pretend)', 'lpPractice', v.practice || '')}</div><div>${field('State (2 letters)', 'lpState', v.state || 'CA')}</div></div>
     ${field('Website she mentions (optional)', 'lpSite', v.website || '')}
-    ${needsOffer ? '<div>' + select('Which campaign is this call? (picks the real script -- never mixed)', 'lpOffer', [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }], v.offer || 'compliance') + '</div><p class="note">' + esc(a.name) + ' runs the real, separate script for the campaign you pick -- these never mix on one call. For Compliance ' + (agentKeyOf(a) === 'jenna' ? 'she' : 'he') + ' also follows the Practice type (Doctor or Attorney). Nothing to type here.</p><input type="hidden" id="f_lpTask" value="real script">' : needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
+    ${needsOffer ? '<div>' + select('Which campaign is this call? (picks the real script -- never mixed)', 'lpOffer', [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr + $69/mo' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }], v.offer || 'compliance') + '</div><p class="note">' + esc(a.name) + ' runs the real, separate script for the campaign you pick -- these never mix on one call. For Compliance ' + (agentKeyOf(a) === 'jenna' ? 'she' : 'he') + ' also follows the Practice type (Doctor or Attorney). Nothing to type here.</p><input type="hidden" id="f_lpTask" value="real script">' : needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn green" onclick="pLiveCall()">📞 Call this number now</button></div>
     ${L ? `<p class="note">📞 ${esc(L.agent)} called ${esc(L.to)} at ${esc(new Date(L.at).toLocaleTimeString())}. Ask her to transfer you to Rachel anytime to test the transfer.</p>` : ''}
     <p class="muted" style="font-size:13px">A real phone call from her real Cartesia voice (same script as live leads), counted in your call budget. Nothing is added to Leads.</p></div>`;
@@ -759,11 +759,11 @@ async function pRealCall() {
   try { localStorage.setItem('vs_real_call', JSON.stringify(v)); } catch (e) {}
   if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the real phone number to call.');
   if (key !== 'jonathan' && !v.offer && v.script.length < 10) return toast('Pick a campaign or give ' + a.name + ' a script of at least 10 characters.');
-  if (key !== 'jonathan' && v.offer === 'restaurant_compliance' && v.script.length < 10) return toast('Restaurant Compliance has no stored script yet -- write one in the Script field, or ask Tania.');
+  if (key !== 'jonathan' && (v.offer === 'restaurant_compliance' || v.offer === 'nonprofit_compliance') && v.script.length < 10) return toast((v.offer === 'restaurant_compliance' ? 'Restaurant Compliance' : 'Non-profit Compliance') + ' has no stored script yet -- write one in the Script field, or ask Tania.');
   if (!confirm('This places a REAL call to ' + (v.name || 'this person') + ' at ' + v.phone + ' right now -- not a practice call. Continue?')) return;
   try {
     const body = { action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'realcall-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: v.offer || 'Live call (one-off script/prompt)', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en', customPrompt: v.prompt };
-    if (key === 'jonathan') body.customScript = v.script; else { body.offer = v.offer === 'restaurant_compliance' ? '' : v.offer; body.mode = 'floating'; body.task = v.script; }
+    if (key === 'jonathan') body.customScript = v.script; else { body.offer = (v.offer === 'restaurant_compliance' || v.offer === 'nonprofit_compliance') ? '' : v.offer; body.mode = 'floating'; body.task = v.script; }
     if (key === 'george') body.language = v.language;
     const r = await voiceApi(body);
     toast('🚀 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now (real call).'); render();
@@ -777,15 +777,15 @@ async function pRealCall() {
 // timetable -- that IS the automatic dialer, just reached from a different screen -- so donor_trust and
 // restaurant_compliance must never appear in a Group/batch campaign list; use ODCampaignsGroupSafe() there instead.
 function ODCampaigns(key) {
-  const base = [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }, { v: 'donor_trust', l: 'Donor Trust & Compliance Audit (non-profits, practice/on-demand only)' }];
-  if (key === 'george') base.push({ v: 'restaurant_compliance', l: 'Restaurant Compliance (placeholder -- no script yet, ask Tania)' });
+  const base = [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr + $69/mo' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }, { v: 'donor_trust', l: 'Donor Trust & Compliance Audit (non-profits, practice/on-demand only)' }];
+  if (key === 'george') base.push({ v: 'restaurant_compliance', l: 'Restaurant Compliance (Spanish, placeholder -- no script yet, ask Tania)' }, { v: 'nonprofit_compliance', l: 'Non-profit Compliance (Spanish, placeholder -- no script yet, ask Tania)' });
   base.push({ v: '', l: 'None -- use the Script field below instead' });
   return base;
 }
 // Group/batch-safe subset: the original 6 campaigns only, no donor_trust, no restaurant_compliance -- for any
 // page that queues leads into the scheduled auto-dialer rather than calling immediately.
 function ODCampaignsGroupSafe() {
-  return [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }];
+  return [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr + $69/mo' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }];
 }
 
 /* ---------- Rebecca On-Demand (Dec 27 2026) -- a dedicated page for Mariska (agent key "rebecca"), same layout
@@ -879,7 +879,7 @@ function renderGeorgeOnDemand(c) {
   const INDIVIDUAL_CAMPAIGNS = ODCampaigns('george').filter(o => o.v !== '');
   const GROUP_CAMPAIGNS = ODCampaignsGroupSafe();
   const tog = (m, l) => `<button class="btn ${georgeOD.mode === m ? '' : 'outline'} small" onclick="georgeOD.mode='${m}';render()">${l}</button>`;
-  c.innerHTML = `<div class="row section"><p style="margin:0">George's on-demand calling: he never dials on his own schedule, only when you assign him a lead, a campaign or a brief, here.</p><div class="toolbar">${tog('individual', '👤 Individual -- call one person now')}${tog('group', '👥 Group/batch -- up to 50 at once')}</div>${georgeOD.mode === 'group' ? '<p class="note" style="margin-top:8px">Donor Trust & Restaurant Compliance aren\'t offered here -- group/batch calls go through the same schedule as every other campaign, and those two are hand-picked, one call at a time, on purpose. Use Individual mode for either.</p>' : ''}</div><div id="godBody"></div>`;
+  c.innerHTML = `<div class="row section"><p style="margin:0">George's on-demand calling: he never dials on his own schedule, only when you assign him a lead, a campaign or a brief, here.</p><div class="toolbar">${tog('individual', '👤 Individual -- call one person now')}${tog('group', '👥 Group/batch -- up to 50 at once')}</div>${georgeOD.mode === 'group' ? '<p class="note" style="margin-top:8px">Donor Trust, Restaurant Compliance & Non-profit Compliance aren\'t offered here -- group/batch calls go through the same schedule as every other campaign, and those are hand-picked, one call at a time, on purpose. Use Individual mode for any of them.</p>' : ''}</div><div id="godBody"></div>`;
   if (georgeOD.mode === 'group') renderGeorgeODGroup($('godBody'), GROUP_CAMPAIGNS, v); else renderGeorgeODIndividual($('godBody'), INDIVIDUAL_CAMPAIGNS, v);
 }
 function renderGeorgeODIndividual(c, CAMPAIGNS, v) {
@@ -898,10 +898,10 @@ async function georgeODCall() {
   try { localStorage.setItem('vs_george_od', JSON.stringify(v)); } catch (e) {}
   if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the real phone number to call.');
   if (!v.offer && v.script.length < 10) return toast('Pick a campaign or give George a script of at least 10 characters.');
-  if (v.offer === 'restaurant_compliance' && v.script.length < 10) return toast('Restaurant Compliance has no stored script yet -- write one in the Script field, or ask Tania.');
+  if ((v.offer === 'restaurant_compliance' || v.offer === 'nonprofit_compliance') && v.script.length < 10) return toast((v.offer === 'restaurant_compliance' ? 'Restaurant Compliance' : 'Non-profit Compliance') + ' has no stored script yet -- write one in the Script field, or ask Tania.');
   if (!confirm('This places a REAL call to ' + (v.name || 'this person') + ' at ' + v.phone + ' right now -- not a practice call. Continue?')) return;
   try {
-    const r = await voiceApi({ action: 'start', agent: 'george', phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'georgeod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: v.offer || 'George on-demand (one-off script/prompt)', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en', language: v.language, mode: 'floating', offer: v.offer === 'restaurant_compliance' ? '' : v.offer, task: v.script, customPrompt: v.prompt });
+    const r = await voiceApi({ action: 'start', agent: 'george', phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'georgeod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: v.offer || 'George on-demand (one-off script/prompt)', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en', language: v.language, mode: 'floating', offer: (v.offer === 'restaurant_compliance' || v.offer === 'nonprofit_compliance') ? '' : v.offer, task: v.script, customPrompt: v.prompt });
     toast('🚀 George is calling ' + (r.to || v.phone) + ' now (real call).'); render();
   } catch (e) { toast(e.message); }
 }
@@ -926,13 +926,13 @@ function georgeODToggle(id, checked) {
 }
 async function georgeODRefillScript() {
   const offer = $('f_godGroupOffer') ? $('f_godGroupOffer').value : 'advertising_website';
-  if (offer === 'restaurant_compliance') return toast('Restaurant Compliance has no stored script yet -- write one here, or ask Tania.');
+  if (offer === 'restaurant_compliance' || offer === 'nonprofit_compliance') return toast((offer === 'restaurant_compliance' ? 'Restaurant Compliance' : 'Non-profit Compliance') + ' has no stored script yet -- write one here, or ask Tania.');
   try { const r = await voiceApi({ action: 'offer_script', agent: 'george', offer }); if (r && r.script) { $('f_godGroupScript').value = r.script.slice(0, 2000); toast('Refilled from the ' + offer + ' campaign.'); } else toast('No stored script for that campaign yet -- write one, or ask Tania.'); } catch (e) { toast(e.message); }
 }
 async function georgeODQueueBatch() {
   const v = georgeODSaveGroupFields();
   const offer = v.groupOffer || 'advertising_website', script = String(v.groupScript || '').trim().slice(0, 2000), language = v.groupLanguage || 'auto';
-  if (offer === 'donor_trust' || offer === 'restaurant_compliance') return toast((offer === 'donor_trust' ? 'Donor Trust & Compliance Audit' : 'Restaurant Compliance') + ' is Individual-mode only -- it never goes through the scheduled queue.');
+  if (offer === 'donor_trust' || offer === 'restaurant_compliance' || offer === 'nonprofit_compliance') return toast((offer === 'donor_trust' ? 'Donor Trust & Compliance Audit' : offer === 'restaurant_compliance' ? 'Restaurant Compliance' : 'Non-profit Compliance') + ' is Individual-mode only -- it never goes through the scheduled queue.');
   if (!georgeOD.checked.size) return toast('Check at least one lead first.');
   if (script.length < 10) return toast('The batch needs a script of at least 10 characters -- press ↻ Refill from campaign, or write your own.');
   const leads = state.leads.filter((l) => georgeOD.checked.has(l.id));

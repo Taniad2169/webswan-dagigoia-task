@@ -769,10 +769,10 @@ export default async (req) => {
           const ag = String((x && x.agent) || "").toLowerCase();
           const vert = clean(x && x.vertical, 20).toLowerCase();
           const campaign = clean(x.campaign, 120);
-          // Tania, Dec 27 2026: Donor Trust & Compliance Audit and George's Restaurant Compliance placeholder are
+          // Tania, Dec 27 2026: Donor Trust & Compliance Audit and George's Restaurant/Non-profit Compliance placeholders are
           // hand-picked, one call at a time, on the on-demand pages' Individual mode only -- this queue feeds the
           // scheduled auto-dialer (voice-autodial.mjs), so neither may ever be queued, whatever the UI sent.
-          if (campaign === "donor_trust" || campaign === "restaurant_compliance") continue;
+          if (campaign === "donor_trust" || campaign === "restaurant_compliance" || campaign === "nonprofit_compliance") continue;
           q.leads.push({ id: clean(x.id, 60), name: clean(x.name, 120), business: clean(x.business, 160), phone, state: st, agent: AGENTS.includes(ag) ? ag : "", lang: LANGS[x.lang] ? x.lang : "en", mode: x.mode === "floating" ? "floating" : "selling", task: String(x.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 2000), findings: clean(x.findings, 900), campaign, vertical: vert || undefined, status: "queued", addedAt: Date.now() });
           have.add(phone);
         }
