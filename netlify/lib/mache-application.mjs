@@ -39,7 +39,7 @@ const stamp = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/
 
 // Plain text for Dispatch's chat (his green dot). Contact details are included on purpose: this is
 // a lead Tania must call back -- and, as of Dec 27 2026, this only ever fires after Stripe has
-// confirmed the $125 cleared (see ../mache-finalize.mjs), never on a raw unpaid submission.
+// confirmed the $175 cleared (see ../mache-finalize.mjs), never on a raw unpaid submission.
 export function applicationNote(rec) {
   return "✅ PAID -- Mache Aytien Global application (" + stamp(rec.at) + ")\n" +
     rec.businessName + " — owner " + rec.ownerName + "\n" +
@@ -49,7 +49,7 @@ export function applicationNote(rec) {
     "Google reviews: " + (rec.review === "Yes" ? rec.reviewUrl : "No") + "\n" +
     "Advertises by: " + (rec.ads === "Other" ? "Other (" + rec.adsOther + ")" : rec.ads) + "\n" +
     "Other locations: " + (rec.locs === "Yes" ? rec.locAddr : "No") + "\n" +
-    "The $125 onboarding payment has cleared in Stripe -- go build their profile on Mache Ayisien Global now.";
+    "The $175 payment has cleared in Stripe -- go build their profile on Mache Ayisien Global now.";
 }
 
 const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -57,5 +57,5 @@ export function applicationEmail(rec) {
   const row = (k, v) => v ? `<tr><td style="padding:4px 12px 4px 0;color:#5f7891;vertical-align:top">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : "";
   return `<div style="font-family:Arial,sans-serif;color:#17324c;max-width:600px"><h2 style="margin:0 0 8px">✅ Paid -- Mache Aytien Global application</h2>
   <table style="border-collapse:collapse;font-size:15px">${row("Business", rec.businessName)}${row("Owner", rec.ownerName)}${row("Address", rec.address)}${row("Phone", rec.phone)}${row("Email", rec.email)}${row("In business", rec.years)}${row("License", rec.license)}${row("Entity", rec.entity.join(", "))}${row("Google reviews", rec.review === "Yes" ? rec.reviewUrl : "No")}${row("Advertises by", rec.ads === "Other" ? "Other: " + rec.adsOther : rec.ads)}${row("Other locations", rec.locs === "Yes" ? rec.locAddr : "No")}</table>
-  <p style="font-size:13px;color:#5f7891">They saw the page's disclaimer (The WebSwan is the certified developer that created the platform, not its owner) and agreed to be contacted. Their $125 onboarding payment has cleared in Stripe -- go complete their listing on Mache Ayisien Global.</p></div>`;
+  <p style="font-size:13px;color:#5f7891">They saw the page's disclaimer (The WebSwan is the certified developer that created the platform, not its owner) and agreed to be contacted. Their $175 payment has cleared in Stripe -- go complete their listing on Mache Ayisien Global.</p></div>`;
 }

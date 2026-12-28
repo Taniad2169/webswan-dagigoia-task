@@ -1,7 +1,7 @@
 // Mache Aytien Global business application (Tania, Dec 18 2026; payment-gated Dec 27 2026).
 // Public POST from the application page (GitHub Pages); owner-only {action:"list"}.
 // Dec 27 2026 (Tania: "no submission until they pay... BLOCK THEM... it is a MUST"): submitting the
-// form no longer saves anything by itself. It creates a Stripe Checkout Session for $125 and the
+// form no longer saves anything by itself. It creates a Stripe Checkout Session and the
 // applicant pays on Stripe's own secure page; the application is only saved, emailed to Tania, and
 // dropped into Dispatch's chat (with the payer's name and business name, so she can go complete
 // their listing on Mache Ayisien Global) once Stripe has actually confirmed the payment cleared --
@@ -92,15 +92,16 @@ export default async (req, context) => {
     const session = await stripePost(secret, "checkout/sessions", {
       mode: "payment",
       "line_items[0][price_data][currency]": "usd",
-      "line_items[0][price_data][product_data][name]": "Mache Aytien Global onboarding -- " + rec.businessName,
-      "line_items[0][price_data][unit_amount]": "12500",
+      "line_items[0][price_data][product_data][name]": "Mache Aytien Global application -- " + rec.businessName,
+      "line_items[0][price_data][unit_amount]": "17500",
       "line_items[0][quantity]": "1",
       success_url: o + "/?mache_paid=1&session_id={CHECKOUT_SESSION_ID}",
       cancel_url: o + "/?mache_canceled=1",
       customer_email: rec.email,
       "metadata[kind]": "mache_application",
       "metadata[businessName]": rec.businessName.slice(0, 480),
-      "metadata[ownerName]": rec.ownerName.slice(0, 480)
+      "metadata[ownerName]": rec.ownerName.slice(0, 480),
+      "metadata[product_name]": "Mache Aytien Global application -- " + rec.businessName.slice(0, 450)
     });
     const pending = getStore({ name: "mache-pending", consistency: "strong" });
     await pending.setJSON(session.id, rec);

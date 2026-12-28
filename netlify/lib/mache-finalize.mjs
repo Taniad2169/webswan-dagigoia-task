@@ -1,4 +1,4 @@
-// Finalizes a Mache Aytien Global application once Stripe confirms the $125 onboarding payment
+// Finalizes a Mache Aytien Global application once Stripe confirms the $175 payment
 // cleared (Tania, Dec 27 2026: "no submission until they pay... BLOCK THEM"). Two independent
 // callers can reach this, and it is safe to call more than once for the same Stripe Checkout
 // Session -- whichever gets there first wins, the other sees { ok:true, justFinalized:false } and

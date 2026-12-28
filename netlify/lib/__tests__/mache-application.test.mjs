@@ -42,7 +42,7 @@ test("the hidden honeypot field quietly stops bots, and markup is stripped from 
 });
 test("Dispatch note and email carry the details, the next step, and escape HTML", () => {
   const rec = run({ businessName: "A & B <Co>" }).rec, n = applicationNote(rec), e = applicationEmail(rec);
-  assert.match(n, /Mache Aytien Global application/); assert.match(n, /Marie Jean/); assert.match(n, /\$125/); assert.match(n, /Flyers at church/);
+  assert.match(n, /Mache Aytien Global application/); assert.match(n, /Marie Jean/); assert.match(n, /\$175/); assert.match(n, /Flyers at church/);
   assert.ok(e.includes("A &amp; B") && !e.includes("<Co>")); assert.match(e, /certified developer that created the platform, not its owner/);
 });
 test("function: public origin only, owner-only list, honeypot, counted in the visitor numbers, and not scheduled", () => {
