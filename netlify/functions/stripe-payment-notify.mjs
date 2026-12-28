@@ -24,6 +24,8 @@ import { store as vsStore } from "../lib/central.mjs";
 import { findLeadIdByEmail, appendDedicatedField } from "../lib/workpilot-firestore.mjs";
 import { getStore } from "@netlify/blobs";
 import { addPaymentNote } from "../lib/payment-watch.mjs";
+import { finalizeMacheApplication } from "../lib/mache-finalize.mjs";
+import { logActivity } from "../lib/activity-stats.mjs";
 
 const TANIA_EMAIL = "thewebswann@gmail.com";
 const h = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -118,6 +120,17 @@ export default async (req, context) => {
         );
       }
     } catch (e) { /* best-effort -- the payment notification above already succeeded and is the real result */ }
+  }
+
+  // Dec 27 2026 (Tania: "no submission until they pay... BLOCK THEM"): if this is a Mache Aytien
+  // Global application's payment, finalize it here too -- the reliable path, independent of whether
+  // the applicant's own browser ever makes it back to the success page (see lib/mache-finalize.mjs;
+  // idempotent, so it's harmless if action:"confirm" already finalized the same Checkout Session).
+  if (event.type === "checkout.session.completed" && obj.metadata && obj.metadata.kind === "mache_application") {
+    try {
+      const result = await finalizeMacheApplication(obj.id, { amount });
+      if (result.ok && result.justFinalized) await logActivity("mache_application", result.rec.id);
+    } catch (e) { /* best-effort -- Stripe only needs the 200 below; action:"confirm" is the other path in */ }
   }
 
   return new Response("ok", { status: 200 });
