@@ -49,8 +49,10 @@ test("Rebecca's prompt: speaks English, Spanish AND Brazilian Portuguese by the 
 });
 
 test("Rebecca's prompt: takes either a campaign or Tania's per-call brief ({{task}}), and still stops when neither is present", () => {
-  assert.ok(how.includes("{{task}}") && how.includes("{{campaign_script}}"));
-  assert.match(how, /both \{\{campaign_script\}\} and \{\{task\}\} are missing/);
+  assert.match(how, /both the campaign script and the brief are missing/);
+  // Dec 28 2026: each placeholder is filled in full everywhere it appears, so the live prompt carries each exactly once.
+  const full = withPhoneRules(CALL_BLOCKS.rebecca.join("\n\n"), "rebecca");
+  for (const v of ["{{task}}", "{{campaign_script}}"]) assert.equal(full.split(v).length - 1, 1, v + " must appear once");
 });
 
 test("Rebecca's rebuilt prompt stays under the hard cap with headroom", () => {
