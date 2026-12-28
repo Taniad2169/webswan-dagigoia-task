@@ -111,7 +111,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catc
 save();
 
 let page = 'Overview';
-const pages = ['Overview', 'SDR AI', 'AI Team', 'Leads', 'Agents', 'Brain', 'Campaigns', "Alek's calendar", 'Practice call', 'Call records', 'Tania call-back', 'Usage & setup'];
+const pages = ['Overview', 'SDR AI', 'AI Team', 'Leads', 'Agents', 'Brain', 'Campaigns', "Alek's calendar", 'Practice call', 'Rebecca On-Demand', 'Call records', 'Tania call-back', 'Usage & setup'];
 const icons = ['◫', '✦', '★', '♙', '◉', '🧠', '◷', '📅', '🎙', '☎', '📋', '⚙'];
 const STATUSES = ['New', 'Contacted', 'Interested', 'Appointment requested', 'Follow up', 'Not interested', 'Do not call'];
 const LINE_TYPES = ['Business landline', 'Mobile', 'Unknown'];
@@ -243,7 +243,7 @@ function render() {
   $('nav').innerHTML = pages.map((p, i) => `<button class="nav ${page === p ? 'active' : ''}" type="button" ${page === p ? 'aria-current="page"' : ''} onclick="nav(&quot;${p}&quot;)">${icons[i]} &nbsp; ${p}${p === 'Tania call-back' && cbN ? ` <span class="pill ok" style="margin-left:6px;padding:1px 8px">${cbN}</span>` : ''}</button>`).join('');
   $('title').textContent = page; $('crumb').textContent = page.toUpperCase();
   const c = $('content');
-  ({ 'Overview': renderOverview, 'SDR AI': renderSDR, 'AI Team': cc => (typeof renderTeam === 'function' ? renderTeam(cc) : (cc.innerHTML = '<div class="card empty">Loading your AI team…</div>')), 'Leads': renderLeads, 'Agents': renderAgents, 'Brain': cc => (typeof renderBrain === 'function' ? renderBrain(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Campaigns': renderCampaigns, "Alek's calendar": cc => (typeof renderAlekCal === 'function' ? renderAlekCal(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Practice call': renderPractice, 'Call records': renderCalls, 'Tania call-back': cc => renderCallback(cc), 'Usage & setup': renderSetup }[page])(c);
+  ({ 'Overview': renderOverview, 'SDR AI': renderSDR, 'AI Team': cc => (typeof renderTeam === 'function' ? renderTeam(cc) : (cc.innerHTML = '<div class="card empty">Loading your AI team…</div>')), 'Leads': renderLeads, 'Agents': renderAgents, 'Brain': cc => (typeof renderBrain === 'function' ? renderBrain(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Campaigns': renderCampaigns, "Alek's calendar": cc => (typeof renderAlekCal === 'function' ? renderAlekCal(cc) : (cc.innerHTML = '<div class="card empty">Loading…</div>')), 'Practice call': renderPractice, 'Rebecca On-Demand': renderRebeccaOnDemand, 'Call records': renderCalls, 'Tania call-back': cc => renderCallback(cc), 'Usage & setup': renderSetup }[page])(c);
   // renderSyncBanner/syncHealthRefresh live in the NEXT <script> block, which has not run yet when the first render() fires at page load
   // (that threw "renderSyncBanner is not defined" and skipped the rest of the first render). Later renders have them.
   if (typeof renderSyncBanner === 'function') renderSyncBanner();
@@ -595,8 +595,14 @@ function renderPractice(c) {
   bmLoad();
   const a = byId('agents', practice.agentId), bp = a ? bmFor(a) : null;
   const tog = (m, l) => `<button class="btn ${practice.mode === m ? '' : 'outline'} small" onclick="practice.mode='${m}';localStorage.setItem('vs_practice_mode','${m}');practice.turn=-1;practice.lines=[];stopSpeech();render()">${l}</button>`;
-  c.innerHTML = `<div class="row section"><p style="margin:0">${practice.mode === 'sim' ? 'Real-script practice: the agent\'s EXACT live prompt (script + phone rules + every synced block) runs on a text model. <b>No call is placed and no Cartesia minute is used.</b> You type what the other person says; the voice here is just your browser\'s.' : practice.mode === 'live' ? 'Live practice: the agent really calls the number you type, with her real script. It is <b>never saved as a lead</b>.' : 'Practice on your laptop: the voice plays here, nothing is dialed.'}</p><div class="toolbar">${tog('sim', '🧪 Real-script practice (free, no minutes)')}${tog('laptop', '💻 Practice on my laptop')}${tog('live', '📞 Live practice call')}</div></div><div id="pBody"></div><div id="pBrain"></div>`;
-  if (practice.mode === 'sim') renderPracticeSim($('pBody')); else if (practice.mode === 'live') renderPracticeLive($('pBody')); else renderPracticeLaptop($('pBody'));
+  // Tania, Dec 27 2026: a THIRD, additional call mode -- "Live calls" -- for Jenna, George and Jonathan only.
+  // Practice-on-laptop and Live-practice-call (to Tania's own number, never saved as a lead) are untouched; this
+  // one calls a REAL prospect's number, with the full real lead/campaign gating, plus a per-call script/prompt
+  // override so Tania can run a one-off real call tailored to someone she's already spoken with.
+  const canRealCall = ['jenna', 'george', 'jonathan'].includes(agentKeyOf(a));
+  if (practice.mode === 'realcall' && !canRealCall) { practice.mode = 'laptop'; localStorage.setItem('vs_practice_mode', 'laptop'); }
+  c.innerHTML = `<div class="row section"><p style="margin:0">${practice.mode === 'sim' ? 'Real-script practice: the agent\'s EXACT live prompt (script + phone rules + every synced block) runs on a text model. <b>No call is placed and no Cartesia minute is used.</b> You type what the other person says; the voice here is just your browser\'s.' : practice.mode === 'live' ? 'Live practice: the agent really calls the number you type, with her real script. It is <b>never saved as a lead</b>.' : practice.mode === 'realcall' ? 'Live calls: a real call to a real prospect\'s number you type, with full real lead/campaign rules. <b>This is not a practice call.</b>' : 'Practice on your laptop: the voice plays here, nothing is dialed.'}</p><div class="toolbar">${tog('sim', '🧪 Real-script practice (free, no minutes)')}${tog('laptop', '💻 Practice on my laptop')}${tog('live', '📞 Live practice call')}${canRealCall ? tog('realcall', '🚀 Live calls (real prospects)') : ''}</div></div><div id="pBody"></div><div id="pBrain"></div>`;
+  if (practice.mode === 'sim') renderPracticeSim($('pBody')); else if (practice.mode === 'live') renderPracticeLive($('pBody')); else if (practice.mode === 'realcall' && canRealCall) renderPracticeRealCall($('pBody')); else renderPracticeLaptop($('pBody'));
   const pre = (t) => `<div style="white-space:pre-wrap;font-size:13px;line-height:1.5;background:#f7fbfe;border:1px solid #e1edf5;border-radius:10px;padding:12px;max-height:360px;overflow:auto">${esc(t)}</div>`;
   $('pBrain').innerHTML = !a ? '' : bp ? `<div class="card section"><div class="row"><h2 style="margin:0">🧠 ${esc(a.name)}'s master script and prompt</h2><button class="btn outline small" onclick="bmLoad(true)">↻ Refresh from Brain</button></div>
     <p class="muted" style="font-size:13px;margin:6px 0 10px">Straight from the Brain page, the same text her real calls use. Edit it on the Brain page and it updates here, on her profile and in lead briefs.</p>
@@ -643,9 +649,11 @@ function renderPracticeLive(c) {
   // Tania, Dec 6 2026: reproduced live -- Jenna is always "floating" (team's TASKED agent list, voice-calls.mjs)
   // and the backend's start action refuses a floating/TASKED call under 10 characters of task/brief, but this
   // form never had a field to give her one at all. That's the real shape of "it asked me to add a script but
-  // there was nowhere to add one." Shown only for Jenna (and Alek, same TASKED rule, though he's retired and
-  // off this list already) -- George, Rachel, Rebecca and Jonathan don't need it and never did.
-  const needsTask = ['jenna', 'alek'].includes(agentKeyOf(a));
+  // there was nowhere to add one." Shown for Jenna, George (Dec 27 2026: his master prompt already reads
+  // {{call_mode}}/{{task}}, same campaign dropdown Jenna has) and Alek (same TASKED rule, though he's retired and
+  // off this list already) -- Rachel, Rebecca and Jonathan don't need it and never did.
+  const needsTask = ['jenna', 'george', 'alek'].includes(agentKeyOf(a));
+  const needsOffer = ['jenna', 'george'].includes(agentKeyOf(a));
   // Tania/CEO, Dec 6 2026: "do not require me to understand internal technical fields just to test Jenna" --
   // the field itself was already here and already labeled, but it started blank, so a first practice call with
   // nothing typed in it got blocked. Pre-fill a sensible, clearly-generic default (still fully editable) so the
@@ -657,7 +665,7 @@ function renderPracticeLive(c) {
     <div class="formgrid"><div>${field('Name of the person she calls', 'lpName', v.name || 'Tania')}</div><div>${field('Phone number to call', 'lpPhone', v.phone || '', 'tel')}</div></div>
     <div class="formgrid"><div>${field('Practice name (pretend)', 'lpPractice', v.practice || '')}</div><div>${field('State (2 letters)', 'lpState', v.state || 'CA')}</div></div>
     ${field('Website she mentions (optional)', 'lpSite', v.website || '')}
-    ${needsTask && agentKeyOf(a) === 'jenna' ? '<div>' + select('What is Jenna calling about? (this picks her script)', 'lpOffer', [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy)' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'Advertising (WSMN) + $899 website' }, { v: 'swandesk_ai', l: 'SwanDesk AI' }], v.offer || 'compliance') + '</div><p class="note">Jenna runs the real script for the offer you pick. For Compliance she also follows the Practice type (Doctor or Attorney). Nothing to type here.</p><input type="hidden" id="f_lpTask" value="real script">' : needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
+    ${needsOffer ? '<div>' + select('Which campaign is this call? (picks the real script -- never mixed)', 'lpOffer', [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }], v.offer || 'compliance') + '</div><p class="note">' + esc(a.name) + ' runs the real, separate script for the campaign you pick -- these never mix on one call. For Compliance ' + (agentKeyOf(a) === 'jenna' ? 'she' : 'he') + ' also follows the Practice type (Doctor or Attorney). Nothing to type here.</p><input type="hidden" id="f_lpTask" value="real script">' : needsTask ? field('Task or brief for this call (required for ' + esc(a.name) + ')', 'lpTask', v.task || DEFAULT_PRACTICE_TASK) : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn green" onclick="pLiveCall()">📞 Call this number now</button></div>
     ${L ? `<p class="note">📞 ${esc(L.agent)} called ${esc(L.to)} at ${esc(new Date(L.at).toLocaleTimeString())}. Ask her to transfer you to Rachel anytime to test the transfer.</p>` : ''}
     <p class="muted" style="font-size:13px">A real phone call from her real Cartesia voice (same script as live leads), counted in your call budget. Nothing is added to Leads.</p></div>`;
@@ -690,8 +698,120 @@ async function pLiveCall() {
     // real one would.
     const SAMPLE_JONATHAN_FINDINGS = 'Accessibility: the contact form has no accessible label text for screen readers (WCAG 2.1 AA). Privacy: no cookie-consent banner was found despite the site collecting visitor analytics.';
     const findings = v.website ? 'Website: ' + v.website : (key === 'jonathan' ? SAMPLE_JONATHAN_FINDINGS : 'none listed');
-    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', appointmentTime: 'in about ten minutes', leadEmail: key === 'jonathan' ? 'drthomas@dentist.com' : '', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, realScript: key === 'jenna', offer: key === 'jenna' ? v.offer : '', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en' });
+    const r = await voiceApi({ action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings, appointmentSetAt: 'a few minutes ago', appointmentTime: 'in about ten minutes', leadEmail: key === 'jonathan' ? 'drthomas@dentist.com' : '', task: v.task, leadId: 'practice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: 'Practice call (not a lead)', practice: true, realScript: key === 'jenna', offer: (key === 'jenna' || key === 'george') ? v.offer : '', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en' });
     practice.live = { agent: a.name, to: r.to || v.phone, at: Date.now(), callId: r.callId }; toast('📞 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now.'); render();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Live calls to real prospects (Dec 27 2026) -- Jenna, George, Jonathan only. Same layout as Live
+   practice call above, but this calls a REAL prospect's number: real lead/campaign gating applies (no
+   practice:true exemption), and it adds a per-call SCRIPT override (2000 chars, reuses the proven
+   task/floating-brief channel) and a per-call PROMPT override (3000 chars, new {{custom_prompt}} mechanism,
+   optional -- falls back to the agent's base prompt when left blank). Both fields are plain textareas: clear
+   them with the ✕ button, or just retype -- nothing here is ever cached once the call is placed. ---------- */
+function renderPracticeRealCall(c) {
+  let v = {}; try { v = JSON.parse(localStorage.getItem('vs_real_call') || '{}') || {}; } catch (e) {}
+  const a = byId('agents', practice.agentId);
+  const key = agentKeyOf(a);
+  c.innerHTML = `<div class="card section">
+    <div class="formgrid"><div>${field('Name of the person being called', 'rcName', v.name || '')}</div><div>${field('Phone number to call', 'rcPhone', v.phone || '', 'tel')}</div></div>
+    <div class="formgrid"><div>${field('Practice / business name', 'rcPractice', v.practice || '')}</div><div>${select('Practice type', 'rcKind', ['Doctor', 'Attorney'], v.kind || 'Doctor')}</div></div>
+    <div class="formgrid"><div>${field('State (2 letters)', 'rcState', v.state || 'CA')}</div><div>${field('Website (optional)', 'rcSite', v.website || '')}</div></div>
+    ${key !== 'jonathan' ? '<div>' + select('Which campaign is this call? (picks the real script -- never mixed)', 'rcOffer', [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }, { v: '', l: 'None -- use the Script field below instead' }], v.offer === undefined ? 'compliance' : v.offer) + '</div>' : '<p class="note">Jonathan has no campaign list -- he follows an existing appointment. Use the Script and Prompt fields below for a one-off real call.</p>'}
+    <div>${area('Script for this call (up to 2000 characters -- overrides the campaign\'s default script above; leave blank to just use the campaign)', 'rcScript', v.script || '', 'Example: a specific opening for someone Tania already spoke with last week.')}<button class="btn outline small" onclick="$('f_rcScript').value='';toast('Script cleared.')">✕ Clear script</button></div>
+    <div>${area('Prompt override for this call (up to 3000 characters, optional -- leave blank to fall back to ' + esc(a ? a.name : 'the agent') + '\'s base prompt)', 'rcPrompt', v.prompt || '', 'Complete, special instructions for this one call only -- never carries past this call.')}<button class="btn outline small" onclick="$('f_rcPrompt').value='';toast('Prompt cleared.')">✕ Clear prompt</button></div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn danger" onclick="pRealCall()">🚀 Place this real call now</button></div>
+    <p class="muted" style="font-size:13px"><b>This is a real call to a real prospect</b> -- full lead/campaign/do-not-call rules apply, same as any live dialer call. Nothing here is a practice call.</p></div>`;
+}
+async function pRealCall() {
+  const a = byId('agents', practice.agentId); if (!a) return toast('Pick an agent.');
+  const key = agentKeyOf(a);
+  const v = { name: $('f_rcName').value.trim(), phone: $('f_rcPhone').value.trim(), practice: $('f_rcPractice').value.trim(), kind: $('f_rcKind').value, state: $('f_rcState').value.trim().toUpperCase().slice(0, 2), website: $('f_rcSite').value.trim(), offer: $('f_rcOffer') ? $('f_rcOffer').value : '', script: $('f_rcScript').value.trim().slice(0, 2000), prompt: $('f_rcPrompt').value.trim().slice(0, 3000) };
+  try { localStorage.setItem('vs_real_call', JSON.stringify(v)); } catch (e) {}
+  if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the real phone number to call.');
+  if (key !== 'jonathan' && !v.offer && v.script.length < 10) return toast('Pick a campaign or give ' + a.name + ' a script of at least 10 characters.');
+  if (!confirm('This places a REAL call to ' + (v.name || 'this person') + ' at ' + v.phone + ' right now -- not a practice call. Continue?')) return;
+  try {
+    const body = { action: 'start', agent: key, phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'realcall-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: v.offer || 'Live call (one-off script/prompt)', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en', customPrompt: v.prompt };
+    if (key === 'jonathan') body.customScript = v.script; else { body.offer = v.offer; body.mode = 'floating'; body.task = v.script; }
+    const r = await voiceApi(body);
+    toast('🚀 ' + a.name + ' is calling ' + (r.to || v.phone) + ' now (real call).'); render();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Rebecca On-Demand (Dec 27 2026) -- a dedicated page for Mariska (agent key "rebecca"), same layout
+   as the Practice call page's fields, with TWO modes: Individual (one person, right now, like Jenna's Live calls
+   above) and Group/batch (cherry-pick up to 50 of your existing leads for one campaign, placed through the
+   existing dialer queue -- same queue_set/autodial pipeline the Campaigns page already uses, respecting
+   dialer-plan.mjs's rules). Both modes carry the same 6-campaign dropdown, a 2000-char SCRIPT override and a
+   3000-char PROMPT override (optional, falls back to Rebecca's base prompt), both clearable. Additive only --
+   her own existing CAMPAIGN_KEYS/campaignScriptFor gate and scheduled dialer flow are completely untouched;
+   this page always goes through her proven rbBrief/task free-form-brief channel. ---------- */
+let rebeccaOD = { mode: 'individual', checked: new Set() };
+function renderRebeccaOnDemand(c) {
+  let v = {}; try { v = JSON.parse(localStorage.getItem('vs_rebecca_od') || '{}') || {}; } catch (e) {}
+  const CAMPAIGNS = [{ v: 'compliance', l: 'Compliance audit (HIPAA, ADA, cookie privacy) -- Digital Solutions' }, { v: 'sentinel_diy', l: 'Sentinel DIY' }, { v: 'advertising_website', l: 'WSMN Advertising -- directory, $489/yr' }, { v: 'swandesk_ai', l: 'SwanDesk AI -- 7-day free trial' }, { v: 'rosie', l: 'Rosie -- content & social media' }, { v: 'grace', l: 'Grace -- nonprofit funding guide' }];
+  const tog = (m, l) => `<button class="btn ${rebeccaOD.mode === m ? '' : 'outline'} small" onclick="rebeccaOD.mode='${m}';render()">${l}</button>`;
+  c.innerHTML = `<div class="row section"><p style="margin:0">Mariska's on-demand calling: she never dials on her own schedule, only when you assign her a lead, a campaign or a brief, here.</p><div class="toolbar">${tog('individual', '👤 Individual -- call one person now')}${tog('group', '👥 Group/batch -- up to 50 at once')}</div></div><div id="rodBody"></div>`;
+  if (rebeccaOD.mode === 'group') renderRebeccaODGroup($('rodBody'), CAMPAIGNS, v); else renderRebeccaODIndividual($('rodBody'), CAMPAIGNS, v);
+}
+function renderRebeccaODIndividual(c, CAMPAIGNS, v) {
+  c.innerHTML = `<div class="card section">
+    <div class="formgrid"><div>${field('Name of the person she calls', 'rodName', v.name || '')}</div><div>${field('Phone number to call', 'rodPhone', v.phone || '', 'tel')}</div></div>
+    <div class="formgrid"><div>${field('Practice / business name', 'rodPractice', v.practice || '')}</div><div>${select('Practice type', 'rodKind', ['Doctor', 'Attorney'], v.kind || 'Doctor')}</div></div>
+    <div class="formgrid"><div>${field('State (2 letters)', 'rodState', v.state || 'CA')}</div><div>${field('Website (optional)', 'rodSite', v.website || '')}</div></div>
+    <div>${select('Which campaign is this call? (picks the real script -- never mixed)', 'rodOffer', [...CAMPAIGNS, { v: '', l: 'None -- use the Script field below instead' }], v.offer === undefined ? 'compliance' : v.offer)}</div>
+    <div>${area('Script for this call (up to 2000 characters -- overrides the campaign\'s default script above; leave blank to just use the campaign)', 'rodScript', v.script || '', 'Example: a specific opening for someone Tania already spoke with.')}<button class="btn outline small" onclick="$('f_rodScript').value='';toast('Script cleared.')">✕ Clear script</button></div>
+    <div>${area('Prompt override for this call (up to 3000 characters, optional -- leave blank to fall back to Rebecca\'s base prompt)', 'rodPrompt', v.prompt || '', 'Complete, special instructions for this one call only -- never carries past this call.')}<button class="btn outline small" onclick="$('f_rodPrompt').value='';toast('Prompt cleared.')">✕ Clear prompt</button></div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn danger" onclick="rebeccaODCall()">🚀 Place this real call now</button></div>
+    <p class="muted" style="font-size:13px"><b>This is a real call to a real prospect</b> -- full lead/campaign/do-not-call rules apply.</p></div>`;
+}
+async function rebeccaODCall() {
+  const v = { name: $('f_rodName').value.trim(), phone: $('f_rodPhone').value.trim(), practice: $('f_rodPractice').value.trim(), kind: $('f_rodKind').value, state: $('f_rodState').value.trim().toUpperCase().slice(0, 2), website: $('f_rodSite').value.trim(), offer: $('f_rodOffer').value, script: $('f_rodScript').value.trim().slice(0, 2000), prompt: $('f_rodPrompt').value.trim().slice(0, 3000) };
+  try { localStorage.setItem('vs_rebecca_od', JSON.stringify(v)); } catch (e) {}
+  if (!digits(v.phone) || digits(v.phone).length < 10) return toast('Type the real phone number to call.');
+  if (!v.offer && v.script.length < 10) return toast('Pick a campaign or give Rebecca a script of at least 10 characters.');
+  if (!confirm('This places a REAL call to ' + (v.name || 'this person') + ' at ' + v.phone + ' right now -- not a practice call. Continue?')) return;
+  try {
+    const r = await voiceApi({ action: 'start', agent: 'rebecca', phone: v.phone, leadName: v.name, business: v.practice || (v.kind === 'Attorney' ? 'the law office' : 'the practice'), state: v.state || 'CA', website: v.website || '', findings: v.website ? 'Website: ' + v.website : 'none listed', leadId: 'rebeccaod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), campaign: v.offer || 'Rebecca on-demand (one-off script/prompt)', kind: v.kind === 'Attorney' ? 'attorney' : 'doctor', force: true, lang: 'en', mode: 'floating', offer: v.offer, task: v.script, customPrompt: v.prompt });
+    toast('🚀 Rebecca is calling ' + (r.to || v.phone) + ' now (real call).'); render();
+  } catch (e) { toast(e.message); }
+}
+function renderRebeccaODGroup(c, CAMPAIGNS, v) {
+  const eligible = state.leads.filter((l) => l.phone && l.status !== 'Do not call');
+  const campaign = v.groupOffer || 'compliance';
+  c.innerHTML = `<div class="card section">
+    <p class="note">Check up to 50 leads below, pick one campaign, then queue them all for Rebecca. They go into the same dialer queue the Campaigns page uses, so every existing rule still applies (budget cap, per-window limit, do-not-call, dialer-plan's silence/blackout rules) -- this only pre-fills who, and which one script they all get.</p>
+    <div>${select('Which campaign for this whole batch?', 'rodGroupOffer', CAMPAIGNS, campaign)}</div>
+    <div>${area('Script sent with every call in this batch (up to 2000 characters -- starts pre-filled from the campaign, fully editable)', 'rodGroupScript', v.groupScript || '', 'Edit freely -- this exact script goes to every lead you check below.')}<button class="btn outline small" onclick="rebeccaODRefillScript()">↻ Refill from campaign</button> <button class="btn outline small" onclick="$('f_rodGroupScript').value='';toast('Script cleared.')">✕ Clear</button></div>
+    <div>${area('Prompt override for this whole batch (up to 3000 characters, optional)', 'rodGroupPrompt', v.groupPrompt || '', '')}<button class="btn outline small" onclick="$('f_rodGroupPrompt').value='';toast('Prompt cleared.')">✕ Clear</button></div>
+    <p class="note" style="margin-top:14px"><b>${rebeccaOD.checked.size} of 50 selected.</b> ${eligible.length ? '' : 'No eligible leads yet (every lead is either missing a phone number or marked Do not call) -- add leads on the Leads page first.'}</p>
+    <div class="listwrap" style="max-height:340px;overflow:auto;border:1px solid #e1edf5;border-radius:10px">${eligible.map((l) => `<label class="listitem row" style="cursor:pointer"><input type="checkbox" ${rebeccaOD.checked.has(l.id) ? 'checked' : ''} onchange="rebeccaODToggle('${l.id}', this.checked)" style="margin-right:10px"><div><strong>${esc(l.name || l.business || 'Unnamed lead')}</strong><small>${esc(l.business || '')} · ${esc(l.phone || '')} · ${esc(l.state || '')}</small></div></label>`).join('') || ''}</div>
+    <div class="actions" style="justify-content:flex-start;margin-top:14px"><button class="btn danger" onclick="rebeccaODQueueBatch()">🚀 Queue ${rebeccaOD.checked.size || 0} call${rebeccaOD.checked.size === 1 ? '' : 's'} for Rebecca</button></div>
+    <p class="muted" style="font-size:13px">Calls are placed by the existing auto-dialer on its own schedule, not immediately -- check the Campaigns page to start/pause the queue.</p></div>`;
+}
+function rebeccaODSaveGroupFields() { let v = {}; try { v = JSON.parse(localStorage.getItem('vs_rebecca_od') || '{}') || {}; } catch (e) {} v.groupOffer = $('f_rodGroupOffer') ? $('f_rodGroupOffer').value : v.groupOffer; v.groupScript = $('f_rodGroupScript') ? $('f_rodGroupScript').value : v.groupScript; v.groupPrompt = $('f_rodGroupPrompt') ? $('f_rodGroupPrompt').value : v.groupPrompt; try { localStorage.setItem('vs_rebecca_od', JSON.stringify(v)); } catch (e) {} return v; }
+function rebeccaODToggle(id, checked) {
+  rebeccaODSaveGroupFields();
+  if (checked) { if (rebeccaOD.checked.size >= 50) { toast('50 is the most you can queue in one batch -- uncheck one first.'); return; } rebeccaOD.checked.add(id); } else rebeccaOD.checked.delete(id);
+  render();
+}
+async function rebeccaODRefillScript() {
+  const offer = $('f_rodGroupOffer') ? $('f_rodGroupOffer').value : 'compliance';
+  try { const r = await voiceApi({ action: 'offer_script', agent: 'rebecca', offer }); if (r && r.script) { $('f_rodGroupScript').value = r.script.slice(0, 2000); toast('Refilled from the ' + offer + ' campaign.'); } else toast('No stored script for that campaign yet -- write one, or ask Tania.'); } catch (e) { toast(e.message); }
+}
+async function rebeccaODQueueBatch() {
+  const v = rebeccaODSaveGroupFields();
+  const offer = v.groupOffer || 'compliance', script = String(v.groupScript || '').trim().slice(0, 2000);
+  if (!rebeccaOD.checked.size) return toast('Check at least one lead first.');
+  if (script.length < 10) return toast('The batch needs a script of at least 10 characters -- press ↻ Refill from campaign, or write your own.');
+  const leads = state.leads.filter((l) => rebeccaOD.checked.has(l.id));
+  if (!confirm('Queue ' + leads.length + ' real call' + (leads.length === 1 ? '' : 's') + ' for Rebecca, campaign: ' + offer + '. Continue?')) return;
+  try {
+    const add = leads.map((l) => ({ id: l.id, name: l.name, business: l.business, phone: l.phone, state: stateCode ? stateCode(l.state) : l.state, agent: 'rebecca', lang: 'en', mode: 'floating', task: script, findings: findingsOf ? findingsOf(l) : '', campaign: offer }));
+    const r = await voiceApi({ action: 'queue_set', add });
+    toast('🚀 Queued ' + leads.length + ' call' + (leads.length === 1 ? '' : 's') + ' for Rebecca. Start the queue from the Campaigns page if it\'s paused.');
+    rebeccaOD.checked = new Set(); render();
   } catch (e) { toast(e.message); }
 }
 
@@ -965,7 +1085,7 @@ const INDUSTRIES = ['Doctor / medical', 'Attorney / legal', 'Other business'];
 const OFFERS = {
   site: { name: 'Custom website or redesign', short: 'a new website', agent: 'Monica', brand: 'WDS', pitch: 'a complimentary demo of a new custom website for {b}, at no cost and no obligation' },
   audit: { name: 'Complimentary compliance audit', short: 'a complimentary compliance audit', agent: 'Monica', brand: 'WDS', pitch: 'a complimentary accessibility, cookie consent and privacy audit of {b}’s website' },
-  wsmn: { name: 'WSMN profile ($289/yr, holiday price through Dec 31 2026)', short: 'a WebSwan Media Network profile', agent: 'Mariska Verna', brand: 'WebSwan Media Network', pitch: 'a professional profile on WebSwan Media Network so more new {who} find {b}' },
+  wsmn: { name: 'WSMN profile ($489/yr)', short: 'a WebSwan Media Network profile', agent: 'Mariska Verna', brand: 'WebSwan Media Network', pitch: 'a professional profile on WebSwan Media Network so more new {who} find {b}' },
   recep: { name: 'AI receptionist (Rachel)', short: 'an AI receptionist', agent: 'Monica', brand: 'WDS', pitch: 'an AI receptionist that answers {b}’s calls 24/7, so no new {who1} goes to voicemail' }
 };
 const SEQ = [
@@ -994,7 +1114,7 @@ const LEARN = [
 ];
 const TIPS = {
   'Already has a website or vendor': 'Keep it friendly: ask if their site has a working accessibility tool and cookie consent, then offer the complimentary audit. No need to replace anyone.',
-  'Asked about price / budget': 'Lead with the low entry: WSMN is $289/year, no setup fee, no contract, and it’s the holiday price through Dec 31 2026 — lock it in and keep $289/year for life. The audit is complimentary. Then ask what a new patient or client is worth to them.',
+  'Asked about price / budget': 'Lead with the low entry: WSMN is $489/year, no setup fee on its own, no contract, plain price year-round (no holiday deal). Bundled with a website redesign it’s $489/year + a $499 one-time setup fee; a standalone website alone is $899 one-time. The audit is complimentary. Then ask what a new patient or client is worth to them.',
   'Not the decision maker: needs owner, partner or manager': 'Ask for the decision maker’s name and the best time to reach them, and offer to email a one-page summary they can pass along.',
   'Wants information by email first': 'Send the email draft today, then call 2 days later and ask “did you get a chance to look?”',
   'Was busy: call back at a better time': 'Ask “is morning or afternoon better?” and set a follow-up date before hanging up.',
@@ -2025,7 +2145,7 @@ const MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-flash-l
 const RULES = `You coach AI cold-calling agents for Tania Domingue's three companies:
 - The WebSwan: custom websites and WSBPA small business phone apps.
 - WDS (WebSwan Digital Solutions): website compliance (ADA/WCAG accessibility, cookie consent, privacy). The entry offer is a complimentary compliance audit. Monica calls doctors, George calls attorneys. On calls, agents say "WDS", never the spelled-out name.
-- WebSwan Media Network (WSMN): directory profiles and advertising for doctors and attorneys at ads.webswanmedianetwork.com, $289/year only (holiday price through Dec 31 2026, locked in for life), no setup fee, no monthly fee, no contract. Mariska and Alek call for WSMN.
+- WebSwan Media Network (WSMN): directory profiles and advertising for doctors and attorneys at ads.webswanmedianetwork.com, $489/year, plain price (no holiday deal, no lock-in language), no monthly fee, no contract. Bundled with a website redesign: $489/year + a $499 one-time setup fee. A standalone website alone (no WSMN membership) is $899 one-time: SEO, compliance, responsive design, 4 links. AEO/GEO/schema markup are paid add-ons, mentioned only if asked. Mariska and Alek call for WSMN.
 The goal of every call is a 10-minute call with Tania, the founder.
 House rules: the agent must say it is an AI assistant and who it calls for in the first sentence; say "complimentary", never "free"; never guarantee rankings or results; no pressure tactics; honor every opt-out immediately; keep lines short, warm and human; one question at a time.
 Never include phone numbers, emails or personal data in your output. Always answer with valid JSON only.`;

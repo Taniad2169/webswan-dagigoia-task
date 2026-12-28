@@ -22,6 +22,6 @@ for (const rel of ["../../../voice-studio/index.html"]) {
 }
 test("the Jenna offer menu is built by calling select(), not by text inside quotes", () => {
   const html = fs.readFileSync(new URL("../../../voice-studio/index.html", import.meta.url), "utf8");
-  assert.ok(html.includes("'<div>' + select('What is Jenna calling about?"));
+  assert.ok(html.includes("'<div>' + select('Which campaign is this call?"));
   assert.ok(!html.includes("'<div>${select("));
 });

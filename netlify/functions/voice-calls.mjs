@@ -41,7 +41,12 @@ const ALLOWED_ORIGINS = ["https://taniad2169.github.io", "https://webswan-billin
 // their voicemail-safe "wait for a human to speak first" behavior while her inbound line greets right away.
 const AGENTS = ["george", "rebecca", "rebeccain", "monica", "alek", "jenna", "jennifer", "rachel", "rachelout", "sebastien", "jonathan", "jonathanin"]; // jonathanin: Tania's private inbound line to Jonathan (Dec 11 2026)
 // Tania, Nov 12: Alek and Jenna never work from a fixed script. They only call with her task/brief for that call.
-const TASKED = (n) => n === "alek" || n === "jenna";
+// Tania, Dec 27 2026: George added -- his live prompt (call-scripts.mjs's GEORGE_HOW, via the shared Dec 25
+// MASTER_CONVO) already reads {{call_mode}}/{{task}} exactly like Jenna's does ("with no campaign, Tania's
+// brief ({{call_mode}}: {{task}})") -- this only ever takes effect when a caller explicitly passes
+// mode: "floating" (his scheduled autodial calls never do, so they are unaffected), giving him the same
+// manual campaign-dropdown support Jenna already has in Voice Studio, without touching his scheduled dialer.
+const TASKED = (n) => n === "alek" || n === "jenna" || n === "george";
 // Tania, Dec 7 2026: Rebecca is her on-demand floating outbound caller + appointment setter. She keeps her ready-made
 // campaigns but also accepts a free-form per-call brief (sent as {{task}}), so the floating-brief checks cover her too.
 const BRIEFED = (n) => TASKED(n) || n === "rebecca";
@@ -103,7 +108,7 @@ const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address:
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
 import { withPhoneRules } from "../lib/phone-rules.mjs";
-import { planTaskFor, jennaOfferTask, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
+import { planTaskFor, jennaOfferTask, georgeOfferTask, rebeccaOfferScript, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
 import { autoKeyMatches } from "../lib/rebecca-auto.mjs";
 import { REBECCA_COMPLIANCE_SCRIPT } from "../lib/rebecca-compliance-script.mjs";
 import { rebeccaCanDial, campaignScriptFor, rebeccaCampaignGateApplies, rebeccaCanDialWithBrief, rebeccaBriefOk } from "../lib/rebecca-campaigns.mjs";
@@ -690,6 +695,15 @@ export default async (req) => {
     return reply(200, { ok: true, dry: !!b.dry, found: list.length, matched: pick.length, attorneys: pick.length, added: added.length, addedNames: added.slice(0, 60), skipped }, origin);
   }
 
+  // Tania, Dec 27 2026: "Refill from campaign" on the new Rebecca On-Demand page (batch mode) -- returns the
+  // real stored script for a campaign key so the Script field can be pre-filled, editable, never invented here.
+  if (b.action === "offer_script") {
+    const agent = String(b.agent || "").toLowerCase();
+    const offerFn = agent === "jenna" ? jennaOfferTask : agent === "george" ? georgeOfferTask : agent === "rebecca" ? rebeccaOfferScript : null;
+    if (!offerFn) return reply(400, { error: "No campaign scripts for that agent." }, origin);
+    const script = offerFn(String(b.offer || ""), {}, "").trim();
+    return reply(200, { script }, origin);
+  }
   if (b.action === "queue_get" || b.action === "queue_set") {
     const q = (await store.get("queue", { type: "json" })) || { settings: { days: ["mon", "tue", "wed", "thu"], start: "08:00", end: "09:00", start2: "13:00", end2: "14:00", tz: "America/Los_Angeles", perWindow: 25, agent: "rebecca", perMinute: 1 }, leads: [], paused: true };
     if (b.action === "queue_set") {
@@ -727,7 +741,7 @@ export default async (req) => {
           if (!phone || have.has(phone) || !/^[A-Z]{2}$/.test(st)) continue;
           const ag = String((x && x.agent) || "").toLowerCase();
           const vert = clean(x && x.vertical, 20).toLowerCase();
-          q.leads.push({ id: clean(x.id, 60), name: clean(x.name, 120), business: clean(x.business, 160), phone, state: st, agent: AGENTS.includes(ag) ? ag : "", lang: LANGS[x.lang] ? x.lang : "en", mode: x.mode === "floating" ? "floating" : "selling", task: String(x.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 1500), findings: clean(x.findings, 900), campaign: clean(x.campaign, 120), vertical: vert || undefined, status: "queued", addedAt: Date.now() });
+          q.leads.push({ id: clean(x.id, 60), name: clean(x.name, 120), business: clean(x.business, 160), phone, state: st, agent: AGENTS.includes(ag) ? ag : "", lang: LANGS[x.lang] ? x.lang : "en", mode: x.mode === "floating" ? "floating" : "selling", task: String(x.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 2000), findings: clean(x.findings, 900), campaign: clean(x.campaign, 120), vertical: vert || undefined, status: "queued", addedAt: Date.now() });
           have.add(phone);
         }
         if (q.leads.length > 2000) q.leads = q.leads.slice(-2000);
@@ -1463,14 +1477,25 @@ export default async (req) => {
     const lang = LANGS[b.lang] ? b.lang : "en";
     if (AGENTS.includes(name) && !(ALLOWED_LANGS[name] || ["en"]).includes(lang)) return reply(400, { error: `${name} doesn't call in ${LANGS[lang]}.` }, origin);
     const aid = AGENTS.includes(name) ? callAgentId(name, lang) : "";
-    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (name === "jenna" && jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900))) ? jennaOfferTask(b.offer, { kind: b.kind }, clean(b.findings, 900)).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim() : (b.practice === true && b.realScript === true && name === "jenna")
+    const offerTaskFor = name === "jenna" ? jennaOfferTask : name === "george" ? georgeOfferTask : null;
+    const mode = b.mode === "floating" || name === "jenna" ? "floating" : "selling", task = (offerTaskFor && offerTaskFor(b.offer, { kind: b.kind }, clean(b.findings, 900))) ? offerTaskFor(b.offer, { kind: b.kind }, clean(b.findings, 900)).replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim() : (b.practice === true && b.realScript === true && name === "jenna")
       // Tania, Dec 7 2026: a Jenna practice call must run the EXACT per-call script a live call gets (same planTaskFor the dialer uses), never a generic placeholder brief.
       ? planTaskFor("jenna", { name: clean(b.leadName, 120), business: clean(b.business, 160), state: clean(b.state, 2).toUpperCase(), vertical: b.kind === "attorney" ? "attorney" : "doctor", tags: [b.kind === "attorney" ? "attorney" : "doctor"], campaign: "" }, clean(b.findings, 900) || "none listed").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim()
-      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 9000 : 1500);
-    if (TASKED(name) && mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (name === "jenna" ? "Jenna" : "Alek") + " the task or brief for this call first." }, origin);
+      : String(b.task || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, name === "rebecca" ? 9000 : 2000);
+    if (TASKED(name) && mode === "floating" && task.length < 10) return reply(400, { error: "Give " + (name === "jenna" ? "Jenna" : name === "george" ? "George" : "Alek") + " the task or brief for this call first." }, origin);
     // Tania, Dec 7 2026: Rebecca's free-form per-call brief (>= 10 chars) -- accepted instead of a campaign below.
     const rbBrief = name === "rebecca" && rebeccaBriefOk(task) ? task : "";
     if (name === "rebecca" && b.mode === "floating" && !rbBrief) return reply(400, { error: "Give Rebecca the script or brief for this call first (at least a sentence)." }, origin);
+    // Tania, Dec 27 2026: "Live calls" one-call override -- a PROMPT field (3000 chars, optional; falls back to the
+    // agent's base prompt when blank) for Jenna, George, Rebecca and Jonathan. Sent as a dynamic variable only --
+    // never synced into the static, Cartesia-side, 30,000-char-capped agent prompt, so it carries zero risk to
+    // Jonathan's prompt (measured at ~20,600/30,000 chars after his one new override instruction line, confirmed
+    // via node, not the stale "~29,900" comment above which predates this). Jonathan has no {{task}}/campaign
+    // system to carry a script override, so for him alone his SCRIPT field (customScript) is folded into the same
+    // custom_prompt variable rather than left unused.
+    const customPromptRaw = String(b.customPrompt || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 3000);
+    const customScriptForJonathan = name === "jonathan" ? String(b.customScript || "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, 2000) : "";
+    const customPrompt = name === "jonathan" ? [customScriptForJonathan, customPromptRaw].filter(Boolean).join("\n\n") : customPromptRaw;
     // Manual calls never ran the silence/day check for Rebecca (only the auto-dialer's own copy did): a per-agent
     // silence from Voice Studio, the dialer blackout and Sundays must stop a hand-started Rebecca call too.
     if (name === "rebecca") {
@@ -1554,7 +1579,8 @@ export default async (req) => {
           // pattern as Rebecca's campaign_script above. Sent on every george call, English or Spanish, so it's
           // there regardless of which language the lead ends up speaking; his HOW section already tells him to
           // translate YOUR SCRIPT himself if this ever comes back empty, so a plumbing gap degrades gracefully.
-          ...(name === "george" ? { spanish_script: GEORGE_SPANISH_SCRIPT } : {}) } }],
+          ...(name === "george" ? { spanish_script: GEORGE_SPANISH_SCRIPT } : {}),
+          ...(["jenna", "george", "rebecca", "jonathan"].includes(name) ? { custom_prompt: customPrompt || "none" } : {}) } }],
         ringing_timeout_seconds: 30, max_call_duration_minutes: 10
       });
     } catch (e) { return reply(502, { error: "Cartesia: " + e.message }, origin); }

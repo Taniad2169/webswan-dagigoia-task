@@ -65,7 +65,8 @@ test("Rachel: live prompt = source + sync block stays under 30,000 and the block
   assert.match(block, /It was probably one of our team that called you/);
   assert.ok(source.includes("Thank you for calling The WebSwan, this is Rachel Bennett") && source.includes("Pacific, Central or Eastern"), "greeting and time-zone rules are in the main script");
   // everything dropped from the block is still carried by her main script
-  for (const p of ["289 dollars a year", "399 dollars a month", "swandesk-ai.netlify.app/demo", "NEVER transfer"]) assert.ok(source.includes(p), p);
+  // Tania, Dec 27 2026: $289/yr retired (was a holiday price); plain $489/yr is now the only WSMN price.
+  for (const p of ["489 dollars a year", "399 dollars a month", "swandesk-ai.netlify.app/demo", "NEVER transfer"]) assert.ok(source.includes(p), p);
 });
 
 test("permanent off list: george and rachelout are off; rachel, rebecca, jenna, jonathan are not", () => {
@@ -98,14 +99,41 @@ test("duplicate calls: autodial persists each placed call immediately", () => {
   assert.match(a, /dialed\.push\(to\);[^\n]*\n[\s\S]{0,700}await store\.setJSON\(dialedKey, \[\.\.\.new Set/);
 });
 
-test("Jenna's attorney WSMN call: name first, new-clients question, the offer, Rebecca demo close, no compliance or legal-outcome talk", async () => {
-  const { JENNA_ATTORNEY_ADS_TASK: t } = await import("../dialer-plan.mjs");
-  assert.ok(t.includes('your very first sentence is: "Hi, this is Jenna with WebSwan Media Network."')); // Dec 25 2026: never "How is it going?"
-  assert.ok(t.indexOf("are you still accepting new clients") > 0 && t.indexOf("are you still accepting new clients") < t.indexOf("289 dollars a year"));
-  assert.ok(/Who handles the website and online advertising[\s\S]*289 dollars a year[\s\S]*less than 25 dollars a month[\s\S]*ADA accessible with cookie consent[\s\S]*normally 1,798[\s\S]*holiday special is 899[\s\S]*AI-powered websites/.test(t));
-  assert.ok(!/\b499\b/.test(t) && /899 dollars, normally 1,798[\s\S]*299 a month for hosting, maintenance, updates and security/.test(t), "website price only in the how-much rebuttal, 899/299");
-  assert.match(t, /Rebecca will call to set the appointment with Tania, our founder, for specific information about our holiday promotion/);
-  assert.match(t, /competitors are already ahead of the game[\s\S]*AI-powered websites[\s\S]*front door[\s\S]*credibility and knowledge/);
-  assert.ok(!/(state penalty|lawsuit risk)/i.test(t) && /never mention HIPAA, lawsuits, penalties or fines/.test(t) && /Never claim a copyright year, an ADA gap or a cookie gap the brief doesn't list/.test(t), "no legal-threat wording; only true site gaps");
-  assert.match(t, /Never promise cases, leads, bookings or rankings/);
+// Tania, Dec 27 2026: rewrote this call word-for-word to her own new dictated script (identify herself, ask
+// for the attorney/doctor, "are you still accepting new clients/patients", the directory pitch, the specific
+// "my apology" rebuttal if they won't give an email, Sebastien for anything else, $289/yr + optional $499
+// bundle) -- replacing the Dec 7 version this test used to check, which quoted an $899/$1,798 website-redesign
+// price on a WSMN call and is exactly the "mixing compliance with swandesk ai website etc." confusion she
+// flagged. This test now checks her new script instead of the old one.
+test("Jenna's WSMN advertising call (doctor and attorney): her Dec 27 2026 wording, no compliance or SwanDesk AI mixed in", async () => {
+  const { JENNA_ATTORNEY_ADS_TASK: law, JENNA_DOCTOR_ADS_TASK: doc } = await import("../dialer-plan.mjs");
+  for (const [t, boss, plural] of [[law, "attorney", "clients"], [doc, "doctor", "patients"]]) {
+    // Dec 27 2026 (later the same day): the opening line now reads {{agentName}} -- the raw template, not yet
+    // substituted -- so this same script can be reused for George's own calls via the shared fx() helper, which
+    // replaces {{agentName}} with "Jenna" or "George" at call time (see jennaOfferTask/georgeOfferTask).
+    assert.ok(t.includes('"Hi, this is {{agentName}} with WebSwan Media Network."'));
+    assert.match(t, new RegExp(`Is the ${boss} available`));
+    assert.match(t, new RegExp(`Are you still accepting new ${plural}`));
+    assert.match(t, /we have a directory platform, and people are looking for your service/);
+    assert.match(t, /My apology, I thought you mentioned that you are still accepting/);
+    // Dec 27 2026: Sebastien is permanently retired from calls (Dec 1 2026); Mariska is the named follow-up contact.
+    assert.match(t, /Mariska, our marketing director, will reach out/);
+    assert.ok(!/Sebastien/.test(t), "Sebastien is permanently retired from calls -- never named as a follow-up contact");
+    // Dec 27 2026: the $289/yr holiday price is retired; 489/yr is the plain, permanent price, with the
+    // 499 bundle setup fee and the 899 standalone-website product, and AEO/GEO/schema as ask-only add-ons.
+    assert.match(t, /489 dollars a year/);
+    assert.match(t, /additional 499 dollars one-time setup fee/);
+    assert.match(t, /899 dollars one-time/);
+    assert.ok(!/289 dollars a year/.test(t), "the old $289 price is gone");
+    // "holiday"/"Christmas"/"Black Friday" appear only in the single meta-instruction telling her never to
+    // mention one (same pattern as the HIPAA guard below) -- never as an actual promotional price or deadline.
+    assert.match(t, /Never mention a holiday, Christmas or Black Friday price/);
+    assert.equal((t.match(/holiday|Christmas|Black Friday/gi) || []).length, 4, "holiday/Christmas/Black Friday appear only as never-mention guards ('no holiday price'), never as a real promotion");
+    // HIPAA/ADA appear once, only in the meta-instruction telling her never to bring them up -- not as content
+    // she'd actually say -- so check the instruction is there, never a sellable mention beyond it.
+    assert.match(t, /never mention compliance, HIPAA, ADA, cookie findings, an audit, Sentinel DIY or SwanDesk AI/);
+    assert.equal((t.match(/\bHIPAA\b/g) || []).length, 1, "HIPAA appears only in the never-mention instruction");
+    assert.ok(!/7-day complimentary trial/.test(t), "never mentions the SwanDesk AI trial on a WSMN call");
+    assert.ok(!/1,798/.test(t), "old mixed compliance-redesign price is gone");
+  }
 });
