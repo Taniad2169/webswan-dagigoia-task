@@ -105,6 +105,7 @@ test("duplicate calls: autodial persists each placed call immediately", () => {
 // bundle) -- replacing the Dec 7 version this test used to check, which quoted an $899/$1,798 website-redesign
 // price on a WSMN call and is exactly the "mixing compliance with swandesk ai website etc." confusion she
 // flagged. This test now checks her new script instead of the old one.
+// Tania, Dec 27 2026 (later correction): the bundle setup fee is $299, not $499 -- the assertion below was updated to match.
 test("Jenna's WSMN advertising call (doctor and attorney): her Dec 27 2026 wording, no compliance or SwanDesk AI mixed in", async () => {
   const { JENNA_ATTORNEY_ADS_TASK: law, JENNA_DOCTOR_ADS_TASK: doc } = await import("../dialer-plan.mjs");
   for (const [t, boss, plural] of [[law, "attorney", "clients"], [doc, "doctor", "patients"]]) {
@@ -120,9 +121,10 @@ test("Jenna's WSMN advertising call (doctor and attorney): her Dec 27 2026 wordi
     assert.match(t, /Mariska, our marketing director, will reach out/);
     assert.ok(!/Sebastien/.test(t), "Sebastien is permanently retired from calls -- never named as a follow-up contact");
     // Dec 27 2026: the $289/yr holiday price is retired; 489/yr is the plain, permanent price, with the
-    // 499 bundle setup fee and the 899 standalone-website product, and AEO/GEO/schema as ask-only add-ons.
+    // 299 bundle setup fee (corrected down from 499 the same day) and the 899 standalone-website product,
+    // and AEO/GEO/schema as ask-only add-ons.
     assert.match(t, /489 dollars a year/);
-    assert.match(t, /additional 499 dollars one-time setup fee/);
+    assert.match(t, /additional 299 dollars one-time setup fee/);
     assert.match(t, /899 dollars one-time/);
     assert.ok(!/289 dollars a year/.test(t), "the old $289 price is gone");
     // "holiday"/"Christmas"/"Black Friday" appear only in the single meta-instruction telling her never to

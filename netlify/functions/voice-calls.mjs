@@ -1103,7 +1103,7 @@ export default async (req) => {
     return reply(200, { clients: list.map((c) => Object.assign({}, c, { minutesThisMonth: usage[c.id + ":" + mo] || 0 })), plans: CLIENT_PLANS, callLog }, origin);
   }
 
-  // ---------- Jennifer Reid (WSMN Central) requests from Rachel ----------
+  // ---------- Jennifer Moreau (WSMN Central) email-only requests from Rachel ----------
   if (b.action === "central_list") {
     const list = (await store.get("central", { type: "json" })) || [];
     return reply(200, { requests: list.slice(0, 200).map(({ ip, ...r }) => r) }, origin);

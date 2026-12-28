@@ -5,7 +5,7 @@
 // (saved in Netlify Blobs, never in code). Nothing here can read or change anything else.
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { emailPractice, e164 } from "../lib/central.mjs";
+import { emailPractice, notifySentinelOfLead, e164 } from "../lib/central.mjs";
 import { sanitizeCal, callScript, openSlots, pickChoices, say, slotAllowed, busyWindow, tzFor } from "../lib/cal.mjs";
 import { queueSebastienAction, addMessages } from "../lib/team.mjs";
 import { setWorkflowStatus } from "../lib/workpilot-workflow-status.mjs";
@@ -268,7 +268,7 @@ async function clientInfo(store, called) {
 }
 
 // ---------- Rachel Bennett (phone): a caller wants a WebSwan Media Network doctor or attorney to contact them ----------
-// Same path as the website: Jennifer Reid emails that practice the caller's request (name, phone, email, best time).
+// Same path as the website: Jennifer Moreau emails that practice the caller's request (name, phone, email, best time) -- email only, never a call.
 // The caller must agree to share their details. No medical or legal details are taken.
 
 // Rachel's heads-up: who is calling and why. Works for transfers from Monica, George, Mariska or Alek
@@ -333,10 +333,11 @@ async function wsmnRequest(store, b) {
     if (p.active === false) return "That provider isn't listed right now. Take the caller's name and number and say Tania's office will follow up.";
     const list = (await store.get("central", { type: "json" })) || [];
     if (list.some((x) => x.phone === phone && x.providerId === id && x.at > Date.now() - 864e5)) return "This request was already sent today. Tell the caller the office has it and will contact them soon.";
-    const rec = { id: "cr_" + crypto.randomBytes(6).toString("hex"), at: Date.now(), kind: "lead", status: "new", source: "rachel-phone", providerId: id, providerCode: p.code || "", providerName: p.name || p.practice || "", providerState: p.state || "",
+    const rec = { id: "cr_" + crypto.randomBytes(6).toString("hex"), at: Date.now(), kind: "lead", status: "new", source: "rachel-phone", providerId: id, providerCode: p.code || "", providerName: p.name || p.practice || "", providerPractice: p.practice || "", providerState: p.state || "",
       name, phone, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : "", bestTime: clean(b.best_time, 80), state: p.state || "", city: "", consent: { at: Date.now(), text: "Agreed by phone (Rachel) to share contact details with the office." }, callId: clean(b.call_id, 80) };
     const m = await emailPractice(store, rec, p.email);
     rec.emailed = m.ok; rec.status = m.ok ? "emailed" : "new"; if (!m.ok) rec.note = "email: " + m.why;
+    if (m.ok) await notifySentinelOfLead(rec);
     list.unshift(rec); await store.setJSON("central", list.slice(0, 3000));
     return m.ok ? `Done. ${rec.providerName}'s office has the request and will contact ${name}. Tell the caller that, thank them, and end warmly.` : `Saved. Tania's office will make sure ${rec.providerName}'s office gets it. Tell the caller the office will contact them soon.`;
   } catch (e) { return "The directory can't be reached right now. Take the caller's name and number and say Tania's office will follow up."; }
