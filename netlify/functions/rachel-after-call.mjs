@@ -2,6 +2,7 @@
 // Rebecca, Monica, George and Alek) and emails Tania the summary, so no message or appointment request is lost.
 // Sends through the same Google Apps Script bridge as the calendar (action "mail"), to RACHEL_NOTIFY_EMAIL
 // (default thewebswann@gmail.com).
+import { RACHEL_LANGUAGE, RACHEL_LANG_LINE } from "../lib/phone-rules.mjs";
 import { getStore } from "@netlify/blobs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
@@ -137,6 +138,27 @@ async function syncScript(agent, key) {
   return label + (check.overTarget ? " -- " + check.reason : "");
 }
 const syncRachelRules = async (agent) => syncBlock(agent, RULES_START, RULES_END, await rachelRulesBlock());
+// Rachel's languages and per-language voices (Tania, Dec 28 2026). Only writes when the live agent differs.
+export function rachelLanguagePatch(cfg) {
+  const lang = (cfg && cfg.language) || {}, cur = String((cfg && cfg.instructions) || ""), patch = {};
+  const same = lang.primary === RACHEL_LANGUAGE.primary && String(lang.additional) === String(RACHEL_LANGUAGE.additional) &&
+    Object.entries(RACHEL_LANGUAGE.presets).every(([k, v]) => ((lang.presets || {})[k] || {}).voice_id === v.voice_id);
+  if (!same) patch.language = RACHEL_LANGUAGE;
+  const next = cur.replace(/^LANGUAGES: you speak .*$/m, () => RACHEL_LANG_LINE);
+  if (next !== cur && next.length <= 30000) patch.instructions = next;
+  return Object.keys(patch).length ? patch : null;
+}
+async function syncRachelLanguage(agent) {
+  const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
+  const g = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { headers: hd });
+  if (!g.ok) return "language read " + g.status;
+  const d = await g.json(), patch = rachelLanguagePatch(d.config || (d.agent && d.agent.config) || {});
+  if (!patch) return "language ok";
+  const u = await fetch(API + "/v1/agents/" + encodeURIComponent(agent), { method: "PATCH", headers: { ...hd, "Content-Type": "application/json" }, body: JSON.stringify({ config: patch }) });
+  if (!u.ok) console.log("rachel language patch failed " + u.status + " " + (await u.text().catch(() => "")).slice(0, 300));
+  return u.ok ? "language updated" : "language patch " + u.status;
+}
+
 // Rachel's opening line (Cartesia initial_message). Tania, Nov 6: no "virtual assistant" in the greeting, ever.
 // Every run puts this exact greeting back if anything else (an old copy) is in the agent.
 const RACHEL_GREETING = "Thank you for calling The WebSwan, this is Rachel Bennett. This call is being recorded. How may I assist you?";
@@ -290,6 +312,7 @@ export default async () => {
   if (!agent) return new Response("no rachel");
   let rules = ""; try { rules = await syncRachelRules(agent); } catch (e) { rules = "rules: " + String(e.message || e).slice(0, 80); }
   try { rules += " · " + await syncGreeting(agent); } catch (e) { rules += " · greeting error"; }
+  try { rules += " · " + await syncRachelLanguage(agent); } catch (e) { rules += " · language error"; }
   // Tania, Nov 8: Monica, George and Rebecca get "HOW TO RUN YOUR CALL" (prompt) + "YOUR SCRIPT" (only the words); old opening blocks are removed.
   // Tania, Nov 9: the Brain page is the master. This only fills in a missing block; it never changes what is already there.
   // Tania, Dec 5 2026 CEO Deployment Authorization: rebecca's HOW/SCRIPT/REBUTTALS were just entirely rebuilt

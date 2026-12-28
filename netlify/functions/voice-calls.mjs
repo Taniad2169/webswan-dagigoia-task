@@ -107,7 +107,7 @@ const CLIENT_PLANS = {
 const CLIENT_FIELDS = { type: 12, providerName: 160, practiceName: 200, address: 300, officePhone: 30, notifyEmail: 160, jennLine: 30, hours: 1000, greeting: 400,
   website: 300, specialties: 1000, yearsInBusiness: 60, reviews: 300, insurance: 1000, cashPay: 300, consultation: 300, providerCode: 12, script: 45000, notes: 2000, minutesIncluded: 8,
   contactName: 160, contactPhone: 30, startDate: 20, baaSigned: 20, source: 30 };
-import { withPhoneRules } from "../lib/phone-rules.mjs";
+import { withPhoneRules, RACHEL_LANGUAGE } from "../lib/phone-rules.mjs";
 import { planTaskFor, jennaOfferTask, georgeOfferTask, rebeccaOfferScript, donorTrustTask, COMPLIANCE_CALLERS, industryCheck, classifyIndustry, COMPLIANCE_TOPIC, COMPLIANCE_TOPIC_ES, callerAllowed, agentSilencedToday } from "../lib/dialer-plan.mjs";
 import { getSpecialNote, setSpecialNote, clearSpecialNote } from "../lib/special-notes.mjs";
 import { autoKeyMatches } from "../lib/rebecca-auto.mjs";
@@ -945,7 +945,7 @@ export default async (req) => {
         try { const cur = await cartesia("GET", "/v1/agents/" + encodeURIComponent(id), V_READ); ins = withPhoneRules(((cur.config || (cur.agent && cur.agent.config)) || {}).instructions || "", a.split("_")[0]); } catch (e) {}
         await cartesia("PATCH", "/v1/agents/" + encodeURIComponent(id), V_READ, { config: {
           ...(ins.length > 200 && ins.length <= 30000 ? { instructions: ins } : {}),
-          ...(a.split("_")[0] !== "alek" && !a.includes("_") ? { language: AGENT_LANGS(a.split("_")[0]) } : {}), // Nov 16: English + Latin Spanish for everyone
+          ...(a.split("_")[0] !== "alek" && !a.includes("_") ? { language: a === "rachel" ? RACHEL_LANGUAGE : AGENT_LANGS(a.split("_")[0]) } : {}), // Nov 16: English + Latin Spanish for everyone
           ...(a.endsWith("_es") ? { language: { primary: "es-MX", additional: ["en"] } } : {}), // Spanish twin: native Latin Spanish voice, English ready
           tools: Object.entries(saved).filter(([k, x]) => x && TOOLSET(a.split("_")[0]).includes(k)).map(([, x]) => ({ id: x })),
           // Tania, Dec 7 2026, real call review -- agents kept narrating while they waited ("I need to pause here",

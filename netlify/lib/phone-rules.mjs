@@ -98,11 +98,19 @@ function persona(agent) {
   return "0. YOUR PERSONALITY: confident, calm and authoritative. You run the call: you speak with quiet certainty like a senior compliance professional, you never sound unsure, you never over-explain or beg, and after a question you stop and let the silence work. Polite and respectful, never pushy or rude. " + HUMAN_STYLE + extra;
 }
 // Rachel only ANSWERS calls (inbound and transfers), so she gets "greet right away" instead of the outbound phone rules.
+// Tania, Dec 28 2026: Rachel also speaks France French and Brazilian Portuguese, and each language has its own native voice.
+export const RACHEL_LANG_LINE = 'LANGUAGES: you speak English, Latin American Spanish ("usted"), France French ("vous") and Brazilian Portuguese ("você") like a native. Greet in English; when they speak or ask for another, stay in it until they ask to change, translating your script. Spanish-call rules cover all.';
+export const RACHEL_LANGUAGE = { primary: "en", additional: ["es-MX", "fr-FR", "pt-BR"], presets: {
+  "es-MX": { voice_id: "b4b8e2af-6139-466e-a93a-30c20d2e1fc5" }, // Fernanda, Mexican female, customer care
+  "fr-FR": { voice_id: "7c58f4a4-a72c-42fa-a503-41b9408820f3" }, // Ines, French female
+  "pt-BR": { voice_id: "8d826d43-20ad-4c56-8d37-1048eccca1bf" }, // Larissa, Brazilian female
+} };
+const INBOUND_LANG_LINE = 'LANGUAGES: you speak English and Latin American Spanish ("usted"). Greet in English; the moment the caller speaks Spanish or asks for Spanish, continue in natural Latin American Spanish, and switch back just as easily if they switch.';
 const INBOUND_RULES = `${PHONE_RULES_START}
 {{PERSONA}}
 NEVER THINK OUT LOUD: never narrate what you hear or decide ("I'll wait," "I'm hearing a voicemail"); nothing to say = say nothing.
 You answer incoming calls and calls transferred to you. Speak first, right away, with your greeting; never wait in silence.
-LANGUAGES: you speak English and Latin American Spanish ("usted"). Greet in English; the moment the caller speaks Spanish or asks for Spanish, continue in natural Latin American Spanish, and switch back just as easily if they switch.
+{{LANG_LINE}}
 If you are ever on hold or reach a recording, say nothing and wait; if no person speaks for about a minute, use end_call.
 If someone asks whether you are a robot or AI, answer honestly and warmly, then continue helping.
 FRONT DESK LIKE THE BEST (Tania, Nov 17): find out why they're calling in the first few seconds, then handle that. Answer from what's written in your prompt; never guess. Qualify the caller naturally (name, practice or business, what they need, how soon) before you book. NEVER transfer or connect a caller to Tania live (Tania, Dec 7 2026): when anyone asks for her, take a complete message (name, number repeated back, what it's about, best time and time zone) and promise Tania will call back; never dead-end the caller. Book, move or cancel appointments right in the call when you have the calendar tools. Callers who call back about a call or email from WebSwan are the hottest leads of the day: treat them first and warmly.
@@ -186,7 +194,7 @@ export function withPhoneRules(ins, agent) {
   // One AI answer per agent (Tania, Nov 9): with the AI QUESTION RULE block in the prompt, rule 6 points to it; without it, rule 6 carries the full answer.
   const ai = MASTER_PROMPT_AGENTS.has(agent) ? AI_RULE_MASTER : base.includes("\n### AI QUESTION RULE (WebSwan)") || base.startsWith("### AI QUESTION RULE (WebSwan)") ? AI_RULE_SHORT : AI_RULE_FULL;
   const firstName = fullAgentName(agent);
-  const fill = (r) => r.replace("{{AI_RULE}}", () => ai).replace("{{PERSONA}}", () => persona(agent)).replace(/\{\{RACHEL_TITLE\}\}/g, title).replace(/\{\{FALLBACK_TITLE\}\}/g, title).replace(/\{\{FALLBACK_NAME_UC\}\}/g, expertName.toUpperCase()).replace(/\{\{FALLBACK_FULL\}\}/g, expertFull).replace(/\{\{FALLBACK_NAME\}\}/g, expertName).replace(/\{\{FALLBACK_PRONOUN_OBJ\}\}/g, expertPronounObj).replace(/\{\{FALLBACK_PRONOUN_POSS\}\}/g, expertPronounObj === "her" ? "her" : "his").replace(/\{\{FALLBACK_PRONOUN\}\}/g, expertPronoun).replace(/\{\{AGENT_NAME\}\}/g, firstName) + "\n\n" + base;
+  const fill = (r) => r.replace("{{LANG_LINE}}", () => (agent === "rachel" ? RACHEL_LANG_LINE : INBOUND_LANG_LINE)).replace("{{AI_RULE}}", () => ai).replace("{{PERSONA}}", () => persona(agent)).replace(/\{\{RACHEL_TITLE\}\}/g, title).replace(/\{\{FALLBACK_TITLE\}\}/g, title).replace(/\{\{FALLBACK_NAME_UC\}\}/g, expertName.toUpperCase()).replace(/\{\{FALLBACK_FULL\}\}/g, expertFull).replace(/\{\{FALLBACK_NAME\}\}/g, expertName).replace(/\{\{FALLBACK_PRONOUN_OBJ\}\}/g, expertPronounObj).replace(/\{\{FALLBACK_PRONOUN_POSS\}\}/g, expertPronounObj === "her" ? "her" : "his").replace(/\{\{FALLBACK_PRONOUN\}\}/g, expertPronoun).replace(/\{\{AGENT_NAME\}\}/g, firstName) + "\n\n" + base;
   if (!base) return "";
   if (MASTER_PROMPT_AGENTS.has(agent)) return masterRules(fill(COMPACT_PHONE_RULES));
   let out = fill(rules);
