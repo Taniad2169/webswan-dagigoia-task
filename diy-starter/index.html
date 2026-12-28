@@ -1387,6 +1387,13 @@
   #rosie-panel.rz-locked #rz-wm-note { display:block; }
   #rosie-panel.rz-away #rz-log { filter:blur(9px); }
   @media print { #rosie-panel.rz-locked { display:none !important; } }
+  #rz-signin { font:inherit; font-size:12.5px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; cursor:pointer; color:var(--navy); }
+  #rz-bar { flex-wrap:wrap; }
+  #rz-creators { padding:8px 12px; border-bottom:1px solid var(--line); background:#fbfdff; font-size:12px; }
+  #rz-creators p { margin:4px 0 0; color:var(--navy); }
+  .rz-cr-add { display:flex; gap:6px; margin-top:6px; } .rz-cr-add input { flex:1; min-width:0; font:inherit; font-size:12.5px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; }
+  .rz-cr-add button, #rz-cr-list button { font:inherit; font-size:11.5px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:999px; padding:3px 10px; cursor:pointer; }
+  #rz-cr-list div { display:flex; justify-content:space-between; gap:8px; margin-top:4px; word-break:break-all; }
   .rz-foot { padding:8px 14px 12px; font-size:10.5px; color:var(--muted); text-align:center; }
   @media (max-width:760px) { #rosie-launch { bottom:84px; } #rosie-panel { bottom:10px; } }
 </style>
@@ -1405,14 +1412,22 @@
     </div>
     <div id="rz-bar">
       <button type="button" id="rz-voice" aria-pressed="true">&#128266; Voice on</button>
+      <button type="button" id="rz-signin">&#128273; Sign in</button>
       <button type="button" id="rz-cart" aria-expanded="false">&#128722; Your order <span id="rz-cart-n"></span></button>
       <label class="rz-lang-wrap">Language <select id="rz-lang" aria-label="Rosie's language">
         <option value="en">English</option>
         <option value="es">Espa&ntilde;ol</option>
+        <option value="fr">Fran&ccedil;ais</option>
         <option value="ht">Krey&ograve;l</option>
         <option value="pt">Portugu&ecirc;s</option>
       </select></label>
     </div>
+  </div>
+  <div id="rz-creators" hidden>
+    <b>Creators (no charge, no watermark)</b>
+    <div id="rz-cr-list"></div>
+    <div class="rz-cr-add"><input id="rz-cr-email" type="email" placeholder="Creator's email"><button type="button" id="rz-cr-btn">Add</button></div>
+    <p id="rz-cr-status"></p>
   </div>
   <div id="rz-order" aria-label="Your order">
     <h4>Your order</h4>
@@ -1454,12 +1469,14 @@
 
   const GREETING = {
     en: "Hi, I'm Rosie! Tell me about your business and I'll talk you through an ad idea, a video script or a blog post, then build the real thing for your order -- what would you like to see?",
+    fr: "Bonjour, je suis Rosie ! Parlez-moi de votre entreprise : je vous propose une idée de publicité, un script vidéo ou un article de blog, puis je le prépare pour votre commande. Que souhaitez-vous voir ?",
     es: "¡Hola, soy Rosie! Cuéntame de tu negocio y te ayudo con una idea de anuncio, un guión de video o un blog, y luego lo preparo para tu pedido -- ¿qué te gustaría ver?",
     ht: "Bonjou, mwen se Rosie! Pale m sou biznis ou a epi m ap ede w ak yon lide piblisite, yon script videyo oswa yon blog, apre sa m prepare l pou kòmand ou a -- kisa ou ta renmen wè?",
     pt: "Oi, eu sou a Rosie! Me conte sobre o seu negócio e eu te ajudo com uma ideia de anúncio, um roteiro de vídeo ou um post, e depois preparo tudo para o seu pedido -- o que você gostaria de ver?"
   };
   const CHIPS = {
     en: ["Write me an ad idea", "Write me a video script", "Write me a blog post", "Fix an old photo", "Holiday or special-day picture", "I'm ready for pricing"],
+    fr: ["Une idée de publicité", "Un script vidéo", "Un article de blog", "Restaurer une vieille photo", "Image de fête ou jour spécial", "Je veux connaître le prix"],
     es: ["Escríbeme una idea de anuncio", "Escríbeme un guión de video", "Escríbeme un blog", "Arreglar una foto vieja", "Foto de fiesta o día especial", "Estoy listo para el precio"],
     ht: ["Ekri m yon lide piblisite", "Ekri m yon script videyo", "Ekri m yon blog", "Ranje yon vye foto", "Foto fèt oswa jou espesyal", "Mwen pare pou pri a"],
     pt: ["Escreva uma ideia de anúncio", "Escreva um roteiro de vídeo", "Escreva um post", "Restaurar uma foto antiga", "Foto de festa ou dia especial", "Estou pronto para o preço"]
@@ -1485,8 +1502,8 @@
     });
   }
 
-  const LOCALES = { en: ['en-US'], es: ['es-MX','es-US','es-419'], pt: ['pt-BR'], ht: ['ht-HT','ht'] };
-  const FEMALE = /\b(samantha|victoria|karen|moira|tessa|veena|fiona|allison|ava|susan|zira|female|femme|mujer|mulher)\b/i;
+  const LOCALES = { en: ['en-US'], es: ['es-MX','es-US','es-419'], pt: ['pt-BR'], fr: ['fr-FR'], ht: ['ht-HT','ht'] };
+  const FEMALE = /\b(samantha|victoria|karen|moira|tessa|veena|fiona|allison|ava|susan|zira|amelie|audrey|marie|julie|hortense|denise|google français|female|femme|mujer|mulher)\b/i;
   function pickVoice(l) {
     if (!('speechSynthesis' in window)) return null;
     const vs = speechSynthesis.getVoices().filter(v => FEMALE.test(v.name));
@@ -1513,7 +1530,7 @@
     d.className = 'ln ' + (who === 'me' ? 'me' : 'rz');
     d.textContent = text;
     log.appendChild(d);
-    if (who !== 'me') { rosieSaid.push(text); if (unlocked) decorate(d, text); }
+    if (who !== 'me') { rosieSaid.push(text); if (unlocked || isCreator) decorate(d, text); }
     log.scrollTop = log.scrollHeight;
   }
   function decorate(d, text) {
@@ -1534,7 +1551,8 @@
   let order = {}, unlocked = false, polling = null;
   const orderBox = $('rz-order'), cartBtn = $('rz-cart');
   const money = (n) => '$' + n;
-  const isFounderNow = () => { try { return !!window.__isFounder; } catch (e) { return false; } };
+  let isCreator = false;
+  const isFounderNow = () => { try { return isCreator || !!window.__isFounder; } catch (e) { return isCreator; } };
   function setLocked(on) {
     panel.classList.toggle('rz-locked', on && !isFounderNow());
   }
@@ -1619,7 +1637,47 @@
   window.addEventListener('blur', () => away(true)); window.addEventListener('focus', () => away(false));
   window.addEventListener('beforeprint', () => { if (lockedNow()) panel.hidden = true; });
   setLocked(true);
-  window.addEventListener('founderauth', () => setLocked(true));
+  window.addEventListener('founderauth', (ev) => refreshCreator(ev.detail && ev.detail.user));
+
+  // ---- Sign in: Tania and the creators she adds use Rosie with no charge and no watermark (the server checks the email) ----
+  async function authCall(body) {
+    const t = window._founderAuth ? await window._founderAuth.token() : null;
+    if (!t) return {};
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({}));
+  }
+  async function refreshCreator(user) {
+    let d = {};
+    if (user) { try { d = await authCall({ action: 'whoami' }); } catch (e) {} }
+    isCreator = !!d.creator;
+    setLocked(true);
+    $('rz-signin').textContent = user ? 'Sign out' : '\uD83D\uDD11 Sign in';
+    $('rz-signin').title = user ? user.email : '';
+    cartBtn.style.display = isCreator ? 'none' : '';
+    if (isCreator) { orderBox.style.display = 'none'; leadBox.style.display = 'none'; panel.classList.remove('rz-away'); }
+    log.querySelectorAll('.ln.rz').forEach((x) => { const c = x.querySelector('.rz-copy'); if (isCreator) decorate(x, x.firstChild.textContent); else if (c && !unlocked) { c.previousSibling.remove(); c.remove(); } });
+    $('rz-creators').hidden = !d.owner;
+    if (d.owner) { try { drawCreators(await authCall({ action: 'creator_list' })); } catch (e) {} }
+  }
+  function drawCreators(d) {
+    const box = $('rz-cr-list'); box.innerHTML = '';
+    if (d.error) { $('rz-cr-status').textContent = d.error; return; }
+    (d.creators || []).forEach((em) => {
+      const row = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button');
+      s.textContent = em; b.type = 'button'; b.textContent = 'Remove';
+      b.onclick = async () => drawCreators(await authCall({ action: 'creator_remove', email: em }));
+      row.append(s, b); box.appendChild(row);
+    });
+  }
+  $('rz-cr-btn').addEventListener('click', async () => {
+    $('rz-cr-status').textContent = '';
+    const d = await authCall({ action: 'creator_add', email: $('rz-cr-email').value.trim() });
+    drawCreators(d); if (d.ok) { $('rz-cr-email').value = ''; $('rz-cr-status').textContent = 'Added.'; }
+  });
+  $('rz-signin').addEventListener('click', () => {
+    const a = window._founderAuth; if (!a) return;
+    a.token().then((t) => (t ? a.signOut() : a.signIn())).catch(() => addLine('rz', "Sign-in didn't open. Please allow pop-ups and try again."));
+  });
   // coming back from Stripe (?rosiepaid=<session>) or reopening the page: restore the order and check payment
   (async () => {
     try {
@@ -1638,7 +1696,7 @@
     chips.innerHTML = '';
     try {
       const hdr = { 'Content-Type': 'application/json' };
-      try { if (window.__isFounder && window._founderAuth) { const t = await window._founderAuth.token(); if (t) hdr['Authorization'] = 'Bearer ' + t; } } catch (e) {}
+      try { if (window._founderAuth) { const t = await window._founderAuth.token(); if (t) hdr['Authorization'] = 'Bearer ' + t; } } catch (e) {}
       const r = await fetch(API, { method: 'POST', headers: hdr,
         body: JSON.stringify({ message: text, sessionId, lang, client: clientCode }) });
       const d = await r.json().catch(() => ({}));
@@ -1647,7 +1705,7 @@
       const out = d.reply || d.error || "Sorry, I couldn't answer just now.";
       addLine('rz', out);
       say(out);
-      if (/ready|price|pricing|payment|next step|phone|email|contact/i.test(text) || /follow up|contact you|pass this along|send your/i.test(out)) {
+      if (!isCreator) if (/ready|price|pricing|payment|next step|phone|email|contact/i.test(text) || /follow up|contact you|pass this along|send your/i.test(out)) {
         leadBox.style.display = 'flex';
       }
     } catch (e) {

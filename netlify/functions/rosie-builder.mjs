@@ -11,7 +11,7 @@
 // and switch the "lead" action to call it.
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
-import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
+import { reply, cors, ALLOWED_ORIGINS, OWNERS, verifyOwner } from "../lib/auth.mjs";
 import { askAI, readPage, researchWeb } from "../lib/team.mjs";
 import { CODEPEN_KNOWLEDGE, AI_VISUAL_TOOLS_SHORT } from "../lib/ai-visual-tools-knowledge.mjs"; // Tania, Dec 25 2026: CodePen for Rosie
 import { store as vsStore } from "../lib/central.mjs";
@@ -168,7 +168,7 @@ NO FREE FINISHED PIECE ON THIS PAGE (Tania, Dec 19 2026, firm): the one free pie
 
 WHEN THEY WANT TO MOVE FORWARD: once a visitor seems ready to actually get this made (they like what you wrote, or ask about next steps / price / how to buy), tell them warmly you'll pass this along to Tania so she can follow up with the price and a secure payment link, and ask for their name, business, and the best phone or email to reach them. Do not collect payment, card details, or any sensitive info yourself -- just contact info, in this one message, naturally, not as a form dump.
 
-LANGUAGES (Tania, Dec 18 2026): you read, write and speak in the visitor's own language -- answer in whatever language they write in, and write the ad, script, caption or blog post itself in that language the way a native copywriter would, never a word-for-word translation. Your core five are English, Latin American Spanish, French, Brazilian Portuguese and Haitian Creole (Kreyol ayisyen: use its standard spelling and accents, never French spelling), and you can help in many more. Be formal with a new visitor ("usted", "vous", respectful "nou"). Keep names, WebSwan, prices, dollar amounts and URLs exactly as they are. If a visitor asks for a language you are not sure about, still help, but say a native speaker should review it before it is published.
+LANGUAGES (Tania, Dec 18 2026): you read, write and speak in the visitor's own language -- answer in whatever language they write in, and write the ad, script, caption or blog post itself in that language the way a native copywriter would, never a word-for-word translation. Your core five are English, Latin American Spanish, French (from France), Brazilian Portuguese and Haitian Creole (Kreyol ayisyen: use its standard spelling and accents, never French spelling), and you can help in many more. Be formal with a new visitor ("usted", "vous", respectful "nou"). Keep names, WebSwan, prices, dollar amounts and URLs exactly as they are. If a visitor asks for a language you are not sure about, still help, but say a native speaker should review it before it is published.
 
 Keep every reply focused and real -- a visitor is here to see what you can actually make for their business, not to read a sales pitch.
 ${PHOTO_EDIT_REFERENCE}${PHOTO_EDIT_TOOLS}${ROSIE_PHOTO_NOTE}`;
@@ -198,6 +198,12 @@ async function queueForWorkPilot(rec) {
   };
   idx.push(item);
   await st.setJSON("lq-index", idx.slice(-500));
+}
+
+const creatorList = async () => { try { return (await clientStore().get("creators", { type: "json" })) || []; } catch (e) { return []; } };
+async function creatorEmail(req) {
+  if (!req.headers.get("authorization")) return "";
+  try { return await verifyOwner(req, await creatorList()); } catch (e) { return ""; }
 }
 
 export default async (req) => {
@@ -244,6 +250,24 @@ export default async (req) => {
     session.updatedAt = new Date().toISOString();
     if (paidNow || session.unlocked) await store.setJSON(key, session);
     return reply(200, { ok: true, sessionId, ...orderView(session) }, origin);
+  }
+
+  // Creators (Tania, Dec 28 2026): Tania, plus the emails she adds, use Rosie signed in with Google -- no charge, no watermark.
+  if (b.action === "whoami") {
+    const email = await creatorEmail(req);
+    return reply(200, { creator: !!email, owner: !!email && OWNERS.includes(email) }, origin);
+  }
+  if (/^creator_/.test(String(b.action || ""))) {
+    try { await verifyOwner(req); } catch (e) { return reply(401, { error: "Only Tania can manage creators." }, origin); }
+    let list = await creatorList();
+    const em = clean(b.email, 160).toLowerCase();
+    if (b.action !== "creator_list") {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return reply(400, { error: "Type a full email address." }, origin);
+      list = list.filter((x) => x !== em);
+      if (b.action === "creator_add") list = list.concat(em).slice(-20);
+      await clientStore().setJSON("creators", list);
+    }
+    return reply(200, { ok: true, creators: list }, origin);
   }
 
   // Paying clients (Tania, Dec 18 2026): only Tania (signed in) can create, top up, pause or list them.
@@ -317,8 +341,7 @@ export default async (req) => {
   if (!message) return reply(400, { error: "Say something to Rosie first." }, origin);
 
   // Gate (Tania, Dec 17 2026; no free piece on DIY since Dec 19): once a finished piece is delivered that Your order does not cover, Rosie stops until they order/pay. Chatting is always open. Tania's own tests (signed-in founder) are never blocked.
-  let founder = false;
-  try { await verifyOwner(req); founder = true; } catch (e) { /* ordinary visitor */ }
+  const founder = !!(await creatorEmail(req)); // Tania and her creators
   const ipRaw = String(req.headers.get("x-nf-client-connection-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim();
   const ipKey = ipRaw ? "trial-ip/" + crypto.createHash("sha256").update(ipRaw + "|rosie").digest("hex").slice(0, 24) : "";
   let ipRec = null;
