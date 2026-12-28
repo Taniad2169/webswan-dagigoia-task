@@ -8,6 +8,7 @@ import { CALL_BLOCKS, restructure } from "../lib/call-scripts.mjs";
 import { validateAssembledPrompt, recordPromptCheck, notifySyncProblemChange, SYNC_STATE } from "../lib/prompt-safeguards.mjs";
 import { recordPromptVersion } from "../lib/prompt-history.mjs";
 import { addMessages } from "../lib/team.mjs";
+import { getSpecialNote } from "../lib/special-notes.mjs";
 
 // Tania, Nov 14: pulled off 24/7 to cut Netlify credit burn — we're not a plumber, nothing needs round-the-clock
 // monitoring yet. Rachel's own cutoff is 6pm Eastern (stricter than the rest of the team's 8pm), Mon-Fri, no weekends.
@@ -45,6 +46,19 @@ Tania's final opening (Nov 6). Wins over STEP 1, STEP 2, the CALL OPENING rule a
 NEVER REPEAT: say your greeting once per call. If they say "Hello?" after you spoke, don't greet again; just go to your point. Never ask the same question twice. While it rings, during menus, hold and recordings, say nothing at all; press menu keys with the keypad, never say the number.
 ${COMP_END}`;
 const COMP_AGENTS = [["monica", compRules("Monica", "Doctor", "practice", "HIPAA, ADA and privacy policy")]];
+// Dec 27 2026: Rachel's half of the new per-agent special-instruction+timeframe mechanism (special-notes.mjs).
+// Only the REAL sync-to-Cartesia path (syncRachelRules below) uses this augmented version -- liveBlocksFor
+// (the pure, synchronous practice-simulator/budget-test helper) keeps using the plain RACHEL_RULES above
+// unchanged, so nothing that reads it needs to become async. This block is rebuilt fresh every sync run (every
+// 10 min, business hours) from whatever note is currently on file for her -- so when Tania sets one, it reaches
+// her live script within 10 minutes, and when it expires it is silently left back out of this string on the
+// very next run, with no separate cleanup job required.
+async function rachelRulesBlock() {
+  const note = await getSpecialNote("rachel").catch(() => null);
+  if (!note) return RACHEL_RULES;
+  const noteLine = `\n4. TANIA'S CURRENT SPECIAL INSTRUCTION (temporary, in effect right now -- follow it exactly, never mention that it has an expiry or ask a caller to call back before/after it): ${note.text}`;
+  return RACHEL_RULES.replace(RULES_END, noteLine.trim() + "\n" + RULES_END);
+}
 // Keep one marked block in an agent's live Cartesia script, right after the phone rules; only writes when it changed.
 async function syncBlock(agent, start, end, block) {
   const hd = { "Authorization": "Bearer " + process.env.CARTESIA_API_KEY, "X-API-Key": process.env.CARTESIA_API_KEY, "Cartesia-Version": V_READ };
@@ -122,7 +136,7 @@ async function syncScript(agent, key) {
   const label = verified ? "updated (verified)" : state === SYNC_STATE.DRIFTED ? "updated (DRIFTED -- confirmed mismatch, re-check)" : "updated (UNVERIFIED -- could not confirm, re-check next run)";
   return label + (check.overTarget ? " -- " + check.reason : "");
 }
-const syncRachelRules = (agent) => syncBlock(agent, RULES_START, RULES_END, RACHEL_RULES);
+const syncRachelRules = async (agent) => syncBlock(agent, RULES_START, RULES_END, await rachelRulesBlock());
 // Rachel's opening line (Cartesia initial_message). Tania, Nov 6: no "virtual assistant" in the greeting, ever.
 // Every run puts this exact greeting back if anything else (an old copy) is in the agent.
 const RACHEL_GREETING = "Thank you for calling The WebSwan, this is Rachel Bennett. This call is being recorded. How may I assist you?";
