@@ -629,7 +629,7 @@ export default async (req, context) => {
   const bizProfile = session.bizLookup && session.bizLookup.key === bizKey ? profileForPrompt(session.bizLookup.data) : "";
   const complianceOnFile = session.complianceAddon ? (session.complianceAddon.chosen ? "yes" : "no") : "unknown";
   let aiText;
-  try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang, siteReview, complianceOnFile, bizProfile) + AI_VISUAL_TOOLS_SHORT, history, 600); aiText = r.text || ""; }
+  try { const r = await askAI(SENTINELL_PROVIDER, SYSTEM(session.fields, lang, siteReview, complianceOnFile, bizProfile) + AI_VISUAL_TOOLS_SHORT, history, 600, 10000); aiText = r.text || ""; }
   catch (e) { console.log("Sentinel AI call failed:", String((e && e.message) || e).slice(0, 300)); await watch("fail", founder); await notifyMariskaOfHiccup("sentinell", "Sentinel DIY", e && e.message); return reply(502, { error: "Sentinel couldn't answer just now -- please try again in a moment." }, origin); }
 
   const { clean: visibleText, state } = parseState(aiText);

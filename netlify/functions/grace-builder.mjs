@@ -249,7 +249,7 @@ export default async (req) => {
 
   let text;
   try {
-    const out = await askAI(GRACE_PROVIDER, GRACE_SYSTEM + (founder ? "\n\n" + GRACE_OWNER_MODE : "") + "\nThe visitor's chosen language is: " + { en: "English", es: "Spanish", pt: "Brazilian Portuguese" }[lang] + " (still follow the language they actually write in).", turnMessages, 1200);
+    const out = await askAI(GRACE_PROVIDER, GRACE_SYSTEM + (founder ? "\n\n" + GRACE_OWNER_MODE : "") + "\nThe visitor's chosen language is: " + { en: "English", es: "Spanish", pt: "Brazilian Portuguese" }[lang] + " (still follow the language they actually write in).", turnMessages, 1200, 12000);
     text = (out && out.text || "").trim() || { en: "Sorry, I couldn't get that. Can you try again?", es: "Perdon, no lo entendi. Puede intentarlo de nuevo?", pt: "Desculpe, nao entendi. Pode tentar de novo?" }[lang];
     if (ipKey && ipRec) { ipRec.n += 1; try { await store.setJSON(ipKey, ipRec); } catch (e2) {} }
   } catch (e) {

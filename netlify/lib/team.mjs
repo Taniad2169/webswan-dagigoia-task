@@ -1436,7 +1436,8 @@ export function pickProvider(want) {
 // messages: [{ role: "user" | "assistant", content }]
 // If the chosen brain fails (no credit yet, retired model, outage), the next connected brain answers instead,
 // so an agent never sits on "thinking" forever. Tania, Nov 7: Grok has a key but no funds yet → Jimmy falls back.
-export async function askAI(provider, system, messages, maxTokens = 3000) {
+// timeoutMs (Dec 29 2026): a DeepSeek that hangs used to run past Netlify's 30 seconds; give up in time to try the next brain.
+export async function askAI(provider, system, messages, maxTokens = 3000, timeoutMs = 0) {
   // Tania, Nov 19: "claude-only" means strict single-provider mode -- used for Sentinel. No fallback to any
   // other model: if Claude errors or is down, the real error is thrown and surfaces as "I couldn't answer
   // just now" in chat, rather than quietly answering on ChatGPT/Gemini/DeepSeek/Grok.
@@ -1459,7 +1460,7 @@ export async function askAI(provider, system, messages, maxTokens = 3000) {
   // handing the caller nothing.
   for (const p of order) {
     try {
-      const out = await askOne(p, system, messages, maxTokens);
+      const out = await askOne(p, system, messages, maxTokens, timeoutMs);
       if (!out || !String(out.text || "").trim()) { console.log("AI brain returned no text, trying the next one:", p); lastErr = new Error((PROVIDERS[p] && PROVIDERS[p].label) + " returned an empty response"); continue; }
       return out;
     }
@@ -1467,7 +1468,7 @@ export async function askAI(provider, system, messages, maxTokens = 3000) {
   }
   throw lastErr || new Error("No AI brain answered.");
 }
-async function askOne(provider, system, messages, maxTokens = 3000) {
+async function askOne(provider, system, messages, maxTokens = 3000, timeoutMs = 0) {
   const p = pickProvider(provider);
   if (!p) throw new Error("No AI is connected yet. Add DEEPSEEK_API_KEY (or OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, XAI_API_KEY, PERPLEXITY_API_KEY) in Netlify.");
   const key = process.env[PROVIDERS[p].env];
@@ -1489,7 +1490,7 @@ async function askOne(provider, system, messages, maxTokens = 3000) {
   if (p === "deepseek" || p === "chatgpt") {
     const url = p === "deepseek" ? "https://api.deepseek.com/chat/completions" : "https://api.openai.com/v1/chat/completions";
     const model = p === "deepseek" ? (process.env.DEEPSEEK_MODEL || "deepseek-chat") : (process.env.OPENAI_MODEL || "gpt-4.1");
-    r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, ...(timeoutMs && p === "deepseek" ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }) });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(PROVIDERS[p].label + ": " + ((j.error && j.error.message) || r.status));

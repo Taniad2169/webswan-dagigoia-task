@@ -381,7 +381,7 @@ export default async (req) => {
 
   let text;
   try {
-    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM + CODEPEN_KNOWLEDGE + AI_VISUAL_TOOLS_SHORT, turnMessages, 1200);
+    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM + CODEPEN_KNOWLEDGE + AI_VISUAL_TOOLS_SHORT, turnMessages, 1200, 12000);
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
     const sp = splitPieceMarker(text); text = sp.text || text;
     if (sp.done && client) { countPiece(client); try { await clientStore().setJSON("client/" + clientCode, client); } catch (e2) { /* never lose the visitor's answer over a counter write */ } }
