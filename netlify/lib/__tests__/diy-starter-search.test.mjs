@@ -57,11 +57,15 @@ test("no invented ratings, reviews or prices: only the prices shown on the page"
   assert.doesNotMatch(blocks[0], /\bfree\b/i);
 });
 
-test("head: one robots meta with snippet directives, no canonical yet, social tags present, no duplicates", () => {
+test("head: one robots meta with snippet directives, canonical set, social tags present, no duplicates", () => {
   const head = html.slice(0, html.indexOf("</head>"));
   assert.equal((head.match(/<meta name="robots"/g) || []).length, 1);
   assert.match(head, /max-image-preview:large, max-snippet:-1, max-video-preview:-1/);
-  assert.doesNotMatch(head, /rel="canonical"/); // held until Tania confirms the one public address
+  assert.equal((head.match(/<link rel="canonical"/g) || []).length, 1);
+  assert.match(head, /<link rel="canonical" href="https:\/\/www\.thewebswan\.com\/diy">/); // confirmed by Tania Dec 29 2026
+  assert.match(head, /property="og:url" content="https:\/\/www\.thewebswan\.com\/diy"/);
+  assert.equal(byType("WebPage")[0].url, "https://www.thewebswan.com/diy");
+  assert.ok(byType("WebPage")[0]["@id"].startsWith("https://www.thewebswan.com/diy#"));
   for (const t of ["og:title", "og:description", "og:image", "og:type"]) assert.equal((head.match(new RegExp('property="' + t + '"', "g")) || []).length, 1, t);
   for (const t of ["twitter:card", "twitter:title", "twitter:image"]) assert.equal((head.match(new RegExp('name="' + t + '"', "g")) || []).length, 1, t);
   assert.equal((head.match(/<title>/g) || []).length, 1);
@@ -83,7 +87,7 @@ test("Sentinel's brain has the search standard once; Sentinel DIY chat and Rosie
   for (const k of Object.keys(AGENTS)) if (k !== "sentinel") assert.equal(AGENTS[k].system.includes("SEARCH BUILD STANDARD"), false, k);
   for (const n of ["10Web", "Wix", "Duda", "Brizy", "@graph", "Q&A", "hasPart"]) assert.ok(SENTINEL_SEARCH_BUILD.includes(n), n);
   assert.match(SENTINEL_SEARCH_BUILD, /Never add a canonical until Tania confirms/);
-  assert.match(SENTINEL_SEARCH_BUILD, /NO Offer or price until Tania sets one/);
+  assert.match(SENTINEL_SEARCH_BUILD, /prices appear only inside her chat widget, so her Service node carries provider and description and NO Offer/);
   const dy = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.ok(dy.includes("${HERMES_FOR_SENTINEL_DIY}${SENTINEL_DIY_SEARCH}`;"));
   const ro = fs.readFileSync(new URL("../../functions/rosie-builder.mjs", import.meta.url), "utf8");
