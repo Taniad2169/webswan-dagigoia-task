@@ -174,7 +174,7 @@ test("Sentinel supervisor: failures + finish notes stay short, and Sentinel runs
   assert.equal(watchText("nope", t0), ""); assert.equal(upsertWatch(chat, "nope", t0, "x").length, 2);
   const sb = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.ok(/const SENTINELL_PROVIDER = "deepseek"/.test(sb) && /askAI\(SENTINELL_PROVIDER,/.test(sb));
-  assert.ok(/await watch\("fail", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 2);
+  assert.ok(/await watch\("fail", founder\)/.test(sb) && (sb.match(/await watch\("done", founder\)/g) || []).length === 3); // chat, Stripe confirmation, contest winner code (Dec 28)
   assert.ok(/if \(isFounder\) return;/.test(sb));
 });
 

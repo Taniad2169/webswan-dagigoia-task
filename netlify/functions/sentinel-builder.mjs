@@ -4,6 +4,7 @@
 // is customer-facing: he chats with a visitor, collects what their page needs, and queues the
 // finished lead for WorkPilot. Separate Blobs store ("sentinel-diy"), separate queue key, no shared
 // code path with Sebastien's or Eva's queues -- nothing here can touch WorkPilot directly.
+import { redeem } from "../lib/quiz-core.mjs";
 import crypto from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, verifyOwner } from "../lib/auth.mjs";
@@ -268,14 +269,14 @@ async function stripeGet(path) {
 export const AUDIT_PRICES = { compliance: 399, full: 1099 };
 export const AUDIT_NAMES = { compliance: "Full Compliance Report", full: "Full Compliance + Website Analysis Report" };
 export const validAudit = (v) => (v === "compliance" || v === "full" ? v : "");
-export function sentinelAmount(includeCompliance, audit) {
+export function sentinelAmount(includeCompliance, audit, setupOff = 0) {
   const a = validAudit(audit);
-  const dollars = 698 + (includeCompliance ? 399 : 0) + (a ? AUDIT_PRICES[a] : 0);
+  const dollars = Math.round(698 * (100 - setupOff)) / 100 + (includeCompliance ? 399 : 0) + (a ? AUDIT_PRICES[a] : 0);
   return { dollars, cents: String(dollars * 100) };
 }
-export async function makeSentinelPayLink(fields, sessionId, includeCompliance, auditRaw) {
+export async function makeSentinelPayLink(fields, sessionId, includeCompliance, auditRaw, setupOff = 0) {
   const audit = validAudit(auditRaw);
-  const amt = sentinelAmount(includeCompliance, audit);
+  const amt = sentinelAmount(includeCompliance, audit, setupOff);
   const amountCents = amt.cents;
   const amountDollars = amt.dollars;
   const nameSuffix = (includeCompliance ? " + ADA/Cookie Compliance Add-On" : "") + (audit ? " + " + AUDIT_NAMES[audit] : "");
@@ -293,7 +294,7 @@ export async function makeSentinelPayLink(fields, sessionId, includeCompliance, 
     "after_completion[type]": "redirect",
     "after_completion[redirect][url]": PAGE_URL + "?paid=" + sessionId,
     "invoice_creation[enabled]": "true",
-    "invoice_creation[invoice_data][description]": "Sentinel DIY website build ($698)" + (includeCompliance ? " + ADA/Cookie Compliance Add-On ($399)" : "") + (audit ? " + " + AUDIT_NAMES[audit] + " ($" + AUDIT_PRICES[audit].toLocaleString("en-US") + ")" : "") + " -- $" + amountDollars.toLocaleString("en-US") + " total, $199/mo hosting & maintenance after launch.",
+    "invoice_creation[invoice_data][description]": "Sentinel DIY website build ($" + Math.round(698 * (100 - setupOff)) / 100 + (setupOff ? ", contest winner" : "") + ")" + (includeCompliance ? " + ADA/Cookie Compliance Add-On ($399)" : "") + (audit ? " + " + AUDIT_NAMES[audit] + " ($" + AUDIT_PRICES[audit].toLocaleString("en-US") + ")" : "") + " -- $" + amountDollars.toLocaleString("en-US") + " total, $199/mo hosting & maintenance after launch.",
     ...m("invoice_creation[invoice_data][metadata]")
   };
   // Nov 21: "customer_email" isn't a valid param for Payment Links creation (that's a Checkout
@@ -423,7 +424,7 @@ async function queueLead(session, sessionId) {
   const item = {
     id: newLeadId(), kind: "create", at: new Date().toISOString(), status: "pending", by: "sentinel-diy",
     name: clean(f.businessName, 160), phone: clean(f.phone, 40), email: clean(f.email, 160),
-    comment: "Sentinel DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
+    comment: (session.contestCode ? "CONTEST WINNER place " + session.contestCode.place + " (setup " + session.contestCode.setupOff + "% off), set up $199/month. " : "") + "Sentinel DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
       + (graphicsBit ? " | graphics: " + graphicsBit : "") + (f.contactName ? " | name: " + clean(f.contactName, 100) : "") + (f.pageBrief ? " | page brief: " + clean(f.pageBrief, 600) : "") + (f.notes ? " | notes: " + clean(f.notes, 300) : "") + " | " + complianceBit + (auditBit ? " | " + auditBit : "") + (f.websiteUrl ? " | current site: " + clean(f.websiteUrl, 160) : "") + (f.industry ? " | industry: " + clean(f.industry, 60) : "") + " | " + photos.length + " photo(s) attached | session " + sessionId,
     dropdown: "call back",
     // Record of what was agreed to and the full chat it came from, for Tania's files.
@@ -457,6 +458,38 @@ export default async (req, context) => {
   try { await verifyOwner(req); founder = true; } catch (e) {}
 
   const store = diyStore();
+
+  // Contest winner code (Tania, Dec 28 2026): entered at the payment step instead of paying the setup fee.
+  if (body.action === "redeemCode") {
+    const sessionId = clean(body.sessionId, 60);
+    const session = sessionId ? await store.get("sess/" + sessionId, { type: "json" }) : null;
+    const tryKey = "rlc/" + crypto.createHash("sha256").update(String((context && context.ip) || req.headers.get("x-nf-client-connection-ip") || "unknown")).digest("hex").slice(0, 16) + "/" + new Date().toISOString().slice(0, 13);
+    const tries = (await store.get(tryKey, { type: "json" })) || 0;
+    if (tries >= 5) return reply(429, { error: "Too many tries. Please wait an hour." }, origin);
+    await store.setJSON(tryKey, tries + 1);
+    if (!session || !session.payLink || session.payLink.paid || session.contestCode) return reply(400, { error: "Finish your design and choose to pay first, then enter your code." }, origin);
+    const got = await redeem(getStore({ name: "diy-quiz", consistency: "strong" }), body.code, session.fields.email, sessionId);
+    if (got.error) return reply(400, got, origin);
+    const includeCompliance = !!(session.complianceAddon && session.complianceAddon.chosen && !session.complianceAddon.paid);
+    const due = sentinelAmount(includeCompliance, "", got.setupOff).dollars;
+    const old = session.payLink;
+    try {
+      session.payLink = due > 0 ? await makeSentinelPayLink(session.fields, sessionId, includeCompliance, "", got.setupOff)
+        : { id: "code-" + sessionId, url: "", amount: 0, audit: "", paid: true, paidAt: new Date().toISOString() };
+    } catch (e) { return reply(502, { error: "We couldn't prepare your payment. Please try your code again." }, origin); }
+    if (!String(old.id).startsWith("code-")) { try { await stripePost("payment_links/" + old.id, { active: "false" }); } catch (e) {} }
+    session.contestCode = { place: got.place, month: got.month, setupOff: got.setupOff, usedAt: new Date().toISOString() };
+    session.disclaimer = { text: disclaimerText(session.payLink.amount, session.complianceAddon), agreedAt: new Date().toISOString() };
+    if (due === 0) {
+      session.approved = true;
+      if (!session.leadQueued) {
+        try { session.leadId = await queueLead(session, sessionId); session.leadQueued = true; await emailTania(session, sessionId); await watch("done", founder); } catch (e) {}
+      }
+    }
+    session.updatedAt = new Date().toISOString();
+    await store.setJSON("sess/" + sessionId, session);
+    return reply(200, { ok: true, released: due === 0, payLink: due > 0 ? { url: session.payLink.url, amount: due } : null, disclaimerText: due > 0 ? session.disclaimer.text : null }, origin);
+  }
 
   // A lightweight check the frontend polls after sending the visitor to Stripe -- never trusts the
   // client's own claim that they paid; always re-checks with Stripe directly.
@@ -547,6 +580,9 @@ export default async (req, context) => {
   await store.setJSON(hourKey, count + 1);
 
   const lang = ["en", "es", "ht", "pt"].includes(body.lang) ? body.lang : "en";
+  // A winner code covers one design: once it is released, Sentinel does not start over in that chat.
+  const done = body.sessionId ? await store.get("sess/" + clean(body.sessionId, 60), { type: "json" }) : null;
+  if (done && done.contestCode && done.approved) return reply(200, { reply: "Your winner's design is complete and with Tania. She will contact you to finish it.", sessionId: clean(body.sessionId, 60), fields: done.fields || {}, approved: true }, origin);
   const message = clean(body.message, 1500);
   if (!message) return reply(400, { error: "Say something to Sentinel first." }, origin);
 
