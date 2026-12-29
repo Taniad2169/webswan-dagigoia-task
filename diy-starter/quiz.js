@@ -67,7 +67,7 @@
       const r = await call({ action: 'submit', month: game.month, id: game.id, token: game.token, answers });
       if (r.error) { btn.disabled = false; return say(r.error); }
       form.hidden = true;
-      say(r.late ? 'Time ran out, so this game scored 0.' : 'You scored ' + r.score + ' out of ' + r.total + '. Winners are chosen when all spots are played or the month ends, and we will email them.');
+      say(r.late ? 'Time ran out, so this game scored 0.' : 'You scored ' + r.score + ' out of ' + r.total + '. Winners are picked when all 7 spots are played or the month ends. Winners get an email from The WebSwan within 3 business days, with their access code or their prize.');
       refresh();
     };
   }

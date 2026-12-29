@@ -10,13 +10,14 @@ export const SOURCES = {
   puzzle_open: "Puzzle opened", puzzle_play: "Puzzle: clicked letters", puzzle_win: "Puzzle solved",
   quiz_start: "Compliance quiz started", quiz_done: "Compliance quiz finished",
   audit_run: "Compliance test run (Digital Solutions)", audit_request: "Free audit requested",
+  diy_quiz_play: "DIY Website Challenge started", diy_quiz_done: "DIY Website Challenge finished",
   sentinel: "Sentinel (DIY website chat)", rosie: "Rosie chat", grace: "Grace chat (nonprofit and funding page)", rachel: "Rachel chat/booking",
   mache_application: "Mache Aytien Global application submitted",
   wsmn_visit: "WSMN directory visit (ads.webswanmedianetwork.com)"
 };
 // How Tania asked to see them grouped when she asks for the numbers.
 export const GROUPS = [
-  ["Games", ["puzzle_open", "puzzle_play", "puzzle_win", "quiz_start", "quiz_done"]],
+  ["Games", ["puzzle_open", "puzzle_play", "puzzle_win", "quiz_start", "quiz_done", "diy_quiz_play", "diy_quiz_done"]],
   ["Digital Solutions", ["audit_run", "audit_request"]],
   ["Sentinel", ["sentinel"]], ["Rosie", ["rosie"]], ["Grace", ["grace"]], ["Rachel", ["rachel"]], ["Mache Aytien Global", ["mache_application"]],
   ["WSMN directory", ["wsmn_visit"]]

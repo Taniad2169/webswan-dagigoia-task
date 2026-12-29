@@ -64,7 +64,17 @@ export async function submit(store, b, now = Date.now()) {
   p.score = seconds > MAX_SECONDS ? 0 : key.reduce((n, k, i) => n + (a[i] === k ? 1 : 0), 0);
   p.seconds = seconds;
   await store.setJSON(month + "/p/" + id, p);
-  return { ok: true, score: p.score, total: COUNT, seconds, late: seconds > MAX_SECONDS };
+  return { ok: true, score: p.score, total: COUNT, seconds, late: seconds > MAX_SECONDS, person: p };
+}
+
+// The note Aleksander (Dispatch) and Tania get about the game. Never holds the answer key or a code.
+export function dispatchNote(kind, p, st) {
+  const who = p.name + " (" + p.business + ", " + p.email + ")";
+  const spots = (st.spots - st.left) + " of " + st.spots + " spots taken for " + st.month + ".";
+  if (kind === "wait") return "DIY Website Challenge: spots are full, " + who + " joined the waiting list.";
+  if (kind === "start") return "DIY Website Challenge: " + who + " started playing. " + spots +
+    (st.left ? "" : " ALL SPOTS ARE TAKEN. Once the last player finishes, open the DIY page, Owner only box, click Make winner codes and email the winners within 3 business days.");
+  return "DIY Website Challenge: " + who + " finished with " + p.score + "/" + COUNT + " in " + p.seconds + " seconds. " + spots;
 }
 
 export async function setKey(store, text) {
