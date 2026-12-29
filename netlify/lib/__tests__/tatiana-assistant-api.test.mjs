@@ -120,7 +120,7 @@ test("REPORT tells Mariska (her standing rule for finished work), at most twice"
 });
 
 test("a timed note for Mariska is saved only when Tania's own message names Mariska, on the half hour, inside the window", async () => {
-  reset(); answer = "Set.\n((NOTIFY: Mariska | 2026-12-28 07:00 | Call Dr. Campolo))";
+  reset(); answer = "Set.\n((NOTIFY: Mariska | 2027-12-27 07:00 | Call Dr. Campolo))";
   let r = await ask("Remind me through Mariska Monday at 7 AM to call Dr. Campolo"); assert.equal(notes.length, 1); assert.equal(notes[0].from, "campaign"); assert.equal(notes[0].text, "Call Dr. Campolo"); assert.match(r.list.turns[0].answer, /Mariska gets this note/);
   notes.length = 0; r = await ask("Remind me Monday at 7 AM to call Dr. Campolo"); assert.equal(notes.length, 0); assert.match(r.list.turns[0].answer, /you did not ask me to notify her/);
 });
