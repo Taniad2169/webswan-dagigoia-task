@@ -342,7 +342,7 @@ function drawMsgs() {
     const ok = cur + g.d, open = q || (ok in openDays ? openDays[ok] : (g.d === today || g.d === lastDay));
     h += `<div class="day ${g.d === today ? "today" : ""}" data-day="${esc(g.d)}" title="Click to open or close">${open ? "▾" : "▸"} ${esc(g.d)} <small>(${g.ms.length})</small></div>`;
     if (!open) continue;
-    for (const m of g.ms) h += `<div class="m ${m.role === "user" ? "me" : ""}"><div class="meta"><input type="checkbox" data-sel="${esc(m.id)}" ${SEL[m.id] ? "checked" : ""} aria-label="Select this message to delete" style="margin:0 6px 0 0;vertical-align:middle">${m.role === "user" ? "You" : esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)} · ${esc(timeOf(m.at))}${m.provider ? " · " + esc(S.providers[m.provider] || m.provider) : ""}</div><div class="body">${m.role === "user" ? esc(m.text).replace(/\n/g, "<br>") : md((m.rep = parseReport(m.text)) ? (m.text.replace(m.rep.raw, "").trim() || "📄 Report ready — see below.") : m.text)}</div>${m.media ? `<div class="jm" data-media="${esc(m.media.key)}" data-mtype="${esc(m.media.type)}"><p class="hint">Loading ${m.media.type === "video" ? "the video" : "the picture"}…</p></div>` : ""}${m.rep ? `<div class="jm" data-report="${esc(m.id)}"><p class="hint">Building the PDF…</p></div>` : ""}${cur === "sentinel" && m.role !== "user" && (m.items || m.kind === "weekly") ? `<div class="pcards" data-cards="${esc(m.id)}"><p class="hint">Loading the posts…</p></div>` : ""}${cur === "eva" && m.role !== "user" ? sendBtn(m) : ""}<button class="copy" data-copy="${esc(m.id)}">Copy</button>${m.role !== "user" ? `<select class="copy" data-send="${esc(m.id)}" aria-label="Send this to another agent" style="margin-left:6px"><option value="">➡️ Send to…</option>${ORDER.filter((k) => k !== cur && k !== "rachel").map((k) => `<option value="${k}">${esc((((S.agents || FALLBACK)[k]) || FALLBACK[k]).name)}</option>`).join("")}</select>` : ""}</div>`;
+    for (const m of g.ms) h += `<div class="m ${m.role === "user" ? "me" : ""}"><div class="meta"><input type="checkbox" data-sel="${esc(m.id)}" ${SEL[m.id] ? "checked" : ""} aria-label="Select this message to delete" style="margin:0 6px 0 0;vertical-align:middle">${m.role === "user" ? "You" : esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)} · ${esc(timeOf(m.at))}${m.provider ? " · " + esc(S.providers[m.provider] || m.provider) : ""}</div><div class="body">${m.role === "user" ? esc(m.text).replace(/\n/g, "<br>") : md((m.rep = parseReport(m.text)) ? (m.text.replace(m.rep.raw, "").trim() || "📄 Report ready — see below.") : m.text)}</div>${m.media ? `<div class="jm" data-media="${esc(m.media.key)}" data-mtype="${esc(m.media.type)}"><p class="hint">Loading ${m.media.type === "video" ? "the video" : "the picture"}…</p></div>` : ""}${m.rep ? `<div class="jm" data-report="${esc(m.id)}"><p class="hint">Building the PDF…</p></div>` : ""}${cur === "sentinel" && m.role !== "user" && (m.items || m.kind === "weekly") ? `<div class="pcards" data-cards="${esc(m.id)}"><p class="hint">Loading the posts…</p></div>` : ""}${cur === "eva" && m.role !== "user" ? sendBtn(m) : ""}${m.role !== "user" ? `<button class="copy" data-say="${esc(m.id)}" aria-pressed="false" title="Hear this message out loud (free, this browser's own voice). Tap again to stop.">🔊 Listen</button>` : ""}<button class="copy" data-copy="${esc(m.id)}">Copy</button>${m.role !== "user" ? `<select class="copy" data-send="${esc(m.id)}" aria-label="Send this to another agent" style="margin-left:6px"><option value="">➡️ Send to…</option>${ORDER.filter((k) => k !== cur && k !== "rachel").map((k) => `<option value="${k}">${esc((((S.agents || FALLBACK)[k]) || FALLBACK[k]).name)}</option>`).join("")}</select>` : ""}</div>`;
   }
   if (!days.length) h += q ? `<p class="hint">Nothing matches "${esc(findQ)}".</p>` : `<p class="hint">No messages yet. Say hi to ${esc(((S.agents || FALLBACK)[cur] || FALLBACK[cur]).name)}.</p>`;
   $("msgs").innerHTML = h;
@@ -370,6 +370,7 @@ function drawMsgs() {
   // browser/webview, anything) silently did nothing -- same prompt() fallback already used elsewhere on this
   // page (sdrCopy, sdrCopyEmail, the WorkPilot-report copy). Every message now gets the button (not just
   // agent ones), so her own past messages can be resent too.
+  $("msgs").querySelectorAll("[data-say]").forEach((b) => b.onclick = () => sayMsg(msgs.find((x) => x.id === b.dataset.say), b));
   $("msgs").querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => { const m = msgs.find((x) => x.id === b.dataset.copy); if (!m) return; (navigator.clipboard ? navigator.clipboard.writeText(m.text) : Promise.reject()).then(() => toast("Copied"), () => prompt("Copy the message:", m.text)); });
   $("msgs").querySelectorAll("[data-send]").forEach((sel) => sel.onchange = () => sendToAgent(sel.dataset.send, sel.value));
   if (!q) $("msgs").scrollTop = $("msgs").scrollHeight;
@@ -514,7 +515,7 @@ async function sendToAgent(id, to) {
   toast(`Sending to ${toA.name}…`);
   await openAgent(to); await ask(text);
 }
-async function openAgent(k) {
+async function openAgent(k) { if (typeof SAY !== "undefined" && SAY && SAY.btn) sayStop(); // Dec 29 2026: switching desks stops a 🔊 message read-aloud
   cur = k; findQ = ""; notifSeenNow(k); PLANS = {}; drawProviders(); const a = (S.agents || FALLBACK)[k] || FALLBACK[k];
   $("tImg").src = a.photo; $("tName").textContent = a.name; $("tRole").textContent = a.role;
   const tl = (TOOLS[k] || []).concat([["🧠 Brain notes", () => brainPanel(k)], ["🏆 Awards", () => awardPanel(k)], ["🎭 Voice role play", () => { G.on = false; V.rp = true; voiceStart(k === "rachel" ? RP_RACHEL : RP_OPEN) }]])
@@ -1621,6 +1622,21 @@ async function ttsUrl(text, who) {
 }
 function playUrl(url) { return new Promise((res) => { const a = new Audio(url); V.audio = a; a.onended = res; a.onerror = res; a.onpause = () => { if (V.interrupted) res(); }; a.play().catch(res); }); }
 // Free practice voice: the browser's own voice (costs nothing). Real phone calls always use each agent's Cartesia voice.
+// Tania, Dec 29 2026: "a mic to listen to their message instead of reading them, like Dispatch and Mariska". 🔊 Listen under every
+// agent message reads it out loud with the free browser voice (no paid voice credits), sentence by sentence so Chrome doesn't drift
+// to another voice. Tap it again, or tap another 🔊, to stop.
+var SAY = { btn: null, gen: 0 }; // var, not let: openAgent() can run before this line on first load
+function sayStop() { SAY.gen++; try { speechSynthesis.cancel(); } catch (e) {} if (SAY.btn) { SAY.btn.textContent = "🔊 Listen"; SAY.btn.setAttribute("aria-pressed", "false"); } SAY.btn = null; }
+function sayMsg(m, btn) {
+  if (!m || !("speechSynthesis" in window)) { toast("This browser can't read out loud. Try Chrome or Edge."); return; }
+  const mine = SAY.btn === btn; sayStop(); if (mine) return;
+  const text = String(m.text || "").replace(/===WEBSWAN REPORT===[\s\S]*?(===END REPORT===|$)/g, " The report is below. ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, " ").replace(/[#*_`>|]/g, "").replace(/\bDr\./g, "Doctor").replace(/\bAI\b/g, "A I").replace(/\s+/g, " ").trim();
+  const parts = text.match(/[^.!?]+[.!?]+(\s+|$)|[^.!?]+$/g) || [text];
+  const who = cur, my = ++SAY.gen; SAY.btn = btn; btn.textContent = "⏹ Stop"; btn.setAttribute("aria-pressed", "true");
+  let i = 0;
+  const next = () => { if (my !== SAY.gen) return; if (i >= parts.length) { sayStop(); return; } const p = parts[i++].trim(); if (!p) return next(); browserSay(p, who).then(next); };
+  next();
+}
 const MALE = { george: 1, alek: 1, sdr: 1, linda: 1, jimmy: 1 }; // all the men speak with Jonathan's free browser voice // "linda" is Jonathan's desk key
 const BROWSER_VOICE = { sdr: 1 }; // these agents always use the free browser voice
 // Turn-taking: without headphones the mic stays OFF while the agent talks (the speakers would feed her own voice back).
