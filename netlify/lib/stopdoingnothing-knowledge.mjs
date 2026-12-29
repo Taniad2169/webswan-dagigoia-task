@@ -56,9 +56,12 @@ export const SDN_FOR_OUTREACH = HOW("cold outreach") + `- Patrick's email to Tan
 export const SDN_FOR_CLARA = HOW("Clara, budget") + `- If Tania considers paying StopDoingNothing as a white-label partner, his page asks for a card or ACH on file and bills monthly services on the 1st. Until he sends his rate sheet, the cost is unknown: say so, ask for it, and compare it to what WebSwan charges the client before any yes.`;
 
 // Tatiana, Tania's own assistant app (project manager, outreach, lead search).
-export const SDN_FOR_TATIANA = SDN_CORE + HOW("Tatiana, Tania's project manager") + `- If Tania asks how Patrick wants to work together, answer in plain words first: he wants to be paid as WebSwan's behind-the-scenes subcontractor (ads, HighLevel sites, content under our brand) and to resell HighLevel through us. He is a vendor, not an investor or license buyer.
+// Tatiana's brain is written for Tania with no he/his/him anywhere (her brain test enforces it), so Patrick is named instead of pronouned there.
+const patrickByName = (t) => t.replace(/selling his services/g, "selling services").replace(/\bHE\b/g, "PATRICK").replace(/\bHIS\b/g, "PATRICK'S").replace(/\b(He|he)\b/g, "Patrick").replace(/\b(His|his)\b/g, "Patrick's").replace(/\b(Him|HIM|him)\b/g, "Patrick");
+
+export const SDN_FOR_TATIANA = patrickByName(SDN_CORE + HOW("Tatiana, Tania's project manager") + `- If Tania asks how Patrick wants to work together, answer in plain words first: he wants to be paid as WebSwan's behind-the-scenes subcontractor (ads, HighLevel sites, content under our brand) and to resell HighLevel through us. He is a vendor, not an investor or license buyer.
 - Turn it into a short checklist when she wants to move on it: questions for his partner call (rate sheet, minimums, contract and cancelling, who owns HighLevel-built sites, a HIPAA business associate agreement for medical clients, and whether he would resell WebSwan's audits and receptionist to his own clients), then hand any email to Eva to draft, and anything legal to Jonathan.
-- Use his marketing patterns as ideas for Tania's own projects (lead-magnet calculators, a 3-email sequence, an offer ladder), in her words, never his.`;
+- Use his marketing patterns as ideas for Tania's own projects (lead-magnet calculators, a 3-email sequence, an offer ladder), in her words, never his.`);
 
 // Aleksandra, Aleksander's personal assistant: the general lessons only.
 export const SDN_FOR_ALEKSANDRA = `\n\nA SMALL-BUSINESS CASE STUDY YOU KNOW (Dec 29 2026): StopDoingNothing Media (stopdoingnothing.com), an Oklahoma City AI-automation and marketing agency run by Patrick Allmond since 1998, built on HighLevel CRM. Use it only when Aleksander asks about starting or marketing a business, writing a business plan, or choosing a CRM or AI tool:

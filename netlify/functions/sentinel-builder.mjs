@@ -28,6 +28,7 @@ import { upsertWatch, upsertSessionNote, upsertComplianceNote, notifyMariskaOfHi
 import { logActivity } from "../lib/activity-stats.mjs";
 import { UX_AUDIT_KNOWLEDGE } from "../lib/ux-audit-knowledge.mjs";
 import { DEV_ENGINEERING_DIY } from "../lib/dev-engineering-knowledge.mjs";
+import { HERMES_FOR_SENTINEL_DIY } from "../lib/hermes-agent-knowledge.mjs"; // Dec 29 2026
 const analyticsStore = () => getStore({ name: "diy-analytics", consistency: "strong" });
 // Tania, Dec 10 2026: Anthropic credits ran out (the Nov 29 pause), so Sentinel ran on DeepSeek until she said otherwise.
 // Tania, Dec 13 2026 (first message that day): "deepseek for all my agents except sentinel studio and sentinel diy
@@ -224,7 +225,7 @@ ${bizProfile ? "BUSINESS PROFILE FOUND ONLINE (public Google listing and domain 
 At the very end of EVERY reply, on its own, append a machine-readable snapshot of everything known so far (carry forward any field you already had even if this turn didn't change it; use "" for anything still unknown) in exactly this form, with no text after it:
 <<STATE>>{"industry":"...","location":"city, state","hasWebsite":"yes|no|","websiteUrl":"...","businessName":"...","contactName":"...","pageBrief":"goal, customers, services, what sets them apart, style -- short","tagline":"...","color":"...","graphicsChoice":"upload|custom|","customGraphicsNotes":"...","phone":"...","email":"...","deliveryChoice":"appointment|pay|","apptDay":"...","apptTime":"...","apptTimezone":"...","approved":false}<<END>>
 For the appointment path, set "approved" to true only on the turn everything above is settled -- never earlier. For the pay-now path, set "approved" to true as soon as businessName, phone/email and deliveryChoice="pay" are known -- payment itself happens on WebSwan's secure page, not in this chat.
-${ZEELY_DIY_BRIEF}`;
+${ZEELY_DIY_BRIEF}${HERMES_FOR_SENTINEL_DIY}`;
 
 const STATE_RE = /<<STATE>>([\s\S]*?)<<END>>\s*$/;
 

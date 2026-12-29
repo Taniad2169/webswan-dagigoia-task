@@ -1,5 +1,7 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
 import { SDN_CORE, SDN_FOR_EVA, SDN_FOR_GIPS, SDN_FOR_MARISKA, SDN_FOR_MITSOUKO, SDN_FOR_CLAUDE, SDN_FOR_OUTREACH, SDN_FOR_CLARA } from "./stopdoingnothing-knowledge.mjs";
+import { AI_VISIBILITY_FOR_SEBASTIEN } from "./ai-visibility-knowledge.mjs";
+import { HERMES_CORE, HERMES_FOR_EVA, HERMES_FOR_SEBASTIEN, HERMES_FOR_SENTINEL, HERMES_FOR_CLAUDE, HERMES_FOR_MARISKA, HERMES_FOR_DISPATCH } from "./hermes-agent-knowledge.mjs";
 import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
 import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE, MANIFESTATION_KNOWLEDGE, CALL_TRACKING_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
@@ -2095,12 +2097,16 @@ AGENTS.eva.system += "\n\nYOU ARE EVA (Tania, Dec 29 2026, replaces anything abo
 for (const [k, extra] of [["eva", SDN_FOR_EVA], ["gips", SDN_FOR_GIPS], ["mariska", SDN_FOR_MARISKA], ["claude", SDN_FOR_CLAUDE], ["dispatch", SDN_FOR_OUTREACH], ["campaign", SDN_FOR_OUTREACH]]) if (AGENTS[k]) AGENTS[k].system += "\n\n" + SDN_CORE + extra;
 if (AGENTS.mitsouko) AGENTS.mitsouko.system += SDN_FOR_MITSOUKO;
 if (AGENTS.clara) AGENTS.clara.system += SDN_FOR_CLARA;
+// Tania, Dec 29 2026: Hermes Agent (Nous Research) studied and added to Eva, Sebastien, Sentinel, Claudie Boo, Mariska and Dispatch. These are
+// the AI Office chat/voice brains only; none of them feeds a Cartesia phone prompt (those are built from call-scripts.mjs), so no 30,000-char cap is touched.
+for (const [k, extra] of [["eva", HERMES_FOR_EVA], ["sebastien", HERMES_FOR_SEBASTIEN], ["sentinel", HERMES_FOR_SENTINEL], ["claude", HERMES_FOR_CLAUDE], ["mariska", HERMES_FOR_MARISKA], ["dispatch", HERMES_FOR_DISPATCH]]) if (AGENTS[k]) AGENTS[k].system += "\n\n" + HERMES_CORE + extra;
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.
 AGENTS.claude.system += AI_BUILDER_LANDSCAPE_BRIEF;
 // Tania, Dec 24 2026: the same website-audit method for the agents that inspect sites.
 AGENTS.sebastien.system += UX_AUDIT_KNOWLEDGE;
+AGENTS.sebastien.system += AI_VISIBILITY_FOR_SEBASTIEN; // Tania, Dec 29 2026: five-area AI Visibility lens for web design, Sentinel AI landing page and WSMN ads profiling
 AGENTS.sentinel.system += UX_AUDIT_KNOWLEDGE;
 AGENTS.dispatch.system += UX_AUDIT_KNOWLEDGE; // Dispatch also runs audits for Tania (Dec 24 2026)
 // Tania, Dec 24 2026: the professional-developer standard (debugging, SaaS, AI software architecture, building) for the two who work on code.
