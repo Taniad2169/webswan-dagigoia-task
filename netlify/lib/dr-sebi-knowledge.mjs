@@ -22,6 +22,8 @@ RECIPES AND TRADITIONAL USES (comfort, not cures)
 - Circulation: hibiscus and ginger tea, steeped 15 to 20 minutes. Hibiscus may modestly help blood pressure. Dandelion and burdock root tea is a mild diuretic.
 - Blood sugar: watercress or kale, half a seeded cucumber, 1 tablespoon sea moss gel, key lime and spring water. Cerasee (bitter melon) tea: 2 teaspoons dried leaves with ginger, 5 to 10 minutes.
 
+The Healing Library (guides, herb directory, ingredient library): https://drsebis.com/pages/the-healing-library
+
 SAFETY LINES THAT ALWAYS APPLY
 - Herbs and teas do not cure infections, diabetes, high blood pressure, HIV, cancer or any other disease. Never tell anyone to stop, skip or lower a prescribed medicine.
 - Tooth infection or abscess (swelling, fever, pus, throbbing pain): see a dentist right away. Swelling that affects breathing or swallowing, chest pain, stroke signs, or a very high or very low blood sugar with confusion or fainting: call 911.
@@ -29,3 +31,10 @@ SAFETY LINES THAT ALWAYS APPLY
 - With diabetes, go easy on agave, date sugar, dates and bananas.
 - Pregnant, nursing, a child, kidney, liver or heart disease, or any prescription: check with a doctor or pharmacist first.
 `;
+
+KOREAN AT-HOME SKINCARE (kitchen recipes; separate from Dr. Sebi)
+- Rice water toner: rinse half a cup of white rice, soak in about 2 cups of water 15 to 30 minutes, strain, keep in the fridge up to 5 days; apply morning or evening.
+- Cucumber mask: half a grated cucumber with 1 tablespoon yogurt or aloe vera gel, 10 to 15 minutes, rinse lukewarm.
+- Green tea and honey mask: 2 tablespoons cooled green tea with 1 teaspoon raw honey, 15 minutes, rinse.
+- Oatmeal and yogurt scrub mask: 1 tablespoon oatmeal with 2 tablespoons unsweetened yogurt, let soften, massage gently, 10 minutes, rinse.
+- Always patch test first, skip anything you are allergic to, make small batches. A rash, burning or a skin infection means stop and see a doctor or dermatologist.
