@@ -21,7 +21,7 @@ mock.module(new URL("../auth.mjs", import.meta.url).href, {
   },
 });
 mock.module(new URL("../team.mjs", import.meta.url).href, {
-  namedExports: { askAI: async (provider, system, messages) => { asked.push({ provider, system, messages }); return { text: "ANSWER to: " + messages[messages.length - 1].content, provider }; } },
+  namedExports: { askAI: async (provider, system, messages) => { asked.push({ provider, system, messages }); return { text: "ANSWER to: " + messages[messages.length - 1].content, provider }; }, readPage: async (u) => ({ url: u, title: "test page", text: "page text" }) },
 });
 const bgCalls = [];
 const realFetch = globalThis.fetch;
