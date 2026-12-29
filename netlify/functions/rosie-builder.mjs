@@ -14,6 +14,7 @@ import { getStore } from "@netlify/blobs";
 import { reply, cors, ALLOWED_ORIGINS, OWNERS, verifyOwner } from "../lib/auth.mjs";
 import { askAI, readPage, researchWeb } from "../lib/team.mjs";
 import { CODEPEN_KNOWLEDGE, AI_VISUAL_TOOLS_SHORT } from "../lib/ai-visual-tools-knowledge.mjs"; // Tania, Dec 25 2026: CodePen for Rosie
+import { ROSIE_SEARCH } from "../lib/search-visibility-knowledge.mjs"; // Tania, Dec 29 2026: search-ready (Q&A, AEO) content
 import { store as vsStore } from "../lib/central.mjs";
 import { sanitizeCal, callScript } from "../lib/cal.mjs";
 import { logVisitorMessage, purgeOldSessions } from "../lib/chat-privacy.mjs";
@@ -381,7 +382,7 @@ export default async (req) => {
 
   let text;
   try {
-    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM + CODEPEN_KNOWLEDGE + AI_VISUAL_TOOLS_SHORT, turnMessages, 1200, 12000);
+    const out = await askAI(ROSIE_PROVIDER, ROSIE_SYSTEM + CODEPEN_KNOWLEDGE + AI_VISUAL_TOOLS_SHORT + ROSIE_SEARCH, turnMessages, 1200, 12000);
     text = (out && out.text || "").trim() || "Sorry, I couldn't get that -- can you try again?";
     const sp = splitPieceMarker(text); text = sp.text || text;
     if (sp.done && client) { countPiece(client); try { await clientStore().setJSON("client/" + clientCode, client); } catch (e2) { /* never lose the visitor's answer over a counter write */ } }

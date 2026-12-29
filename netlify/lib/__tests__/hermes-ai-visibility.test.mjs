@@ -27,7 +27,7 @@ test("Hermes stays out of every other brain, including all live calling agents",
 test("Sentinel DIY (customer-facing) gets a short, safe slice wired into its prompt exactly once", () => {
   const src = fs.readFileSync(new URL("../../functions/sentinel-builder.mjs", import.meta.url), "utf8");
   assert.equal(count(src, "HERMES_FOR_SENTINEL_DIY"), 2); // one import, one use
-  assert.ok(src.includes("${ZEELY_DIY_BRIEF}${HERMES_FOR_SENTINEL_DIY}`;"));
+  assert.ok(src.includes("${ZEELY_DIY_BRIEF}${HERMES_FOR_SENTINEL_DIY}${SENTINEL_DIY_SEARCH}`;"));
   assert.ok(HERMES_FOR_SENTINEL_DIY.length < 1000, "kept short: " + HERMES_FOR_SENTINEL_DIY.length);
   assert.match(HERMES_FOR_SENTINEL_DIY, /do not say WebSwan uses or resells it/);
   assert.doesNotMatch(HERMES_FOR_SENTINEL_DIY, /\$\d/); // no prices to a visitor
