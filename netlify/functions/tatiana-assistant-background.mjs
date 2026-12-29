@@ -13,6 +13,7 @@ import {
   turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, buildMessages, clipAnswer, LIMITS, INBOX_ASK, formatInbox, jobLinks, isJobSearch,
 } from "../lib/tatiana-assistant-core.mjs";
 import { pickBrain, isStockAsk, NO_LIVE_STOCK } from "../lib/alek-assistant-core.mjs";
+import { openLinksContext } from "../lib/tatiana-links.mjs";
 
 const store = () => getStore({ name: STORE_NAME, consistency: "strong" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,11 +106,14 @@ export default async (req) => {
       inbox = formatInbox("BUSINESS INBOX (thewebswann@gmail.com)", biz);
       inbox += /only one Gmail bridge/.test(String(per.why || "")) ? "\n\nPERSONAL INBOX (taniadomingue373@gmail.com): not connected as a separate inbox yet. Say so in one line and tell Tania a second Gmail bridge for that account is needed." : formatInbox("PERSONAL INBOX (taniadomingue373@gmail.com: LinkedIn, Alignable, job alerts)", per);
     }
+    // Links she pasted or named are opened and read for her, so she gets the information and not just an address.
+    const lastAnswer = ((messages.filter((m) => m.role === "assistant").pop()) || {}).content;
+    const opened = postings.length ? { read: false, context: "" } : await openLinksContext(turn.ask, lastAnswer, readPage);
     const system = TATIANA_SYSTEM + "\n\nToday is " + today + " (Pacific time)."
       + (tasks.some((t) => !t.done) ? "\n\nTANIA'S OPEN TASKS (her Tasks tab):\n" + openTasksLine(tasks) : "")
-      + (people.length ? "\n\n" + TATIANA_PEOPLE_LABEL + " (names only; the app adds the number): " + people.join("; ") + "." : "") + office + inbox + job;
+      + (people.length ? "\n\n" + TATIANA_PEOPLE_LABEL + " (names only; the app adds the number): " + people.join("; ") + "." : "") + office + inbox + job + opened.context;
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
-    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickTatianaBrain(turn.ask, pickBrain, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
+    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) || opened.read ? "claude" : pickTatianaBrain(turn.ask, pickBrain, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
     let out = await askAI(brain, system, messages, 4000);
     // A job search answered by a model that cannot browse would be made-up postings: say so instead.
     if (brain === "perplexity" && isJobSearch(turn.ask) && (!out || out.provider !== "perplexity")) out = { ...(out || {}), text: "I could not reach the live job search just now, so I did not make up any postings. Please ask me again in a minute. Meanwhile you can search yourself: indeed.com or linkedin.com/jobs, with the job title and your city." };
