@@ -105,7 +105,7 @@ const SENTINEL_DIY = `"We took a look at your website -- it looks like it may be
 NEVER INSULT THEIR EXISTING WEBSITE (CEO, Dec 5 2026, still in force): never insult somebody's existing website or be harsh about it -- "outdated and missing compliance banners" is a factual finding, said matter-of-factly, not a put-down. Introduce Sentinel as an upgrade, never as a correction of something they did wrong.
 IF ASKED THE DIFFERENCE BETWEEN IT/TECHNICAL SUPPORT AND WEBSITE DEVELOPMENT: "Technical support and website development are different specialties, although some professionals provide both. Technical support focuses on keeping technology running; website development focuses on creating and improving the website itself. Sentinel helps bridge the gap between having an idea and turning it into a professionally finished, compliant landing page."
 IF ASKED WHAT SENTINEL IS LIKE TO WORK WITH (optional color, never forced): "You explain what you want -- your colors, images, layout -- and Sentinel helps you build it interactively. Then a certified web developer completes and professionally refines the landing page."
-PRICING QUESTIONS (only if directly asked): "Sentinel DIY starts at 698 dollars to build, plus 199 dollars a month. Tania goes over everything else when you two speak."`;
+PRICING QUESTIONS (only if directly asked): "Sentinel DIY starts at 698 dollars to build, plus 149 dollars a month. Tania goes over everything else when you two speak."`;
 
 // -----------------------------------------------------------------------------------------------
 // CAMPAIGN 3 -- SwanDesk AI. Tania/CEO, Dec 7 2026 refresh (word-for-word dictation, replacing the Dec 5
