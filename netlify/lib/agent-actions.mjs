@@ -28,6 +28,24 @@ const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b
 // carries that kind of artifact rather than letting it reach Gmail silently.
 const TOOL_ARTIFACT = /<\s*\/?\s*\|*\s*(?:function_calls|invoke|tool_call|tool_use|dsml|antml|think)\b|\|\s*\|\s*[A-Za-z_]+\s*\|\s*\|/i;
 export function containsToolArtifact(s) { return TOOL_ARTIFACT.test(String(s == null ? "" : s)); }
+// Tania, Dec 29 2026: a spoken or half-typed address ("designs at the webswan dot com", "designs@thewebswan") never
+// reached Gmail because it failed the address check. Fix only the shapes we can be sure of; anything else still fails loudly.
+export function normalizeEmail(raw) {
+  let e = String(raw == null ? "" : raw).trim().replace(/^mailto:/i, "").replace(/^[<("'\[]+|[>)"'\].,;:!?]+$/g, "");
+  if (!/@/.test(e) && /\s+at\s+/i.test(e)) e = e.replace(/\s+at\s+/i, "@");
+  e = e.replace(/\s+dot\s+/gi, ".").replace(/\s+/g, "").toLowerCase();
+  e = e.replace(/@the-?webswan$/, "@thewebswan.com").replace(/@thewebswan\.co$/, "@thewebswan.com");
+  e = e.replace(/@gmail$/, "@gmail.com");
+  return e;
+}
+// Tania, Dec 29 2026: Eva told her a draft was "sitting in your Gmail Drafts" on a turn where nothing was saved. If Eva's answer
+// claims a saved draft and the office did not print a ✅ Draft saved line this turn, say so under her answer instead of letting it stand.
+const DRAFT_CLAIM = /\b(saved|put|placed|sitting|landed|waiting|wait|it'?s|is now|is)\b[^.!?\n]{0,40}\b(in|to) (your |the )?(gmail )?drafts?\b|\bdraft (is )?(saved|ready in gmail|in your gmail)\b/i;
+export function flagUnsavedDraftClaim(text) {
+  const t = String(text || "");
+  if (/✅ (Reply )?[Dd]raft saved|❌|⚠️ No draft saved/.test(t)) return t;
+  return DRAFT_CLAIM.test(t) ? t + "\n\n⚠️ Heads up: no draft was actually saved on this turn, so nothing new is in Gmail yet. Say \"save it\" and I'll save it for real; you'll see a ✅ line when it's there." : t;
+}
 export const MAX_HOPS = 4; // a conversation between agents stops after this many back-and-forths
 const first = (k) => String((AGENTS[k] || {}).name || k).split(" ")[0];
 // first names (and old desk names) -> agent keys
@@ -153,7 +171,7 @@ export async function runActions(agent, text, ctx) {
         if (agent !== "eva") { done.push("⚠️ Only Eva works in Tania's Gmail."); continue; }
         const parts = a.raw.split("|").map((x) => x.trim()), op = (parts[0] || "").toLowerCase();
         if (op === "draft") {
-          const to = parts[1] || "", subject = clean(parts[2] || "", 200), body = clean(parts.slice(3).join("|"), 30000).trim();
+          const to = normalizeEmail(parts[1]), subject = clean(parts[2] || "", 200), body = clean(parts.slice(3).join("|"), 30000).trim();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { done.push("❌ No draft saved: \"" + clean(to, 80) + "\" isn't a valid email address."); continue; }
           if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
@@ -169,7 +187,7 @@ export async function runActions(agent, text, ctx) {
           }
           // Dec 26 2026: Tatiana's campaigns and Dispatch/Kobe outreach get the WebSwan layout; drafts Tania asks Eva for herself stay plain.
           const r = await scriptCall({ action: "draft", to, subject, text: body, html: [...COLD_NOTIFY_SENDERS, "sebastien"].includes(from) ? brandedEmailHtml(html, { kind: emailKind(subject + " " + body), state: stateFromText((ctx && ctx.leadInfoText) || "") }) : html, fromName: "Tania | WebSwan" });
-          done.push(r && r.ok ? "✅ Draft saved in your Gmail to **" + to + "**: \"" + subject + "\" (draft " + (r.draftId || "id n/a") + "). Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
+          done.push(r && r.ok ? "✅ Draft saved in your Gmail, addressed to **" + to + "**: \"" + subject + "\". It is in the Drafts folder of thewebswann@gmail.com" + (/@thewebswan\.com$/i.test(to) ? " (not in the " + to + " inbox: it only gets there once you press send)" : "") + ". Open Gmail → Drafts to review and send, or tell me to send it." : "❌ The draft was NOT saved (" + ((r && r.error) || "no confirmation from Gmail") + ").");
           if (r && r.ok) {
             let note = "";
             if (capped) { try { coldState = coldRecord(coldState, to); await store.set(coldState); note = " Cold emails today: " + (COLD_DAILY_LIMIT - coldLeft(coldState)) + " of " + COLD_DAILY_LIMIT + "."; } catch (e) { /* the draft is saved either way */ } }

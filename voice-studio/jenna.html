@@ -65,6 +65,7 @@ audio{width:100%;margin-top:10px}
   <div id="list"></div>
 </main>
 
+<script src="read-aloud.js"></script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
@@ -113,6 +114,7 @@ function draw(note) {
       <div class="acts">
         <button class="btn small" data-play="${esc(c.id)}">▶ Play recording</button>
         <button class="btn sec small" data-tr="${esc(c.id)}" aria-expanded="false" ${c.transcript.length ? '' : 'disabled'}>${c.transcript.length ? 'Read the conversation' : 'No transcript'}</button>
+        ${c.transcript.length ? `<button class="btn sec small" data-say="${esc(c.id)}" aria-pressed="false" title="Hear this conversation out loud (free, this browser's own voice). Tap again to stop.">🔊 Listen</button>` : ''}
         <span class="msg" data-msg="${esc(c.id)}" role="status" aria-live="polite" style="margin:0"></span>
       </div>
       <div data-audio="${esc(c.id)}"></div>
@@ -123,6 +125,8 @@ function draw(note) {
 
 $('list').addEventListener('click', async (e) => {
   const p = e.target.closest('[data-play]'), t = e.target.closest('[data-tr]');
+  const say = e.target.closest('[data-say]');
+  if (say) { const c = calls.find(x => x.id === say.dataset.say); if (c && window.VSReadAloud) window.VSReadAloud.toggle(c.transcript, 'Jenna', say); return; }
   if (t) { const box = document.querySelector(`[data-trbox="${CSS.escape(t.dataset.tr)}"]`); box.hidden = !box.hidden; t.setAttribute('aria-expanded', String(!box.hidden)); t.textContent = box.hidden ? 'Read the conversation' : 'Hide the conversation'; return; }
   if (!p) return;
   const id = p.dataset.play, msg = document.querySelector(`[data-msg="${CSS.escape(id)}"]`), slot = document.querySelector(`[data-audio="${CSS.escape(id)}"]`);

@@ -10,7 +10,10 @@ import { readSwanBudget, formatSwanBudget, addSwanExpense, formatExpenseAdd } fr
 import { JOBS, scriptCall, scriptCallBiz, getPlan, savePlan, targetMonth, videoStore, attachChatPicture, screenSourceFromText, hotLeadsRequested } from "../lib/team-jobs.mjs";
 import { c360Ready, accounts as c360Accounts, brandMap, suggestedMap, BRANDS } from "../lib/content360.mjs";
 import { startJobs } from "./team-daily.mjs";
-import { actionsHelp, runActions } from "../lib/agent-actions.mjs";
+import { actionsHelp, runActions, flagUnsavedDraftClaim } from "../lib/agent-actions.mjs";
+// Tania, Dec 29 2026: on a VOICE chat Eva was never told how to save a Gmail draft (actionsHelp was skipped for every voice turn),
+// so she promised drafts that never existed. Eva now gets her action lines on voice too; the office strips them before anything is spoken.
+const EVA_VOICE_ACTIONS = "\n\nON THIS VOICE CALL your action lines still work: write the ((GMAIL: ...)), ((BOOK: ...)), ((TASK: ...)) or ((REMIND: ...)) line at the very end exactly as shown; the office removes it before your answer is spoken and reads Tania the ✅ or ❌ result. Keep the spoken part short and never read an email body or an address letter by letter unless she asks.";
 import { leadsBrief, searchLeadsBrief } from "../lib/call-data.mjs";
 import { readNumbers } from "../lib/activity-stats.mjs";
 import { pickSite } from "../lib/outreach-knowledge.mjs";
@@ -1013,7 +1016,7 @@ Never invent a source that is not in the research above. If the research above c
             // Captured in its own variable (not just inlined into the askAI call below) so Sentinel's second, isolated
       // analysis pass over retrieved GitHub evidence -- see the SENTINEL READ FILE/READ COMMITS block further
       // down -- can reuse the exact same system prompt rather than reconstructing a slightly different one.
-      const sysPrompt = AGENTS[agent].system + notesText((await getNotes())[agent]) + VOICE + FLOW + RP + ((["george","alek","jimmy","sdr","linda"].includes(agent) && !b.roleplay) ? LIKE_JONATHAN : "") + (b.roleplay || b.rpEnd || meeting || b.voice ? "" : actionsHelp(agent)) + "\nToday is " + new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "America/Los_Angeles" }) + ".";
+      const sysPrompt = AGENTS[agent].system + notesText((await getNotes())[agent]) + VOICE + FLOW + RP + ((["george","alek","jimmy","sdr","linda"].includes(agent) && !b.roleplay) ? LIKE_JONATHAN : "") + (b.roleplay || b.rpEnd || meeting || (b.voice && agent !== "eva") ? "" : actionsHelp(agent) + (b.voice ? EVA_VOICE_ACTIONS : "")) + "\nToday is " + new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "America/Los_Angeles" }) + ".";
       try { ans = await within(askAI(b.provider || brainFor(s, agent), sysPrompt, [...past, user]), Math.max(6000, 25000 - (Date.now() - t0)), "The answer"); }
       catch (e) {
         // A real error (not slowness): say it right away instead of a silent wait.
@@ -1361,6 +1364,7 @@ Never invent a source that is not in the research above. If the research above c
         outText = outText.replace(/\n{3,}/g, "\n\n").trim();
       }
 if (!b.roleplay && !b.rpEnd && !meeting) { try { const ra = await runActions(agent, outText, { scriptCall, startJobs, hop: 0, taniaText: text }); outText = ra.text; deferredMariska = !!ra.deferredMariska; } catch (e) { outText += "\n\n❌ An action didn't go through (" + String(e.message || e).slice(0, 120) + ")."; } }
+      if (agent === "eva" && !b.roleplay && !b.rpEnd && !meeting) outText = flagUnsavedDraftClaim(outText);
       // A timed note to Mariska was registered (delivered on Tania's day/time, not now): drop any instant "TO MARISKA:" text so nothing reaches her early.
       if (deferredMariska) outText = outText.replace(/(?:^|\n)[*_#>\s]*TO\s+MARISKA\s*:[\s\S]*?(?=\n\n⏰ Set: Mariska gets|$)/i, "").trim();
       if (mates.to && new RegExp("(?:^|\\n)[*_#>\\s]*TO\\s+" + firstName(mates.to) + "\\s*:", "i").test(outText)) {
