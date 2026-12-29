@@ -189,7 +189,9 @@ function doPost(e) {
       if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(String(b.to || ''))) return out({ error: 'bad recipient' });
       var opt = { htmlBody: String(b.html || '').slice(0, 30000), name: String(b.fromName || 'Tania | WebSwan').slice(0, 80) };
       if (b.pdfBase64) opt.attachments = [Utilities.newBlob(Utilities.base64Decode(b.pdfBase64), 'application/pdf', String(b.filename || 'Website-Audit-Report.pdf').slice(0, 120))];
-      var d = GmailApp.createDraft(b.to, String(b.subject || '').slice(0, 200), String(b.text || '').slice(0, 30000), opt);
+      // Dec 29 2026: Tania's own Gmail signature, exactly as saved in Gmail Settings (Gmail only adds it in its own compose window).
+      var sg = mySignature(); if (sg && opt.htmlBody.indexOf('gmail_signature') < 0) opt.htmlBody = (opt.htmlBody || ('<div>' + String(b.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</div>')) + sigHtml(sg);
+      var d = GmailApp.createDraft(b.to, String(b.subject || '').slice(0, 200), String(b.text || '').slice(0, 30000) + (sg ? '\\n\\n-- \\n' + sigText(sg) : ''), opt);
       return out({ ok: true, draftId: d.getId() });
     }
     // Tania's "Clean up" button: moves the threads she ticked to Trash (Gmail keeps Trash for 30 days). Never empties Trash.
@@ -201,7 +203,9 @@ function doPost(e) {
     if (b.action === 'reply_draft') {
       var th = GmailApp.getThreadById(String(b.threadId || ''));
       if (!th) return out({ error: 'thread not found' });
-      var msgs = th.getMessages(); var dr = msgs[msgs.length - 1].createDraftReply(String(b.text || '').slice(0, 30000), { htmlBody: String(b.html || '').slice(0, 30000) });
+      var msgs = th.getMessages(); var rs = mySignature(), rh = String(b.html || '').slice(0, 30000) || ('<div>' + String(b.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</div>');
+      if (rs && rh.indexOf('gmail_signature') < 0) rh += sigHtml(rs);
+      var dr = msgs[msgs.length - 1].createDraftReply(String(b.text || '').slice(0, 30000) + (rs ? '\\n\\n-- \\n' + sigText(rs) : ''), { htmlBody: rh });
       return out({ ok: true, draftId: dr.getId() });
     }
     // Dec 11: Eva may send ONE draft, only when Tania tells her to (the chat layer enforces that). Exactly one match or it refuses.
@@ -216,10 +220,21 @@ function doPost(e) {
       hit[0].send();
       return out({ ok: true, to: sto, subject: ssub });
     }
+    if (b.action === 'signature_check') { var sc = mySignature(); return out({ ok: !!sc, account: Session.getEffectiveUser().getEmail(), signature: sigText(sc).slice(0, 300) }); }
     return out({ error: 'unknown action' });
   } catch (err) { return out({ error: String(err && err.message || err) }); }
 }
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+// Tania's Gmail signature, copied exactly from Gmail Settings (needs Services > Gmail API turned on in this script).
+function mySignature() {
+  try {
+    var me = Session.getEffectiveUser().getEmail().toLowerCase(), list = Gmail.Users.Settings.SendAs.list('me').sendAs || [];
+    var s = list.filter(function (x) { return String(x.sendAsEmail).toLowerCase() === me; })[0] || list.filter(function (x) { return x.isDefault; })[0];
+    return s && s.signature ? String(s.signature) : '';
+  } catch (e) { return ''; }
+}
+function sigHtml(sig) { return '<br clear="all"><div><br></div><div dir="ltr" class="gmail_signature" data-smartmail="gmail_signature">' + sig + '</div>'; }
+function sigText(sig) { return String(sig || '').replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(div|p)>/gi, '\\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\\n{3,}/g, '\\n\\n').trim(); }
 // Run this once from the editor (select setup, press Run) to approve calendar access.
 function setup() { CalendarApp.getDefaultCalendar().getName(); UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); MailApp.getRemainingDailyQuota(); GmailApp.getInboxUnreadCount(); }\n// Optional, for Eva to read Google Tasks: in the editor click Services (+), add 'Google Tasks API', then run setup again.
 `;
