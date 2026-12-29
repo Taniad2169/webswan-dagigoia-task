@@ -20,7 +20,8 @@ async function openPastedLinks(ask) {
   if (text) text += "\n\nYou opened the page above yourself. Give the main things to know right in your answer (short points with the real facts, numbers, dates or steps), then the link once. Never answer with only a link.";
   return { read: !!text, context: text };
 }
-const PAGE_RULE = "\n\nFINDING A PAGE: when he asks about a topic, a person, a product, a recipe, a program or a named source (like Dr. Sebi), never send him to a home page or a site's front door. Search for the ONE specific page that answers exactly what he asked, open it, and give him the main things he needs to know right in your answer: short points with the real facts, numbers, dates or steps, then the exact page link once and the date you checked. If the best page cannot be found or read, say so plainly and give the closest specific page you did find. Never answer with only a link and never with only a site's home page. Stay on public pages: you never go into a sign-in, an account or a private tool.";
+const SEBI = /\b(dr\.? ?sebi|sebi'?s|alkaline (diet|food|recipe|herb|tea)s?|sea moss|cerasee|burro banana|bladderwrack|21[- ]day detox)\b/i;
+const PAGE_RULE = "\n\nEXCEPTION: for anything about Dr. Sebi (recipes, remedies, the food list, herbs, teas) answer from your own Dr. Sebi knowledge above, in full, and do not send him to a website.\n\nFINDING A PAGE: when he asks about a topic, a person, a product, a recipe, a program or a named source (like Dr. Sebi), never send him to a home page or a site's front door. Search for the ONE specific page that answers exactly what he asked, open it, and give him the main things he needs to know right in your answer: short points with the real facts, numbers, dates or steps, then the exact page link once and the date you checked. If the best page cannot be found or read, say so plainly and give the closest specific page you did find. Never answer with only a link and never with only a site's home page. Stay on public pages: you never go into a sign-in, an account or a private tool.";
 
 async function tellPhone(s, email, ask) {
   try {
@@ -59,7 +60,7 @@ export default async (req) => {
     const opened = await openPastedLinks(turn.ask);
     const system = ALEK_ASSISTANT_SYSTEM + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "") + PAGE_RULE + opened.context;
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
-    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) || opened.read ? "claude" : pickBrain(turn.ask, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
+    const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) || opened.read ? "claude" : SEBI.test(turn.ask) ? "claude" : pickBrain(turn.ask, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
     let out = await askAI(brain, system, messages, 4000);
     // A stock answer from a model that cannot browse would carry made-up prices: say so instead.
     if (brain === "perplexity" && isStockAsk(turn.ask) && (!out || out.provider !== "perplexity")) out = { text: NO_LIVE_STOCK, provider: "" };
