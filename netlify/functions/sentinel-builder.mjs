@@ -96,7 +96,7 @@ function disclaimerText(totalAmount, compliance) {
   const declined = compliance && compliance.chosen === false
     ? " I was asked whether I wanted ADA accessibility and cookie privacy banners for $399 and I clicked No on " + compliance.chosenAt.slice(0, 10) + ", so my page is being built without them."
     : "";
-  return "By clicking Submit and paying, I confirm I've reviewed and approved this design concept with Sentinel, and I agree to WebSwan's $" + totalAmount + " one-time setup fee" + banners + " and $149/month after launch, which covers monitoring, hosting, maintenance and security. I understand that once my finished design is released, my first 2 edit requests are free and each additional edit after that is $75." + declined;
+  return "By clicking Submit and paying, I confirm I've reviewed and approved this design concept with Sentinel, and I agree to WebSwan's $" + totalAmount + " one-time setup fee" + banners + " and $149/month after launch, which covers monitoring, hosting, maintenance and security. I understand that if my monthly payment stops, my page is deactivated. I understand that once my finished design is released, my first 2 edit requests are free and each additional edit after that is $75." + declined;
 }
 
 const CONTEST_TERM = " As a contest winner I agree to keep the $149 monthly plan for at least 3 months.";

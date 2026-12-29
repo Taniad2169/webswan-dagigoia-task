@@ -38,7 +38,12 @@
   * { box-sizing:border-box; }
   body { margin:0; font:16px/1.6 "Segoe UI",Arial,sans-serif; color:var(--ink); background:var(--bg); }
   header.site { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; background:linear-gradient(120deg,var(--navy),#1763a8); color:#fff; }
+  header.site { background:linear-gradient(120deg,#0b3a5b,#0891b2); border-bottom:4px solid #f59e0b; }
+  header.site > div { flex:1; text-align:center; }
+  header.site .hd-me { flex:none; border-radius:50%; object-fit:cover; border:3px solid #93e5fa; }
+  header.site .hd-logo { flex:none; background:#fff; border-radius:10px; padding:4px; object-fit:contain; height:auto; }
   header.site b { font-size:20px; }
+  @media (max-width:480px) { header.site { padding:12px; } header.site b { font-size:16px; } header.site .hd-me { width:52px; height:52px; } header.site .hd-logo { width:74px; } }
   header.site a.home { color:#fff; font-weight:700; text-decoration:none; background:rgba(255,255,255,.18); padding:8px 14px; border-radius:9px; font-size:13px; }
   main { max-width:1040px; margin:0 auto; padding:26px 20px 60px; }
   .hero { text-align:center; padding:28px 10px 10px; }
@@ -266,7 +271,9 @@
   <span id="sp-founder-badge" hidden style="color:#0b8a4a;font-weight:700;cursor:pointer" title="Click to sign out">&#128273; Founder test mode -- no charges</span>
 </div>
 <header class="site">
+  <img class="hd-me" src="../email-assets/tania.jpg" alt="Tania Domingue, founder" width="64" height="64">
   <div><b>WebSwan DIY Starter Page</b></div>
+  <img class="hd-logo" src="../email-assets/ws-logo.png" alt="The WebSwan" width="100" height="55">
 </header>
 <main>
   <!-- DIY Website Quiz (Tania, Dec 28 2026): sits right above Sentinel DIY. -->
@@ -308,7 +315,7 @@
         <li>7 players a month. You have 15 minutes.</li>
         <li>Winners are the three highest scores of at least 4 out of 10. The fastest finish breaks a tie.</li>
         <li>Prizes are a discount on the $698 Sentinel DIY setup fee: 1st place pays $0, 2nd $349, 3rd $558.40.</li>
-        <li>Every prize requires the $149 monthly plan (monitoring, hosting, maintenance, bandwidth and security), starting at launch, with a <b>3-month minimum</b>.</li>
+        <li>Every prize requires the $149 monthly plan (monitoring, hosting, maintenance, bandwidth and security), starting at launch, with a <b>3-month minimum</b>. <b>If the monthly payment stops, the page is deactivated.</b></li>
         <li>ADA and cookie privacy banners are a separate $399 add-on.</li>
         <li>Winners get a Sentinel access code by email. Design your page with Sentinel using the same email you played with, then enter the code at the payment step. The WebSwan contacts you to complete the work.</li>
         <li>Each code works once, for one design, and expires 14 days after it is issued. Prizes have no cash value and cannot be transferred.</li>
