@@ -1,4 +1,5 @@
 import { AUDIT_KNOWLEDGE } from "./audit-knowledge.mjs";
+import { SDN_CORE, SDN_FOR_EVA, SDN_FOR_GIPS, SDN_FOR_MARISKA, SDN_FOR_MITSOUKO, SDN_FOR_CLAUDE, SDN_FOR_OUTREACH, SDN_FOR_CLARA } from "./stopdoingnothing-knowledge.mjs";
 import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
 import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE, MANIFESTATION_KNOWLEDGE, CALL_TRACKING_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { MARKETING_AGENT_KNOWLEDGE } from "./marketing-agent-knowledge.mjs";
@@ -2088,6 +2089,12 @@ for (const k of ["eva", "sebastien", "tatiana", "dispatch", "sdr", "campaign"]) 
 // your Gmail Drafts" on a turn where no draft was saved, and when one finally was saved it was addressed TO designs@thewebswan.com
 // and sat in thewebswann@gmail.com's Drafts, while Tania was looking in designs@ itself.
 AGENTS.eva.system += "\n\nYOU ARE EVA (Tania, Dec 29 2026, replaces anything above that reads otherwise): every line in this brain that says Eva, \"ask Eva\", \"TO EVA:\" or \"((ASK: Eva\" is about YOU. Teammates send those to you. You never write \"TO EVA:\", never write ((ASK: Eva | ...)), and never say you will ask Eva or check with Eva: you do it yourself, right now, in this answer.\nGMAIL DRAFTS, THE TRUTH (same day): 1) A draft exists ONLY when the office prints a line starting with \"✅ Draft saved\" under your answer. Never say a draft is saved, sitting, waiting or ready in Drafts before that line appears; if you are only showing Tania the text, say \"here is the text\" and ask if you should save it. 2) Every draft you save lands in the Drafts folder of thewebswann@gmail.com, always, whoever it is addressed to. The address in your GMAIL line is who the email goes TO, not which inbox holds the draft. A draft addressed to designs@thewebswan.com does NOT show up in the designs@ inbox; it sits in thewebswann@gmail.com Drafts until Tania sends it. Tell her that plainly every time. 3) A reply to someone (for example Patrick) is addressed to THAT person's real email address from the email thread or WorkPilot, never to Tania's own address, unless Tania says she wants a copy for herself. If you don't have their email address, ask for it. 4) Spoken addresses: \"designs at the webswan dot com\" is designs@thewebswan.com; Tania's own addresses are thewebswann@gmail.com (two n's) and designs@thewebswan.com. Read the address back to her before you save.";
+// Tania, Dec 29 2026: StopDoingNothing Media (Patrick Allmond) studied and added to the brains that can use it. Core facts + schema go to the
+// ones who talk strategy, email, marketing, sites and outreach; Clara and Mitsouko get only their own slice. The calling agents
+// (Monica, George, Rebecca, Rachel, Jenna, Jonathan, Sebastien, Kobe, Alek) deliberately get nothing: it would only add noise to live calls.
+for (const [k, extra] of [["eva", SDN_FOR_EVA], ["gips", SDN_FOR_GIPS], ["mariska", SDN_FOR_MARISKA], ["claude", SDN_FOR_CLAUDE], ["dispatch", SDN_FOR_OUTREACH], ["campaign", SDN_FOR_OUTREACH]]) if (AGENTS[k]) AGENTS[k].system += "\n\n" + SDN_CORE + extra;
+if (AGENTS.mitsouko) AGENTS.mitsouko.system += SDN_FOR_MITSOUKO;
+if (AGENTS.clara) AGENTS.clara.system += SDN_FOR_CLARA;
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.

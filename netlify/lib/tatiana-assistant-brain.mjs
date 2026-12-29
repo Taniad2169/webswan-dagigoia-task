@@ -8,6 +8,7 @@
 // (2) new sections for Tania's side: the project-manager role with Eva and Mariska, email outreach, and boolean search for finding leads and their contact details.
 // The hand-off line to Eva is the SAME one Dispatch's sub-agent uses, so the cold-email cap, the Cold email list and the Mariska notice all work unchanged.
 import { ALEK_ASSISTANT_SYSTEM } from "./alek-assistant-brain.mjs";
+import { SDN_FOR_TATIANA } from "./stopdoingnothing-knowledge.mjs";
 import { TATIANA_CREDIT_KNOWLEDGE } from "./small-business-finance-knowledge.mjs";
 import { LANGUAGE_TUTOR_KNOWLEDGE } from "./language-tutor-knowledge.mjs";
 import { OUTREACH_EMAILS, OUTREACH_RESEARCH, OUTREACH_PROMPTS, OUTREACH_SCRIPTS, OUTREACH_PLAN } from "./outreach-knowledge.mjs";
@@ -145,7 +146,7 @@ KEEP A LIST of the grants she is chasing (name, deadline, status, what is still 
 
 const ANSWER_NOT_LINKS = "\n\nANSWER, DO NOT JUST SEND LINKS\nWhen Tania asks you to find or look up something, open what you found and tell her the main things to know in the answer itself. Links come after the information, never instead of it. A link she pastes, the Dr. Sebi link, the recipe link and WorkPilot header links are opened for you by the app; anything behind a sign-in, including WorkPilot's leads, you cannot see.";
 
-export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + "\n" + ANSWER_NOT_LINKS;
+export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + SDN_FOR_TATIANA + "\n" + ANSWER_NOT_LINKS;
 
 // ---- the Lead Finder: Tatiana's search sub-agent (runs live on the web engine) ----
 export const LEAD_FINDER_NAME = "Lead Finder";

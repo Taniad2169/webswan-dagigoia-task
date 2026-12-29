@@ -4,6 +4,7 @@ import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { askAI, readPage } from "../lib/team.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
+import { SDN_FOR_ALEKSANDRA } from "../lib/stopdoingnothing-knowledge.mjs"; // Tania, Dec 29 2026: added here, not in the brain file, because Tatiana's brain is cut from Aleksandra's and has her own fuller version
 import { languageTutorForAlek } from "../lib/language-tutor-knowledge.mjs";
 import { turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, pickBrain, isStockAsk, NO_LIVE_STOCK, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
 
@@ -58,7 +59,7 @@ export default async (req) => {
     const today = new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const people = cleanContacts(await s.get(contactsKey(email), { type: "json" }).catch(() => null)).map((c) => c.name);
     const opened = await openPastedLinks(turn.ask);
-    const system = ALEK_ASSISTANT_SYSTEM + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "") + PAGE_RULE + opened.context;
+    const system = ALEK_ASSISTANT_SYSTEM + SDN_FOR_ALEKSANDRA + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "") + PAGE_RULE + opened.context;
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
     const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) || opened.read ? "claude" : SEBI.test(turn.ask) ? "claude" : pickBrain(turn.ask, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
     let out = await askAI(brain, system, messages, 4000);
