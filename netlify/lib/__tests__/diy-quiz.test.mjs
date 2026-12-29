@@ -48,6 +48,14 @@ test("places go by score then speed, only the top 3 win, one submission, late sc
   assert.deepEqual(r.ranking.map((p) => !!p.prize), [true, true, true, false, false]);
 });
 
+test("3rd place gets the kit, not a discount code", async () => {
+  const s = mem(); await q.setKey(s, "ABCDABCDAB");
+  for (const n of [1, 2, 3]) { const g = await q.start(s, who(n), "ip" + n, t0); await q.submit(s, { ...g, answers: key }, t0 + n * 1000); }
+  const { codes } = await q.makeCodes(s, "2027-01", Date.parse("2027-02-01T20:00:00Z"));
+  assert.match(codes[0].code, /^SW-/); assert.match(codes[1].code, /^SW-/);
+  assert.match(codes[2].code, /^no code/);
+});
+
 test("winner codes: only after the month fills or ends, bound to the winner's email, one design, expiring", async () => {
   const s = mem(); await q.setKey(s, "ABCDABCDAB");
   const g = await q.start(s, who(1), "ip1", t0); await q.submit(s, { ...g, answers: key }, t0 + 60000);

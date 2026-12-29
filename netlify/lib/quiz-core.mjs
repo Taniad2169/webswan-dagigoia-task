@@ -3,9 +3,9 @@
 import crypto from "node:crypto";
 
 export const SPOTS = 7, COUNT = 10, MIN_SCORE = 4, MAX_SECONDS = 15 * 60;
-export const PRIZES = ["1st place: no setup fee ($698 waived)", "2nd place: 50% off setup ($349)", "3rd place: 20% off setup ($558.40)"];
+export const PRIZES = ["1st place: no setup fee ($698 waived)", "2nd place: 50% off setup ($349)", "3rd place: complimentary SEO Starter Kit and mini website audit"];
 
-export const SETUP_OFF = [100, 50, 20], CODE_DAYS = 14;
+export const SETUP_OFF = [100, 50, 0], CODE_DAYS = 14;
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no look-alikes
 export const BAD_CODE = "That code isn't valid for this email, or it was already used or has expired.";
 
@@ -74,7 +74,7 @@ export async function setKey(store, text) {
   return { ok: true };
 }
 
-// One code per winner. Only its fingerprint is stored; making codes again cancels the unused ones.
+// One code per discount winner (3rd place gets a kit, not a code). Only its fingerprint is stored; making codes again cancels the unused ones.
 export async function makeCodes(store, wanted, now = Date.now()) {
   const current = monthKey(now), month = /^\d{4}-\d{2}$/.test(wanted) ? wanted : current;
   const list = await players(store, month);
@@ -82,6 +82,7 @@ export async function makeCodes(store, wanted, now = Date.now()) {
   if (month > current || (month === current && (list.length < SPOTS || playing))) return { error: "Wait until all " + SPOTS + " spots are played or the month ends." };
   const codes = [];
   for (const w of ranking(list).filter((p) => p.prize)) {
+    if (!SETUP_OFF[w.place - 1]) { codes.push({ place: w.place, name: w.name, email: w.email, code: "no code: send the SEO Starter Kit and mini audit" }); continue; }
     const slot = month + "/winner/" + w.place, old = await store.get(slot, { type: "json" });
     const rec = old ? await store.get("code/" + old.h, { type: "json" }) : null;
     if (rec && rec.usedBy) { codes.push({ place: w.place, name: w.name, email: w.email, code: "already used" }); continue; }
