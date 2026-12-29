@@ -1,6 +1,7 @@
 import { AI_VISUAL_TOOLS_PERSONAL, CODEPEN_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
 import { CONSUMER_RIGHTS_BRIEF } from "./consumer-rights-knowledge.mjs";
 import { DR_SEBI_KNOWLEDGE } from "./dr-sebi-knowledge.mjs";
+import { TRADING_KNOWLEDGE } from "./trading-knowledge.mjs";
 
 // Tania, Dec 2026: "create a duplicate of Dispatch ... for my son Aleksander ... remove the WebSwan/WorkPilot prompt: he just needs to keep the job search,
 // loans, resume writing, any other search he will need, but nothing else pertaining to our WebSwan business"; then "add the DoNotPay page source".
@@ -139,5 +140,5 @@ Be honest about the limits: apart from the slideshow video above, the app cannot
 
 ANY OTHER SEARCH
 For anything else he sends you to find or compare (a product, a school, a program, an apartment, a service, a fact), ask what he is trying to decide, search live, compare the real options side by side with price, the catch and the link, say which sources you trusted and why, and tell him what you could not confirm.
-` + AI_VISUAL_TOOLS_PERSONAL + CODEPEN_KNOWLEDGE + DR_SEBI_KNOWLEDGE + `
+` + AI_VISUAL_TOOLS_PERSONAL + CODEPEN_KNOWLEDGE + DR_SEBI_KNOWLEDGE + TRADING_KNOWLEDGE + `
 `;

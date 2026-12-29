@@ -72,9 +72,15 @@ export function isLanguagePractice(text, lastAnswer) {
   const t = String(text || ""), a = String(lastAnswer || "");
   return TUTOR.test(t) || FOREIGN.test(t) || /^English:/m.test(a) || (a.length < 600 && FOREIGN.test(a));
 }
+// Stock questions need the brain that can search live, or prices get made up (Tania, Dec 29 2026).
+const STOCK = /\b(stock market|stocks|(?:a|the|this|that) stock(?! (?:photo|image|footage))|stock (?:price|of)|share price|shares of|ticker|day[- ]?trad\w+|swing[- ]trad\w+|trading (?:stocks?|options?|crypto)|good (?:stock|investment)|invest(?:ing)? in)\b/i;
+export const isStockAsk = (text) => { const t = String(text || ""); return STOCK.test(t) || /\$[A-Z]{1,5}\b|\b[A-Z]{2,5} stock\b/.test(t); };
+export const NO_LIVE_STOCK = "I could not reach live market search just now, so I am not giving any price or opinion from memory. Please ask me again in a minute.";
+
 export function pickBrain(text, lastAnswer) {
   const t = String(text || "");
   if (isLanguagePractice(t, lastAnswer)) return "claude";
+  if (isStockAsk(t)) return "perplexity";
   if (WRITING.test(t)) return "claude";
   if (RESEARCH.test(t)) return "perplexity";
   return "claude";

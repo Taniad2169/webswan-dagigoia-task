@@ -12,7 +12,7 @@ import {
   STORE_NAME, WORKSPACE, tasksKey, parseActions, parseAsk, parseNotify, cleanReport, cleanFind, cleanTasks, addTask, openTasksLine, pickTatianaBrain, MAX_REPORTS, MAX_TASKS, MAX_ASKS,
   turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, buildMessages, clipAnswer, LIMITS, INBOX_ASK, formatInbox, jobLinks, isJobSearch,
 } from "../lib/tatiana-assistant-core.mjs";
-import { pickBrain } from "../lib/alek-assistant-core.mjs";
+import { pickBrain, isStockAsk, NO_LIVE_STOCK } from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: STORE_NAME, consistency: "strong" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -113,6 +113,8 @@ export default async (req) => {
     let out = await askAI(brain, system, messages, 4000);
     // A job search answered by a model that cannot browse would be made-up postings: say so instead.
     if (brain === "perplexity" && isJobSearch(turn.ask) && (!out || out.provider !== "perplexity")) out = { ...(out || {}), text: "I could not reach the live job search just now, so I did not make up any postings. Please ask me again in a minute. Meanwhile you can search yourself: indeed.com or linkedin.com/jobs, with the job title and your city." };
+    // Same for stocks: no prices or read from a model that cannot browse.
+    if (brain === "perplexity" && isStockAsk(turn.ask) && (!out || out.provider !== "perplexity")) out = { text: NO_LIVE_STOCK, provider: "" };
     const acts = parseActions(out && out.text);
     const notes = [];
     // 1. her Tasks list

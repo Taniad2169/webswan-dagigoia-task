@@ -5,7 +5,7 @@ import webpush from "web-push";
 import { askAI } from "../lib/team.mjs";
 import { ALEK_ASSISTANT_SYSTEM } from "../lib/alek-assistant-brain.mjs";
 import { languageTutorForAlek } from "../lib/language-tutor-knowledge.mjs";
-import { turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, pickBrain, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
+import { turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, pickBrain, isStockAsk, NO_LIVE_STOCK, buildMessages, clipAnswer, LIMITS } from "../lib/alek-assistant-core.mjs";
 
 const store = () => getStore({ name: "alek-assistant", consistency: "strong" });
 
@@ -46,7 +46,9 @@ export default async (req) => {
     const system = ALEK_ASSISTANT_SYSTEM + "\n\n" + languageTutorForAlek() + "\n\nToday is " + today + "." + (people.length ? "\n\nPEOPLE IN HIS PHONE BOOK (names only; the app adds the number): " + people.join("; ") + "." : "");
     // A photo can only be read by Claude (strict, no fallback to a brain that cannot see it). A document never goes to the web-search brain.
     const brain = att && att.images && att.images.length ? "claude-only" : hasAttachments(att) ? "claude" : pickBrain(turn.ask, ((messages.filter((m) => m.role === "assistant").pop()) || {}).content);
-    const out = await askAI(brain, system, messages, 4000);
+    let out = await askAI(brain, system, messages, 4000);
+    // A stock answer from a model that cannot browse would carry made-up prices: say so instead.
+    if (brain === "perplexity" && isStockAsk(turn.ask) && (!out || out.provider !== "perplexity")) out = { text: NO_LIVE_STOCK, provider: "" };
     const text = clipAnswer(out && out.text);
     if (!text.trim()) throw new Error("empty answer");
     await s.setJSON(k, { ...turn, status: "done", answer: text, provider: (out && out.provider) || "", doneAt: new Date().toISOString(), seen: false });

@@ -33,7 +33,7 @@ export function jobLinks(text) {
 export function pickTatianaBrain(text, pick, lastAnswer) {
   if (jobLinks(text).length) return "claude";
   if (isJobSearch(text)) return "perplexity";
-  if (OFFICE.test(String(text || ""))) return "claude";
+  if (OFFICE.test(String(text || "")) && !/\b(stocks?|day[- ]?trad\w+)\b/i.test(String(text || ""))) return "claude";
   return pick(text, lastAnswer); // language practice always lands on Claude inside pick (alek-assistant-core.mjs isLanguagePractice)
 }
 
