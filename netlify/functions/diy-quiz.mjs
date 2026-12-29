@@ -68,9 +68,10 @@ export default async (req) => {
       if (r.person) { await tellDispatch("done", r.person); await logActivity("diy_quiz_done"); delete r.person; }
       return out(r);
     }
-    if (b.action === "set_key" || b.action === "results" || b.action === "make_codes") {
+    if (b.action === "set_key" || b.action === "results" || b.action === "make_codes" || b.action === "test_code") {
       try { await verifyOwner(req); } catch (e) { return reply(401, { error: "Only Tania can do that." }, origin); }
       if (b.action === "set_key") return out(await quiz.setKey(store(), b.key));
+      if (b.action === "test_code") return out(await quiz.testCode(store(), b.email));
       return out(b.action === "results" ? await quiz.results(store(), Date.now(), b.month) : await quiz.makeCodes(store(), b.month));
     }
     return reply(400, { error: "Unknown action." }, origin);

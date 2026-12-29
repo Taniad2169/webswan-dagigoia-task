@@ -426,7 +426,7 @@ async function queueLead(session, sessionId) {
   const item = {
     id: newLeadId(), kind: "create", at: new Date().toISOString(), status: "pending", by: "sentinel-diy",
     name: clean(f.businessName, 160), phone: clean(f.phone, 40), email: clean(f.email, 160),
-    comment: (session.contestCode ? "CONTEST WINNER place " + session.contestCode.place + " (setup " + session.contestCode.setupOff + "% off), set up $149/month, 3-month minimum. " : "") + "Sentinel DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
+    comment: (session.contestCode ? (session.contestCode.month === "TEST" ? "TEST ONLY, not a client. " : "") + "CONTEST WINNER place " + session.contestCode.place + " (setup " + session.contestCode.setupOff + "% off), set up $149/month, 3-month minimum. " : "") + "Sentinel DIY ($" + payAmount + ") -- tagline: " + clean(f.tagline, 300) + " | brand color: " + clean(f.color, 60) + " | " + deliveryBit
       + (graphicsBit ? " | graphics: " + graphicsBit : "") + (f.contactName ? " | name: " + clean(f.contactName, 100) : "") + (f.pageBrief ? " | page brief: " + clean(f.pageBrief, 600) : "") + (f.notes ? " | notes: " + clean(f.notes, 300) : "") + " | " + complianceBit + (auditBit ? " | " + auditBit : "") + (f.websiteUrl ? " | current site: " + clean(f.websiteUrl, 160) : "") + (f.industry ? " | industry: " + clean(f.industry, 60) : "") + " | " + photos.length + " photo(s) attached | session " + sessionId,
     dropdown: "call back",
     // Record of what was agreed to and the full chat it came from, for Tania's files.

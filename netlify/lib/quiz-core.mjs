@@ -106,6 +106,15 @@ export async function makeCodes(store, wanted, now = Date.now()) {
   return { ok: true, month, codes };
 }
 
+// Tania only: a $0 first-place code to try the checkout any day. It takes no spot and lasts one day.
+export async function testCode(store, email, now = Date.now()) {
+  const to = String(email || "").toLowerCase().trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { error: "Enter the email you will design with." };
+  const code = "SW-" + Array.from({ length: 12 }, () => ABC[crypto.randomInt(ABC.length)]).join("").replace(/(.{4})(?=.)/g, "$1-");
+  await store.setJSON("code/" + hash(code), { email: to, place: 1, month: "TEST", setupOff: 100, expiresAt: now + 86400000 });
+  return { ok: true, email: to, code };
+}
+
 // A code works for the winner's own email, on one design only.
 export async function redeem(store, code, email, sessionId, now = Date.now()) {
   const h = hash(String(code || "").toUpperCase().trim()), rec = await store.get("code/" + h, { type: "json" });

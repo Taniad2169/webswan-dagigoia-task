@@ -87,6 +87,10 @@
     out.textContent = r.month + ': ' + r.ranking.length + ' finished, ' + r.unfinished + ' unfinished, ' + r.waiting + ' waiting.';
     r.ranking.forEach((p) => out.appendChild(el('div', p.place + '. ' + p.name + ' (' + p.business + ', ' + p.email + ') ' + p.score + '/10 in ' + p.seconds + 's' + (p.prize ? ' -- ' + p.prize : ''))));
   };
+  $('wsq-test-btn').onclick = async () => {
+    const r = await call({ action: 'test_code', email: $('wsq-test-email').value }, true), out = $('wsq-owner-out');
+    out.textContent = r.error || 'Test code for ' + r.email + ' (works once, for 24 hours): ' + r.code;
+  };
   $('wsq-code-btn').onclick = async () => {
     const r = await call({ action: 'make_codes', month: $('wsq-month').value.trim() }, true), out = $('wsq-owner-out');
     if (r.error) { out.textContent = r.error; return; }

@@ -48,6 +48,15 @@ test("places go by score then speed, only the top 3 win, one submission, late sc
   assert.deepEqual(r.ranking.map((p) => !!p.prize), [true, true, true, false, false]);
 });
 
+test("test code: $0, bound to the email, one design, takes no spot", async () => {
+  const s = mem(); const now = t0;
+  const { code } = await q.testCode(s, "Me@Example.com", now);
+  assert.ok((await q.redeem(s, code, "other@example.com", "a", now)).error);
+  assert.equal((await q.redeem(s, code, "me@example.com", "a", now)).setupOff, 100);
+  assert.ok((await q.redeem(s, code, "me@example.com", "b", now)).error);
+  assert.equal((await q.status(s, now)).left, q.SPOTS);
+});
+
 test("3rd place gets the kit, not a discount code", async () => {
   const s = mem(); await q.setKey(s, "ABCDABCDAB");
   for (const n of [1, 2, 3]) { const g = await q.start(s, who(n), "ip" + n, t0); await q.submit(s, { ...g, answers: key }, t0 + n * 1000); }
