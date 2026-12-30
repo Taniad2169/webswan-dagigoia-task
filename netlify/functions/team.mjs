@@ -20,6 +20,7 @@ import { pickSite } from "../lib/outreach-knowledge.mjs";
 import { coldEmailContext } from "../lib/cold-email.mjs";
 import { planDialerAdds, planDialerSettings, dialerSummary } from "../lib/dispatch-dialer.mjs";
 import { cleanLinks, queueRachelFollowup, listForBoard, setBoardApproval, skipBoardItem, scheduleApprovedScript, fallbackRachelScript } from "../lib/rachel-pipeline.mjs";
+import { visibilityCheck, visibilityUrls, wantsVisibilityCheck } from "../lib/ai-visibility.mjs";
 import { sentinelReadFile, sentinelReadCommits, sentinelLog, sentinelLogList, sentinelInspectUrl, formatUrlInspection, sentinelScanSite, formatSiteScan, scrubSecrets as sentinelScrub, neutralizeDirectives as sentinelNeutralize } from "../lib/sentinel.mjs";
 
 // Eva's inbox (Tania, Nov 8): Gmail can be slow to read 40 threads, which made Eva say "Gmail didn't answer".
@@ -630,6 +631,14 @@ export default async (req) => {
           const rs = await webSearch(text.replace(site, "").slice(0, 120) + " website disclosure requirements law", 6);
           if (rs.length) extra += "\n\nRESEARCH RESULTS (cite these links when relevant):\n" + fmtResults("Search", rs);
         }
+      }
+      // Tania, Dec 29 2026: AI Visibility check for Sebastien, Mitsouko, Sentinel and Claudie Boo. When a link comes with a visibility /
+      // schema / SEO / audit ask, the office reads the page's HTML source (same checks as WorkPilot's AI Visibility test) and hands
+      // the findings over as data. Skipped on voice and roleplay turns: a live fetch mid-call is the kind of delay that breaks a conversation.
+      if ((agent === "sebastien" || agent === "mitsouko" || agent === "sentinel" || agent === "claude") && !b.roleplay && !b.voice && wantsVisibilityCheck(text)) {
+        const vUrl = visibilityUrls(text)[0];
+        try { extra += "\n\n" + sentinelNeutralize(await within(visibilityCheck(vUrl), 25000, "the AI visibility check")).slice(0, 6000); }
+        catch (e) { extra += "\n\n(The AI visibility check of " + vUrl + " did not run: " + String((e && e.message) || e).slice(0, 140) + ". Say so plainly, and ask Tania to paste the page source into the WorkPilot AI Visibility test instead.)"; }
       }
       // Jenna (Tania, Nov 14): live research on buyer psychology for the prospect's industry and state, when she's
       // working out how to approach a doctor/lawyer/realtor's site for compliance, SwanDesk AI or advertising.
