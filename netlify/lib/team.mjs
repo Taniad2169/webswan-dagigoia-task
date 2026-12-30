@@ -3,6 +3,7 @@ import { SDN_CORE, SDN_FOR_EVA, SDN_FOR_GIPS, SDN_FOR_MARISKA, SDN_FOR_MITSOUKO,
 import { AI_VISIBILITY_FOR_SEBASTIEN } from "./ai-visibility-knowledge.mjs";
 import { SENTINEL_SEARCH_BUILD } from "./search-visibility-knowledge.mjs";
 import { SWANDESK_BENCHMARK } from "./swandesk-benchmark-knowledge.mjs";
+import { DEMOSTACK_LESSONS } from "./demostack-knowledge.mjs";
 import { HERMES_CORE, HERMES_FOR_EVA, HERMES_FOR_SEBASTIEN, HERMES_FOR_SENTINEL, HERMES_FOR_CLAUDE, HERMES_FOR_MARISKA, HERMES_FOR_DISPATCH } from "./hermes-agent-knowledge.mjs";
 import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
 import { AI_VISUAL_TOOLS, CODEPEN_KNOWLEDGE, BOTZO_KNOWLEDGE, MANIFESTATION_KNOWLEDGE, CALL_TRACKING_KNOWLEDGE } from "./ai-visual-tools-knowledge.mjs";
@@ -2104,6 +2105,7 @@ if (AGENTS.clara) AGENTS.clara.system += SDN_FOR_CLARA;
 for (const [k, extra] of [["eva", HERMES_FOR_EVA], ["sebastien", HERMES_FOR_SEBASTIEN], ["sentinel", HERMES_FOR_SENTINEL], ["claude", HERMES_FOR_CLAUDE], ["mariska", HERMES_FOR_MARISKA], ["dispatch", HERMES_FOR_DISPATCH]]) if (AGENTS[k]) AGENTS[k].system += "\n\n" + HERMES_CORE + extra;
 AGENTS.sentinel.system += SENTINEL_SEARCH_BUILD; // Tania, Dec 29 2026: schema, SEO, AEO, GEO and Q&A build standard (benchmarked on Duda, 10Web, Brizy, Wix)
 for (const k of ["gips", "sentinel", "claude", "sebastien", "dispatch"]) if (AGENTS[k]) AGENTS[k].system += SWANDESK_BENCHMARK; // Tania, Dec 29 2026: Lindy + HighLevel ideas for SwanDesk AI
+for (const k of ["sebastien", "sentinel", "claude", "mitsouko"]) if (AGENTS[k]) AGENTS[k].system += DEMOSTACK_LESSONS; // Tania, Dec 29 2026: Demostack landing-page lessons (one-box first step, proof with a name, FAQ, connected schema, AI-ready pages)
 AGENTS.sentinel.system += DURABLE_COMPETITOR_BRIEF;
 
 // Claudie Boo (CTO only) carries the voice/AI-app-builder landscape brief Tania fed him, Dec 6 2026.
