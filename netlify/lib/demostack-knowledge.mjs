@@ -15,5 +15,5 @@ GAPS WE CAN FLAG ON OTHER SITES: many images with no alt text, a generic share t
 WHAT TO DO WITH IT:
 - SEBASTIEN and MITSOUKO: for a landing page or ad, put a one-box first step before the full form, pair any proof with a real named client, and keep a short FAQ that answers doubts. Borrow the structure, never the words.
 - SENTINEL and CLAUDIE BOO: on sites we build, one connected schema graph, a FAQ that matches the visible text word for word, alt text on every image, a specific share title, and an llms.txt file offered as an optional extra.
-- SwanDesk demo form: asking for the email first, then the rest, is Tania's decision to approve. Nothing about it is live yet.
+- SwanDesk demo form: it now asks for the email first, then shows name, business, phone, business type and interest (live since Dec 29 2026). It still sends the same request to the same place, and with scripts off the whole form shows at once.
 - Wording for WebSwan offers: "complimentary", never "free". Never promise rankings, leads, AI mentions or results.`;
