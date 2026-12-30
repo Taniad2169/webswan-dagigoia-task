@@ -2126,8 +2126,16 @@
   // Tania, Dec 29 2026: /diy#rosie slides smoothly to the "Meet Rosie" header, then opens her chat. Nothing else on the page changes.
   function goRosie() {
     const t = document.getElementById('rosie');
-    if (t) { try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { t.scrollIntoView(); } }
-    setTimeout(() => { if (panel.hidden && !launch.hidden) launch.click(); }, 900);
+    let moved = false; // if the visitor scrolls on their own, stop re-aligning
+    const stop = () => { moved = true; };
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    window.addEventListener('touchmove', stop, { once: true, passive: true });
+    const slide = () => { if (t && !moved) { try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { t.scrollIntoView(); } } };
+    slide();
+    // The page above Rosie can grow while images and fonts load, so slide again once it has settled.
+    setTimeout(slide, 1100);
+    setTimeout(slide, 2400);
+    setTimeout(() => { if (panel.hidden && !launch.hidden) launch.click(); }, 1300);
   }
   const meetBtn = document.getElementById('rosie-meet-btn');
   if (meetBtn) meetBtn.addEventListener('click', () => { if (panel.hidden && !launch.hidden) launch.click(); });
