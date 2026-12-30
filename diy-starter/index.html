@@ -435,6 +435,11 @@
   .faq details { border:1px solid var(--line); border-radius:12px; background:#fff; margin:0 0 10px; padding:0 16px; }
   .faq summary { cursor:pointer; font-weight:700; color:var(--navy); padding:14px 0; font-size:15px; }
   .faq details p { margin:0 0 14px; color:var(--ink); font-size:15px; line-height:1.6; }
+  /* Tania, Dec 29 2026: the SwanDesk demo's "Chat with Rosie" button lands here (/diy#rosie) with a smooth slide, then opens her chat. */
+  .meet-rosie { max-width:640px; margin:46px auto; padding:22px 18px; text-align:center; background:#fff; border:1px solid var(--line); border-radius:16px; scroll-margin-top:18px; }
+  .meet-rosie h2 { color:var(--navy); font-size:20px; margin:0 0 10px; }
+  .meet-rosie p { margin:0 0 14px; color:var(--ink); font-size:15px; line-height:1.6; }
+  .meet-rosie button { font:inherit; font-weight:800; font-size:15px; color:#fff; background:linear-gradient(120deg, var(--navy), var(--blue)); border:0; border-radius:999px; padding:12px 22px; min-height:44px; cursor:pointer; }
   .fine { max-width:680px; margin:28px auto 0; color:var(--muted); font-size:13px; text-align:center; }
 
   /* ---------- Sentinel (adapted from Rachel's widget on Media Network; static photo, no jaw animation) ---------- */
@@ -801,6 +806,12 @@
       <li><b>We finish and test it.</b> Buttons, forms, your booking link and responsiveness get checked on real devices before it goes live.</li>
       <li><b>Go live.</b> We can call you to help connect your domain, or you can grow it into a full website with WebSwan any time.</li>
     </ol>
+  </section>
+
+  <section class="meet-rosie" id="rosie" aria-labelledby="rosieH">
+    <h2 id="rosieH">Meet Rosie</h2>
+    <p>Rosie is WebSwan's AI content specialist for ads, videos, blog posts and slides. Tell her about your business and she drafts ideas for you to view.</p>
+    <button type="button" id="rosie-meet-btn">Chat with Rosie</button>
   </section>
 
   <section class="faq" id="faq" aria-labelledby="faqH">
@@ -2111,6 +2122,17 @@
     }
   });
   $('rz-close').addEventListener('click', () => { panel.hidden = true; launch.setAttribute('aria-expanded', 'false'); });
+
+  // Tania, Dec 29 2026: /diy#rosie slides smoothly to the "Meet Rosie" header, then opens her chat. Nothing else on the page changes.
+  function goRosie() {
+    const t = document.getElementById('rosie');
+    if (t) { try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { t.scrollIntoView(); } }
+    setTimeout(() => { if (panel.hidden && !launch.hidden) launch.click(); }, 900);
+  }
+  const meetBtn = document.getElementById('rosie-meet-btn');
+  if (meetBtn) meetBtn.addEventListener('click', () => { if (panel.hidden && !launch.hidden) launch.click(); });
+  if (location.hash === '#rosie') { if (document.readyState === 'complete') goRosie(); else window.addEventListener('load', goRosie); }
+  window.addEventListener('hashchange', () => { if (location.hash === '#rosie') goRosie(); });
 
   $('rz-voice').addEventListener('click', () => {
     voiceOn = !voiceOn;
