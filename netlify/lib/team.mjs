@@ -6,6 +6,7 @@ import { SWANDESK_BENCHMARK } from "./swandesk-benchmark-knowledge.mjs";
 import { DEMOSTACK_LESSONS } from "./demostack-knowledge.mjs";
 import { MARISKA_MONITOR } from "./mariska-monitor-knowledge.mjs";
 import { VIBRATION_FOR_MARISKA } from "./vibration-checkin-knowledge.mjs";
+import { OUTREACH_INTEL_FOR_SEBASTIEN, OUTREACH_INTEL_FOR_MARISKA } from "./outreach-intel-knowledge.mjs";
 import { AI_VISIBILITY_TOOL_NOTE } from "./ai-visibility.mjs";
 import { HERMES_CORE, HERMES_FOR_EVA, HERMES_FOR_SEBASTIEN, HERMES_FOR_SENTINEL, HERMES_FOR_CLAUDE, HERMES_FOR_MARISKA, HERMES_FOR_DISPATCH } from "./hermes-agent-knowledge.mjs";
 import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
@@ -2125,6 +2126,8 @@ AGENTS.claude.system += AI_BUILDER_LANDSCAPE_BRIEF;
 // Tania, Dec 24 2026: the same website-audit method for the agents that inspect sites.
 AGENTS.sebastien.system += UX_AUDIT_KNOWLEDGE;
 AGENTS.sebastien.system += AI_VISIBILITY_FOR_SEBASTIEN; // Tania, Dec 29 2026: five-area AI Visibility lens for web design, Sentinel AI landing page and WSMN ads profiling
+AGENTS.sebastien.system += OUTREACH_INTEL_FOR_SEBASTIEN; // Tania, Dec 30 2026: audit-based cold email drafting (AuditPitch, Humantic, Crystal, Gumloop lessons)
+AGENTS.mariska.system += OUTREACH_INTEL_FOR_MARISKA; // Tania, Dec 30 2026: same lessons, as a pre-call brief for the hot-lead desk
 AGENTS.sentinel.system += UX_AUDIT_KNOWLEDGE;
 AGENTS.dispatch.system += UX_AUDIT_KNOWLEDGE; // Dispatch also runs audits for Tania (Dec 24 2026)
 // Tania, Dec 24 2026: the professional-developer standard (debugging, SaaS, AI software architecture, building) for the two who work on code.

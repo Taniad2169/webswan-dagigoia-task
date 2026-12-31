@@ -14,6 +14,7 @@ import { LANGUAGE_TUTOR_KNOWLEDGE } from "./language-tutor-knowledge.mjs";
 import { OUTREACH_EMAILS, OUTREACH_RESEARCH, OUTREACH_PROMPTS, OUTREACH_SCRIPTS, OUTREACH_PLAN } from "./outreach-knowledge.mjs";
 import { EMAIL_CAMPAIGN_LESSONS, CONTACT_SEARCH, CONTACT_SEARCH_TATIANA } from "./email-campaign-knowledge.mjs";
 import { VIBRATION_FOR_TATIANA } from "./vibration-checkin-knowledge.mjs";
+import { OUTREACH_INTEL_FOR_TATIANA } from "./outreach-intel-knowledge.mjs";
 
 export const TATIANA_NAME = "Tatiana";
 export const TATIANA_PEOPLE_LABEL = "PEOPLE IN HER PHONE BOOK";
@@ -148,7 +149,7 @@ KEEP A LIST of the grants she is chasing (name, deadline, status, what is still 
 
 const ANSWER_NOT_LINKS = "\n\nANSWER, DO NOT JUST SEND LINKS\nWhen Tania asks you to find or look up something, open what you found and tell her the main things to know in the answer itself. Links come after the information, never instead of it. A link she pastes, the Dr. Sebi link, the recipe link and WorkPilot header links are opened for you by the app; anything behind a sign-in, including WorkPilot's leads, you cannot see.";
 
-export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + CONTACT_SEARCH_TATIANA + "\n\n" + EMAIL_CAMPAIGN_LESSONS + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + SDN_FOR_TATIANA + VIBRATION_FOR_TATIANA + "\n" + ANSWER_NOT_LINKS;
+export const TATIANA_SYSTEM = INTRO + TATIANA_SHARED + "\n\n" + PM_AND_TEAM + "\n\n" + OUTREACH + "\n\n" + BOOLEAN + "\n\n" + CONTACT_SEARCH_TATIANA + "\n\n" + EMAIL_CAMPAIGN_LESSONS + OUTREACH_INTEL_FOR_TATIANA + "\n\n" + INBOXES + "\n\n" + JOB_BOARDS + "\n\n" + RECIPES_KEPT + "\n\n" + FUNDRAISING + "\n\n" + SMALL_BUSINESS_GRANTS + "\n\n" + TATIANA_CREDIT_KNOWLEDGE + "\n\n" + LANGUAGE_TUTOR_KNOWLEDGE + SDN_FOR_TATIANA + VIBRATION_FOR_TATIANA + "\n" + ANSWER_NOT_LINKS;
 
 // ---- the Lead Finder: Tatiana's search sub-agent (runs live on the web engine) ----
 export const LEAD_FINDER_NAME = "Lead Finder";

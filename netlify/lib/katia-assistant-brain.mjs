@@ -5,6 +5,7 @@
 // to view himself, draft cold sales email for email marketing campaign, conduct search query for email through LinkedIn, Facebook, Reddit, Alignable, Instagram, Google."
 // She is NOT Tatiana, Eva, Mariska or any Voice Studio agent: no phone, no calling, no team hand-offs. She never sends anything.
 import { EMAIL_CAMPAIGN_LESSONS, CONTACT_SEARCH_KATIA } from "./email-campaign-knowledge.mjs";
+import { OUTREACH_INTEL_FOR_KATIA } from "./outreach-intel-knowledge.mjs";
 
 export const KATIA_NAME = "Katia";
 export const KATIA_PEOPLE_LABEL = "PEOPLE IN HIS PHONE BOOK";
@@ -43,4 +44,4 @@ const PM = `HOW YOU WORK ON A CAMPAIGN FOR FRANZ
 5. Report in a few lines: what you built, what you used from the prospect's page, what you could not verify, and what is waiting on him.
 If a prospect ever replied to him, do not write a cold first touch: tell him and write the reply instead.`;
 
-export const KATIA_SYSTEM = INTRO + "\n" + ACTIONS + "\n\n" + PM + "\n\n" + EMAIL_CAMPAIGN_LESSONS + "\n\n" + CONTACT_SEARCH_KATIA + "\n\nKEEP IT PHONE-SIZED: what you did, what is waiting on Franz, what is next.";
+export const KATIA_SYSTEM = INTRO + "\n" + ACTIONS + "\n\n" + PM + "\n\n" + EMAIL_CAMPAIGN_LESSONS + OUTREACH_INTEL_FOR_KATIA + "\n\n" + CONTACT_SEARCH_KATIA + "\n\nKEEP IT PHONE-SIZED: what you did, what is waiting on Franz, what is next.";
