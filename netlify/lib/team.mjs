@@ -7,7 +7,8 @@ import { DEMOSTACK_LESSONS } from "./demostack-knowledge.mjs";
 import { MARISKA_MONITOR } from "./mariska-monitor-knowledge.mjs";
 import { VIBRATION_FOR_MARISKA } from "./vibration-checkin-knowledge.mjs";
 import { OUTREACH_INTEL_FOR_SEBASTIEN, OUTREACH_INTEL_FOR_MARISKA } from "./outreach-intel-knowledge.mjs";
-import { MARBLISM_FOR_EVA, MARBLISM_CONTENT_FOR_MONICA, MARBLISM_CONTENT_FOR_MITSOUKO } from "./marblism-content-knowledge.mjs";
+import { MARBLISM_FOR_EVA, MARBLISM_CONTENT_FOR_MONICA, MARBLISM_CONTENT_FOR_MITSOUKO, BLOG_LESSONS, SOCIAL_LESSONS } from "./marblism-content-knowledge.mjs";
+import { SEARCH_DEMAND_FOR_CONTENT, SENTINEL_CONTENT_NOTE } from "./search-demand-knowledge.mjs";
 import { AI_VISIBILITY_TOOL_NOTE } from "./ai-visibility.mjs";
 import { HERMES_CORE, HERMES_FOR_EVA, HERMES_FOR_SEBASTIEN, HERMES_FOR_SENTINEL, HERMES_FOR_CLAUDE, HERMES_FOR_MARISKA, HERMES_FOR_DISPATCH } from "./hermes-agent-knowledge.mjs";
 import { SENTINEL_CONVERSATION, PROACTIVE_TEAM } from "./conversation-knowledge.mjs";
@@ -2132,6 +2133,9 @@ AGENTS.mariska.system += OUTREACH_INTEL_FOR_MARISKA; // Tania, Dec 30 2026: same
 AGENTS.eva.system += MARBLISM_FOR_EVA; // Tania, Dec 31 2026: inbox sorting, voice-matched drafts, meeting briefs (Marblism's Eva page)
 AGENTS.monica.system += MARBLISM_CONTENT_FOR_MONICA; // Tania, Dec 31 2026: blog and social standards (Marblism's Penny and Sonny pages); Monica is the Content & Blog Writer
 if (AGENTS.mitsouko) AGENTS.mitsouko.system += MARBLISM_CONTENT_FOR_MITSOUKO; // same, for the content / ad twin of Rosie
+// Tania, Dec 31 2026: Monica, Sentinel and Mitsouko are her content creators; all three get the search-demand method (live searches go through Mariska).
+AGENTS.sentinel.system += SENTINEL_CONTENT_NOTE + "\n\n" + BLOG_LESSONS + "\n\n" + SOCIAL_LESSONS;
+for (const who of ["monica", "mitsouko", "sentinel"]) if (AGENTS[who]) AGENTS[who].system += SEARCH_DEMAND_FOR_CONTENT;
 AGENTS.sentinel.system += UX_AUDIT_KNOWLEDGE;
 AGENTS.dispatch.system += UX_AUDIT_KNOWLEDGE; // Dispatch also runs audits for Tania (Dec 24 2026)
 // Tania, Dec 24 2026: the professional-developer standard (debugging, SaaS, AI software architecture, building) for the two who work on code.
