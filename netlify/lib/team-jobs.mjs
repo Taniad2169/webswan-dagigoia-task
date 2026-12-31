@@ -7,7 +7,9 @@ import { brandedEmailHtml, emailKind } from "./email-layout.mjs";
 import { AGENTS, askAI, brainFor, addMessages, getSettings, teamStore, webSearch, fmtResults, readSite, researchWeb, readPdfText, makerPaused, addBrainNote, queueSebastienAction } from "./team.mjs";
 import { callScript, callMailScript, sanitizeCal } from "./cal.mjs";
 import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs";
-import { coldEmailContext } from "./cold-email.mjs";
+import { coldEmailContext, defaultTellMariska } from "./cold-email.mjs";
+import { defaultCrmStore } from "./cold-crm.mjs";
+import { runColdSequences } from "./cold-sequence.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
 import { mdLinksToHtml, mdLinksToText } from "./compliance-templates.mjs";
@@ -757,10 +759,16 @@ export async function postsReminder() {
 // just an internal job-id string, nothing Tania sees) moved to Sentinel, who is NOT paused -- see his brain in
 // team.mjs. Tatiana's own AGENTS entry stays in code, untouched and dormant, same as Clara's.
 const PAUSED_OFFICE_AGENTS = new Set(["clara"]);
+// Tania, Dec 31 2026: Tatiana's cold-email follow-ups (day 3, day 8). Rides the existing morning run, so there is no new schedule. It only saves
+// Gmail DRAFTS for Tania to send, checks for a reply first, and tells Mariska. See cold-sequence.mjs.
+async function coldSeqDaily() {
+  const r = await runColdSequences({ crmStore: defaultCrmStore, scriptCall, tellMariska: defaultTellMariska });
+  console.log("coldseq_daily:", JSON.stringify(r));
+}
 export function dueJobs(now = new Date()) {
   const wd = now.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Los_Angeles" });
   const day = Number(now.toLocaleDateString("en-US", { day: "numeric", timeZone: "America/Los_Angeles" }));
-  const jobs = ["eva_daily", "posts_reminder"];
+  const jobs = ["eva_daily", "posts_reminder", "coldseq_daily"];
   if (wd === "Mon") jobs.push("eva_monday", "tatiana_weekly", "clara_monday");
   if (day === 25) jobs.push("tatiana_month");
   if (day === 1 || day === 15) jobs.push("tatiana_blogs");
@@ -1010,5 +1018,5 @@ async function evaClean(kind) {
   }
   await addMessages("eva", [{ role: "agent", text: moved ? `🧹 Cleaned **${kind}**: moved **${moved}** emails to Trash (Gmail keeps them 30 days if you need one back). I skipped anything starred, important, from banks or payments, invoices, receipts, contracts, audits and appointments.${samples.length ? " Senders included: " + [...new Set(samples)].join(", ") + "." : ""}` : `✨ Nothing to clean in **${kind}**.` }]);
 }
-export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), rebecca_script: (a) => prepRebeccaScript(a), jonathan_prep: (a) => prepJonathanBrief(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7), lavender_queue: () => lavenderQueue() };
+export const JOBS = { ...REPLY_JOBS, rachel_prep: (a) => prepAndNotify(a), rebecca_script: (a) => prepRebeccaScript(a), jonathan_prep: (a) => prepJonathanBrief(a), relay: (a) => relay(a), huddle: (a) => preCallHuddle(a), jenna_review: () => jennaReview(), eva_clean: (a) => evaClean(a), eva_queue: () => evaQueue(),  eva_daily: evaDaily, eva_monday: evaMonday, clara_monday: claraMonday, tatiana_weekly: tatianaWeekly, tatiana_blogs: tatianaBlogs, tatiana_linkedin: tatianaLinkedin, tatiana_month: (m) => tatianaMonth(m), c360_push: (a) => c360Push(a), tatiana_pics: (a) => tatianaPics(a), posts_reminder: postsReminder, jimmy_make: jimmyMake, c360_videos: c360Videos, buyer_report: buyerReport, sebastien_screen: (a) => sebastienScreenAll(a), hot_leads: (a) => hotLeadsDigest(a ? Number(a) : 7), lavender_queue: () => lavenderQueue(), coldseq_daily: () => coldSeqDaily() };
 export { ptHour };

@@ -42,6 +42,16 @@ test("the WebSwan rules ride with Sebastien, Tatiana and Mariska, and the draft-
 });
 
 test("sizes stay sensible", () => {
-  assert.ok(OUTREACH_INTEL_FOR_SEBASTIEN.length < 6000, "sebastien " + OUTREACH_INTEL_FOR_SEBASTIEN.length);
-  for (const t of [OUTREACH_INTEL_FOR_TATIANA, OUTREACH_INTEL_FOR_MARISKA, OUTREACH_INTEL_FOR_KATIA]) assert.ok(t.length < 5000, "len " + t.length);
+  assert.ok(OUTREACH_INTEL_FOR_SEBASTIEN.length < 6200, "sebastien " + OUTREACH_INTEL_FOR_SEBASTIEN.length);
+  for (const t of [OUTREACH_INTEL_FOR_TATIANA, OUTREACH_INTEL_FOR_MARISKA, OUTREACH_INTEL_FOR_KATIA]) assert.ok(t.length < 7600, "len " + t.length);
+});
+
+test("the Stan-style lead card rides with Tatiana, Sebastien, Katia and the Lead Finder, never invents years in business, and keeps Katia clean", async () => {
+  const { LEAD_CARD } = await import("../outreach-intel-knowledge.mjs");
+  const { LEAD_FINDER_SYSTEM } = await import("../tatiana-assistant-brain.mjs");
+  for (const t of [OUTREACH_INTEL_FOR_TATIANA, OUTREACH_INTEL_FOR_SEBASTIEN, OUTREACH_INTEL_FOR_KATIA, LEAD_FINDER_SYSTEM]) assert.ok(t.includes(LEAD_CARD), "card missing");
+  assert.match(LEAD_CARD, /years in business, only when a page says so/); assert.match(LEAD_CARD, /never guessed from how old the website looks/);
+  assert.match(LEAD_CARD, /only as printed on their own About, Team or Contact page/); assert.match(LEAD_CARD, /NOT FOUND/);
+  assert.ok(!/\b(he|He|his|His|him|himself)\b/.test(LEAD_CARD), "no male pronouns: Tatiana carries it");
+  assert.ok(!/Jonathan|\bEva\b|Tania|WebSwan|complimentary|Sebastien|Mariska|Grace|WSMN/.test(LEAD_CARD), "the card must stay neutral so Katia can carry it");
 });

@@ -8,6 +8,7 @@
 import { brandedEmailHtml, emailKind, stateFromText } from "./email-layout.mjs";
 import { AGENTS, addMessages, teamStore, history } from "./team.mjs";
 import { crmAdd, parseLeadInfo, defaultCrmStore } from "./cold-crm.mjs";
+import { isBlocked } from "./cold-sequence.mjs";
 import { COLD_DAILY_LIMIT, COLD_CAP_SENDERS, COLD_NOTIFY_SENDERS, coldDecide, coldRecord, coldLeft, defaultColdStore, defaultTellMariska } from "./cold-email.mjs";
 
 // Tania, Nov 13: never touch starred/important mail, clients, leads, banks, invoices or appointments.
@@ -174,6 +175,8 @@ export async function runActions(agent, text, ctx) {
           const to = normalizeEmail(parts[1]), subject = clean(parts[2] || "", 200), body = clean(parts.slice(3).join("|"), 30000).trim();
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { done.push("❌ No draft saved: \"" + clean(to, 80) + "\" isn't a valid email address."); continue; }
           if (containsToolArtifact(subject) || containsToolArtifact(body)) { done.push("❌ No draft saved to **" + to + "**: the generated text had leftover internal markup in it (looks like a model artifact, not real content) -- flagged for review instead of going to Gmail."); continue; }
+          // Dec 31 2026: an address that asked to stop (unsubscribe) or bounced is never drafted to again, by anyone in the cold-email pipeline.
+          if (COLD_CAP_SENDERS.includes(ctx && ctx.from) || COLD_NOTIFY_SENDERS.includes(ctx && ctx.from)) { try { if (await isBlocked(to, (ctx && ctx.blockStore) || undefined)) { done.push("🛑 No draft saved to **" + to + "**: that address asked to stop or bounced, so it stays blocked."); continue; } } catch (e) { /* the check failing never stops Tania's own drafts */ } }
           const html = body.split(/\n{2,}/).map((p) => "<p>" + p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>").join("");
           // Tania, Dec 21 2026: cold-email drafts from Tatiana or Dispatch (handed to Eva with an ASK) are limited to 10 a day and never twice
           // to the same address in a day; and Mariska is told automatically when Eva saves one of theirs (or Kobe's). Drafts Tania asks Eva for herself are not limited.

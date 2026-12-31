@@ -50,12 +50,13 @@ export function formatInbox(label, r, max = 18) {
 
 // ---- the action lines in her answers ----
 const clip = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ").trim().slice(0, n);
-export const MAX_REPORTS = 2, MAX_TASKS = 6, MAX_ASKS = 4;
+export const MAX_REPORTS = 2, MAX_TASKS = 6, MAX_ASKS = 4, MAX_SEQ = 4;
 
-// Pulls ((ASK: ..)), ((FIND: ..)), ((REPORT: ..)), ((NOTIFY: ..)) and ((TASK: ..)) out of an answer, so they are never shown to Tania as text.
+// Pulls ((ASK: ..)), ((FIND: ..)), ((REPORT: ..)), ((NOTIFY: ..)), ((TASK: ..)) and ((SEQUENCE: ..)) out of an answer, so they are never shown to Tania as text.
 export function parseActions(answer) {
-  const acts = { ask: [], find: [], report: [], notify: [], task: [] };
+  const acts = { ask: [], find: [], report: [], notify: [], task: [], seq: [] };
   const text = String(answer || "")
+    .replace(/\(\(\s*SEQUENCE:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.seq.push(p); return ""; })
     .replace(/\(\(\s*ASK:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.ask.push(p); return ""; })
     .replace(/\(\(\s*FIND:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.find.push(p); return ""; })
     .replace(/\(\(\s*REPORT:\s*([\s\S]*?)\s*\)\)/gi, (m, p) => { acts.report.push(p); return ""; })

@@ -14,7 +14,7 @@ import { LANGUAGE_TUTOR_KNOWLEDGE } from "./language-tutor-knowledge.mjs";
 import { OUTREACH_EMAILS, OUTREACH_RESEARCH, OUTREACH_PROMPTS, OUTREACH_SCRIPTS, OUTREACH_PLAN } from "./outreach-knowledge.mjs";
 import { EMAIL_CAMPAIGN_LESSONS, CONTACT_SEARCH, CONTACT_SEARCH_TATIANA } from "./email-campaign-knowledge.mjs";
 import { VIBRATION_FOR_TATIANA } from "./vibration-checkin-knowledge.mjs";
-import { OUTREACH_INTEL_FOR_TATIANA } from "./outreach-intel-knowledge.mjs";
+import { OUTREACH_INTEL_FOR_TATIANA, LEAD_CARD } from "./outreach-intel-knowledge.mjs";
 
 export const TATIANA_NAME = "Tatiana";
 export const TATIANA_PEOPLE_LABEL = "PEOPLE IN HER PHONE BOOK";
@@ -163,4 +163,5 @@ HOW YOU WORK
 1. Turn the brief into two or three boolean strings (and say them), run them live, and read the actual pages: the practice's own Contact, About and Team pages first. If a string returns little, loosen it one filter at a time and run it again. Stop when you have the number asked for or you have tried five strings.
 2. Start your answer with one line: how many strings you ran, how many pages you read, how many leads you found, how many have a confirmed email. Then the numbered lead lines, exactly in the format above. Then the strings you ran, so Tania can reuse them, and one line on what you could not find.
 3. Only what you read on a page goes in a lead, with its link. No guessed emails, no invented names. NOT FOUND is a good answer.
+4. ${LEAD_CARD}
 Today's date is given at the end of these instructions.`;

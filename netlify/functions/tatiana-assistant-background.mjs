@@ -9,11 +9,12 @@ import { coldEmailContext, defaultTellMariska } from "../lib/cold-email.mjs";
 import { scheduleMariskaNote, deliverySlot, ptToUtc } from "../lib/agent-actions.mjs";
 import { TATIANA_SYSTEM, LEAD_FINDER_SYSTEM, TATIANA_PEOPLE_LABEL } from "../lib/tatiana-assistant-brain.mjs";
 import {
-  STORE_NAME, WORKSPACE, tasksKey, parseActions, parseAsk, parseNotify, cleanReport, cleanFind, cleanTasks, addTask, openTasksLine, pickTatianaBrain, MAX_REPORTS, MAX_TASKS, MAX_ASKS,
+  STORE_NAME, WORKSPACE, tasksKey, parseActions, parseAsk, parseNotify, cleanReport, cleanFind, cleanTasks, addTask, openTasksLine, pickTatianaBrain, MAX_REPORTS, MAX_TASKS, MAX_ASKS, MAX_SEQ,
   turnPrefix, turnKey, metaKey, markerKey, attachKey, hasAttachments, contactsKey, cleanContacts, isTurnId, isChatId, buildMessages, clipAnswer, LIMITS, INBOX_ASK, formatInbox, jobLinks, isJobSearch,
 } from "../lib/tatiana-assistant-core.mjs";
 import { pickBrain, isStockAsk, NO_LIVE_STOCK } from "../lib/alek-assistant-core.mjs";
 import { openLinksContext } from "../lib/tatiana-links.mjs";
+import { parseSequence, addSequence, defaultSeqStore, defaultBlockStore } from "../lib/cold-sequence.mjs";
 
 const store = () => getStore({ name: STORE_NAME, consistency: "strong" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -143,6 +144,21 @@ export default async (req) => {
       } catch (e) { notes.push("❌ I could not reach Eva (" + String(e.message || e).slice(0, 100) + ")."); }
     }
     if (acts.ask.length > MAX_ASKS) notes.push("⏸ I handed Eva the first " + MAX_ASKS + ". Ask me to continue for the rest.");
+    // 3b. the follow-up plan (day 3 and day 8). Saved only; the morning job drafts each follow-up on its day, once Tania has sent email 1.
+    if (acts.seq.length) {
+      try {
+        let map = await defaultSeqStore.get(); const blocked = await defaultBlockStore.get(); let saved = 0;
+        for (const raw of acts.seq.slice(0, MAX_SEQ)) {
+          const p = parseSequence(raw);
+          if (!p.ok) { notes.push("⚠️ " + p.why); continue; }
+          const r = addSequence(map, p.entry, blocked);
+          if (!r.ok) { notes.push("⚠️ " + r.why); continue; }
+          map = r.map; saved++; notes.push("🗓 Follow-ups saved for **" + p.entry.to + "**: after you send email 1, I save follow-up 1 in your Gmail Drafts on day 3 and follow-up 2 on day 8. I check for a reply first, and I tell Mariska when all 3 are done.");
+        }
+        if (saved) await defaultSeqStore.set(map);
+        if (acts.seq.length > MAX_SEQ) notes.push("⏸ I saved the first " + MAX_SEQ + " follow-up plans. Ask me to continue for the rest.");
+      } catch (e) { notes.push("❌ I could not save the follow-up plans (" + String(e.message || e).slice(0, 80) + "). Nothing was scheduled."); }
+    }
     // 4. Mariska: a report on finished work (her standing rule), and a timed note only when Tania's own words named Mariska
     for (const raw of acts.report.slice(0, MAX_REPORTS)) {
       const text = cleanReport(raw); if (!text) continue;
