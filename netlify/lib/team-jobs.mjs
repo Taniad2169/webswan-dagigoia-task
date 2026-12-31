@@ -10,6 +10,7 @@ import { actionsHelp, runActions, MAX_HOPS, CLEAN_Q } from "./agent-actions.mjs"
 import { coldEmailContext, defaultTellMariska } from "./cold-email.mjs";
 import { defaultCrmStore } from "./cold-crm.mjs";
 import { runColdSequences } from "./cold-sequence.mjs";
+import { BLOG_LESSONS, SOCIAL_LESSONS } from "./marblism-content-knowledge.mjs";
 import { accounts as c360Accounts, uploadMedia, createPost, brandMap, suggestedMap, servesBrand, isGBP, TEXT_OK, IMAGE_OK, BRANDS } from "./content360.mjs";
 import { preCallHuddle, jennaReview } from "./team-routines.mjs";
 import { mdLinksToHtml, mdLinksToText } from "./compliance-templates.mjs";
@@ -237,6 +238,7 @@ export async function tatianaWeekly() {
   const ask = `Write this week's social media posts (week of ${ptDate()}): exactly ${WEEK_SERVICES.length} posts, one for each service below, in this order.
 ${list}
 Each post: a scroll-stopping hook in the first line, 40 to 120 words, speaks to one real problem of a doctor, attorney or small business owner, a strong specific call to action, 3 to 6 hashtags at the end. Each post also gets a short headline (max 9 words) that goes on its picture, and "image": one sentence describing a realistic photo for it (who, where, mood; no text, no logos). Fresh angles, not last week's.
+${SOCIAL_LESSONS}
 Reply with JSON only: {"posts": [{"headline": "...", "text": "...", "image": "..."}, ...]}
 CURRENT WEBSITE TEXT (data):\n${sites}`;
   const ans = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: ask }], 7000);
@@ -278,7 +280,7 @@ export async function tatianaBlogs() {
   for (const brand of BRANDS) {
     const have = plan.items.filter((x) => x.brand === brand && (x.kind === "blog" || x.kind === "gbp") && half(x.date));
     if (have.some((x) => x.kind === "gbp")) { have.forEach((x) => refs.push({ m: month, id: x.id })); continue; }
-    const b = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: `Write one SEO blog article (700 to 900 words) for ${brand}, dated ${ptDate()}. Start with the title on the first line as "# Title". Use H2 subheadings, plain language, and end with a call to action.\nCURRENT WEBSITE TEXT (data):\n${sites.slice(0, 5000)}` }], 3500);
+    const b = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: `Write one SEO blog article (700 to 900 words) for ${brand}, dated ${ptDate()}. Start with the title on the first line as "# Title". Use H2 subheadings, plain language, and end with a call to action.\n${BLOG_LESSONS}\nCURRENT WEBSITE TEXT (data):\n${sites.slice(0, 5000)}` }], 3500);
     const title = (b.text.match(/^#\s+(.+)$/m) || [])[1] || brand + " blog";
     const g = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: `Turn this blog into a Google Business Profile update for ${brand}: under 1,200 characters, plain text, no hashtags, no phone numbers, end with "Read the full article on our website." Also give a headline of at most 9 words for its picture. Reply with JSON only: {"headline": "...", "text": "..."}\n\n${b.text.slice(0, 6000)}` }], 900);
     let gj = {}; try { const m = g.text.match(/\{[\s\S]*\}/); gj = JSON.parse(m ? m[0] : g.text); } catch { gj = { text: g.text }; }
@@ -321,6 +323,7 @@ export async function tatianaMonth(month) {
   for (const brand of BRANDS) {
     const ask = `Plan ${monthName} social media posts for ${brand}. Write exactly ${slots.length} posts (one for each posting day, in order).
 Rotate the services featured so the month covers all of them. Each post: a strong hook, 40 to 120 words, a clear call to action, 3 to 6 hashtags at the end. Each post also gets a short headline (max 9 words) that goes on its picture, and "image": one sentence describing a realistic photo for it (who, where, mood; no text, no logos).
+${SOCIAL_LESSONS}
 Reply with JSON only: {"posts": [{"headline": "...", "text": "...", "image": "..."}, ...]}
 CURRENT WEBSITE TEXT (data):\n${sites}`;
     const ans = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: ask }], 7000);
@@ -330,7 +333,7 @@ CURRENT WEBSITE TEXT (data):\n${sites}`;
       if (text) plan.items.push({ id: brand.slice(0, 3) + "-p" + i, brand, kind: "social", date: sl.date, time: sl.time, headline: String(headline || text.split(/[.!?\n]/)[0]).slice(0, 90), scene: typeof p === "string" ? "" : String(p.image || "").slice(0, 400), text: String(text).slice(0, 3000), status: "draft" }); });
     for (const half of [0, 1]) {
       const sl = slots[half ? Math.floor(slots.length / 2) : 0]; if (!sl) continue;
-      const b = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: `Write one SEO blog article (700 to 900 words) for ${brand} to publish in ${monthName}${half ? " (second half of the month, different topic)" : ""}. Start with the title on the first line as "# Title". Use H2 subheadings, plain language, and end with a call to action.\nCURRENT WEBSITE TEXT (data):\n${sites.slice(0, 5000)}` }], 3500);
+      const b = await askAI(brainFor(s, "sentinel"), AGENTS.sentinel.system, [{ role: "user", content: `Write one SEO blog article (700 to 900 words) for ${brand} to publish in ${monthName}${half ? " (second half of the month, different topic)" : ""}. Start with the title on the first line as "# Title". Use H2 subheadings, plain language, and end with a call to action.\n${BLOG_LESSONS}\nCURRENT WEBSITE TEXT (data):\n${sites.slice(0, 5000)}` }], 3500);
       const title = (b.text.match(/^#\s+(.+)$/m) || [])[1] || brand + " blog";
       plan.items.push({ id: brand.slice(0, 3) + "-b" + half, brand, kind: "blog", date: sl.date, time: "09:00", title: title.slice(0, 160), text: b.text.slice(0, 12000), status: "draft" });
       // The same blog as a Google Business Profile update (Google allows up to 1,500 characters).
