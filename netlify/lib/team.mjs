@@ -1450,11 +1450,16 @@ export async function askAI(provider, system, messages, maxTokens = 3000, timeou
   // Tania, Nov 19: "claude-only" means strict single-provider mode -- used for Sentinel. No fallback to any
   // other model: if Claude errors or is down, the real error is thrown and surfaces as "I couldn't answer
   // just now" in chat, rather than quietly answering on ChatGPT/Gemini/DeepSeek/Grok.
-  const strict = provider === "claude-only";
-  const want = strict ? "claude" : provider;
+  // Tania, Dec 30 2026: Katia (Franz's assistant) runs on DeepSeek only and must never quietly fall back to Claude, so "deepseek-only" is the same strict mode.
+  const strict = provider === "claude-only" || provider === "deepseek-only";
+  const want = strict ? provider.replace(/-only$/, "") : provider;
   const first = pickProvider(want);
   if (!first) return askOne(want, system, messages, maxTokens);
   const ready = providerReady();
+  // A strict brain that is not connected must stop, never hand the question to a different (and more expensive) model.
+  if (strict && first !== want) throw new Error((PROVIDERS[want] && PROVIDERS[want].label || want) + " is not connected yet. Add " + (PROVIDERS[want] && PROVIDERS[want].env || "its key") + " in Netlify.");
+  // Katia can run a cheaper DeepSeek model than the rest of the office: KATIA_DEEPSEEK_MODEL (for example the Flash model). Unset means the office-wide DEEPSEEK_MODEL.
+  const modelOverride = provider === "deepseek-only" ? String(process.env.KATIA_DEEPSEEK_MODEL || "") : "";
   // Perplexity deliberately left out of this silent-fallback list (Tania, Nov 20): it answers in a
   // citation-heavy, web-search style, not a normal conversational reply, so it should only ever run when an
   // agent is explicitly set to it -- never substituted in quietly if that agent's real brain is down.
@@ -1469,7 +1474,7 @@ export async function askAI(provider, system, messages, maxTokens = 3000, timeou
   // handing the caller nothing.
   for (const p of order) {
     try {
-      const out = await askOne(p, system, messages, maxTokens, timeoutMs);
+      const out = await askOne(p, system, messages, maxTokens, timeoutMs, modelOverride);
       if (!out || !String(out.text || "").trim()) { console.log("AI brain returned no text, trying the next one:", p); lastErr = new Error((PROVIDERS[p] && PROVIDERS[p].label) + " returned an empty response"); continue; }
       return out;
     }
@@ -1477,7 +1482,7 @@ export async function askAI(provider, system, messages, maxTokens = 3000, timeou
   }
   throw lastErr || new Error("No AI brain answered.");
 }
-async function askOne(provider, system, messages, maxTokens = 3000, timeoutMs = 0) {
+async function askOne(provider, system, messages, maxTokens = 3000, timeoutMs = 0, modelOverride = "") {
   const p = pickProvider(provider);
   if (!p) throw new Error("No AI is connected yet. Add DEEPSEEK_API_KEY (or OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, XAI_API_KEY, PERPLEXITY_API_KEY) in Netlify.");
   const key = process.env[PROVIDERS[p].env];
@@ -1498,7 +1503,7 @@ async function askOne(provider, system, messages, maxTokens = 3000, timeoutMs = 
   }
   if (p === "deepseek" || p === "chatgpt") {
     const url = p === "deepseek" ? "https://api.deepseek.com/chat/completions" : "https://api.openai.com/v1/chat/completions";
-    const model = p === "deepseek" ? (process.env.DEEPSEEK_MODEL || "deepseek-chat") : (process.env.OPENAI_MODEL || "gpt-4.1");
+    const model = p === "deepseek" ? (modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-chat") : (process.env.OPENAI_MODEL || "gpt-4.1");
     r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" }, ...(timeoutMs && p === "deepseek" ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "system", content: system }, ...messages] }) });
     j = await r.json().catch(() => ({}));

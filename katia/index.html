@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3a2e">
+<meta name="robots" content="noindex, nofollow">
+<title>Katia | Franz Lambert II, Express Capital Associates</title>
+<style>
+  :root { --g: #0b3a2e; --g2: #14624d; --gold: #e3b341; --ink: #17212b; --muted: #637083; --line: #e3e9ef; --bg: #f4f7f6; --me: #dff3ea; --bot: #fff; --red: #c62828; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  button, input, textarea, select { font: inherit; }
+  header { background: var(--g); color: #fff; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+  header img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); background: #fff; }
+  header .t { flex: 1; min-width: 0; } header h1 { margin: 0; font-size: 18px; line-height: 1.1; } header small { color: #bfe3d6; font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header button { background: transparent; border: 1px solid #ffffff55; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  nav { display: flex; background: #fff; border-bottom: 1px solid var(--line); }
+  nav button { flex: 1; border: 0; background: none; padding: 11px 2px; font-size: 13px; white-space: nowrap; color: var(--muted); border-bottom: 3px solid transparent; position: relative; }
+  nav button.on { color: var(--g); font-weight: 700; border-bottom-color: var(--gold); }
+  nav .dot { position: absolute; top: 7px; right: 14%; width: 9px; height: 9px; border-radius: 50%; background: #2ecc71; display: none; } nav .dot.show { display: block; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  section { display: none; flex: 1; min-height: 0; flex-direction: column; } section.on { display: flex; }
+  .scroll { flex: 1; overflow-y: auto; padding: 12px 12px 18px; -webkit-overflow-scrolling: touch; }
+  .msg { max-width: 92%; margin: 8px 0; padding: 10px 12px; border-radius: 14px; word-wrap: break-word; overflow-wrap: anywhere; }
+  .msg.me { background: var(--me); margin-left: auto; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+  .msg.bot { background: var(--bot); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg p { margin: 0 0 8px; } .msg p:last-child { margin: 0; } .msg ul { margin: 4px 0 8px; padding-left: 20px; } .msg h4 { margin: 8px 0 4px; font-size: 15px; }
+  .msg a { color: var(--g2); word-break: break-all; } .msg pre { margin: 6px 0; white-space: pre-wrap; font: 13px/1.4 ui-monospace, Menlo, monospace; background: #f1f5f4; padding: 8px; border-radius: 8px; overflow-x: auto; }
+  .card { background: #fbfdfc; border: 1px solid #cfe3da; border-radius: 12px; margin: 8px 0; overflow: hidden; }
+  .card .h { background: #e6f2ed; padding: 6px 10px; font-size: 12.5px; color: var(--g); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .card .b { padding: 10px; white-space: pre-wrap; font-size: 15px; } .card .a { display: flex; gap: 8px; padding: 0 10px 10px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--g2); background: #fff; color: var(--g2); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
+  .btn.pri { background: var(--g2); color: #fff; } .btn.red { color: var(--red); border-color: #e8b4b4; } .btn:disabled { opacity: .5; }
+  .typing { color: var(--muted); font-style: italic; }
+  .bar { display: flex; gap: 8px; padding: 8px 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); align-items: flex-end; }
+  .bar textarea { flex: 1; resize: none; max-height: 120px; border: 1px solid var(--line); border-radius: 18px; padding: 9px 13px; font-size: 16px; }
+  .bar .btn.pri { border-radius: 18px; padding: 10px 16px; }
+  .tools { display: flex; gap: 8px; padding: 8px 12px 0; flex-wrap: wrap; } .tools select { flex: 1; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; }
+  .chips { display: flex; gap: 6px; padding: 6px 12px 0; overflow-x: auto; white-space: nowrap; } .chip { border: 1px solid #cfe3da; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13.5px; color: var(--g); flex: none; }
+  .row { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; display: flex; gap: 10px; align-items: flex-start; }
+  .row .x { flex: 1; min-width: 0; overflow-wrap: anywhere; } .row small { color: var(--muted); display: block; } .row.done .tt { text-decoration: line-through; color: var(--muted); }
+  .row a { color: var(--g2); } .row input[type=checkbox] { width: 22px; height: 22px; margin-top: 2px; }
+  .add { display: flex; gap: 8px; margin: 0 0 8px; } .add input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
+  h3 { margin: 14px 0 6px; font-size: 15px; color: var(--g); } .note { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 8px 0; }
+  .ok { background: #e8f7ee; border-color: #a9dcbd; } textarea.code { width: 100%; height: 140px; font: 12px/1.35 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  ol.steps { padding-left: 20px; } ol.steps li { margin: 8px 0; }
+  .login { margin: auto; text-align: center; padding: 28px; max-width: 360px; } .login img { width: 120px; height: 120px; border-radius: 50%; border: 3px solid var(--gold); object-fit: cover; }
+  .empty { color: var(--muted); text-align: center; padding: 28px 12px; } .day { font-weight: 700; color: var(--g); margin: 14px 0 4px; }
+  .err { color: var(--red); font-size: 14px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <img src="katia.jpg" alt="Katia">
+  <div class="t"><h1>Katia</h1><small>Franz Lambert II &middot; Express Capital Associates</small></div>
+  <button id="out" hidden>Sign out</button>
+</header>
+<div id="gate" class="login">
+  <img src="katia.jpg" alt="Katia">
+  <h2 style="margin:12px 0 4px">Bonjour, Franz. Hola. Hello.</h2>
+  <p style="color:var(--muted);margin:0 0 16px">I am Katia, your assistant. Sign in with your Google account to start.</p>
+  <button class="btn pri" id="signin" style="width:100%;padding:13px">Sign in with Google</button>
+  <p class="err" id="gateErr"></p>
+</div>
+<nav id="nav" hidden>
+  <button data-t="chat" class="on">Chat<span class="dot" id="dot"></span></button>
+  <button data-t="tasks">Live tasks</button>
+  <button data-t="book">Phone book</button>
+  <button data-t="cal">Calendar</button>
+  <button data-t="setup">Setup</button>
+</nav>
+<main id="app" hidden>
+  <section id="s-chat" class="on">
+    <div class="tools"><select id="chatSel" aria-label="Chats"></select><button class="btn" id="newChat">New chat</button></div>
+    <div class="chips" id="chips"></div>
+    <div class="scroll" id="log"></div>
+    <div class="bar"><textarea id="box" rows="1" placeholder="Ask Katia..."></textarea><button class="btn pri" id="send">Send</button></div>
+  </section>
+  <section id="s-tasks"><div class="scroll"><div class="add"><input id="taskIn" placeholder="Add a task..." maxlength="160"><button class="btn pri" id="taskAdd">Add</button></div><div id="taskList"></div></div></section>
+  <section id="s-book"><div class="scroll">
+    <div class="add"><input id="bookQ" placeholder="Search names, businesses, emails..."></div>
+    <h3>Leads Katia found</h3><div id="leadList"></div>
+    <h3>People</h3><div class="add"><input id="pName" placeholder="Name" maxlength="40"><input id="pPhone" placeholder="Phone" inputmode="tel" maxlength="20"><button class="btn pri" id="pAdd">Add</button></div><div id="peopleList"></div>
+  </div></section>
+  <section id="s-cal"><div class="scroll"><div id="calBody" class="empty">Loading your calendar...</div></div></section>
+  <section id="s-setup"><div class="scroll">
+    <div id="setupState" class="note">Checking your Google connection...</div>
+    <h3>Connect your Google (3 steps, once)</h3>
+    <p style="margin:0 0 6px;color:var(--muted);font-size:14px">This lets Katia read your inbox and calendar and SAVE email drafts in your own Gmail. The script cannot send, delete or move anything. Katia never sends: you read each draft and press send yourself.</p>
+    <ol class="steps">
+      <li>Open <a href="https://script.google.com/home/start" target="_blank" rel="noopener">script.google.com</a> signed in as <b>franzlambert2@gmail.com</b>, tap <b>New project</b>, delete what is there, and paste this script:
+        <textarea class="code" id="script" readonly></textarea><button class="btn" id="copyScript" style="margin-top:6px">Copy the script</button></li>
+      <li>Tap <b>Deploy &gt; New deployment &gt; Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, tap <b>Deploy</b>, and approve the Gmail and Calendar permissions Google shows you.</li>
+      <li>Copy the <b>Web app URL</b> (it ends in /exec) and paste it here:
+        <div class="add" style="margin-top:6px"><input id="bridgeUrl" placeholder="https://script.google.com/macros/s/.../exec"><button class="btn pri" id="bridgeSave">Connect</button></div><div class="err" id="bridgeErr"></div></li>
+    </ol>
+  </div></section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+const app = initializeApp({ apiKey: "AIzaSyBxuPZnF8rSZPkmoeqNR_9PQtFUJNKU3JM", authDomain: "webswan-gigoia-task.firebaseapp.com", projectId: "webswan-gigoia-task", appId: "1:970866236717:web:63ddb5c2557d083b8bc7a4" });
+const auth = getAuth(app);
+const API = "https://webswan-billing.netlify.app/.netlify/functions/katia-assistant";
+const KATIA = "franzlambert2@gmail.com";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => (/^https?:\/\/[^\s<>"']+$/i.test(String(u || "")) ? u : "");
+async function api(action, body = {}) {
+  const u = auth.currentUser; if (!u) throw new Error("Please sign in.");
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (await u.getIdToken()) }, body: JSON.stringify({ action, ...body }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || ("Error " + r.status)); return d;
+}
+
+// ---- a small, safe markdown (everything is escaped first) ----
+function inline(t) {
+  const keep = []; const tok = (h) => "\u0001" + (keep.push(h) - 1) + "\u0002";
+  t = String(t).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, a, u) => tok('<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(a) + "</a>"));
+  t = t.replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, (m, p, u) => p + tok('<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + "</a>"));
+  t = esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  return t.replace(/\u0001(\d+)\u0002/g, (m, i) => keep[+i]);
+}
+function blocks(text) {
+  const out = []; let list = false, para = [];
+  const flush = () => { if (para.length) { out.push("<p>" + para.join("<br>") + "</p>"); para = []; } };
+  const close = () => { if (list) { out.push("</ul>"); list = false; } };
+  for (const line of String(text).split("\n")) {
+    const l = line.trimEnd();
+    if (!l.trim()) { flush(); close(); continue; }
+    const li = l.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
+    if (li) { flush(); if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + inline(li[1]) + "</li>"); continue; }
+    const h = l.match(/^#{1,4}\s+(.*)$/); if (h) { flush(); close(); out.push("<h4>" + inline(h[1]) + "</h4>"); continue; }
+    if (/^\s*\|/.test(l)) { flush(); close(); out.push("<pre>" + esc(l) + "</pre>"); continue; }
+    close(); para.push(inline(l));
+  }
+  flush(); close(); return out.join("");
+}
+let cardSeq = 0; const cards = {};
+function render(answer) {
+  let t = String(answer || ""); const parts = [];
+  t = t.replace(/===DRAFT (email|text|letter)===\n?([\s\S]*?)\n?===END===/gi, (m, kind, body) => { const id = "c" + (++cardSeq); cards[id] = { kind: kind.toLowerCase(), body: body.trim() }; parts.push(id); return "\n\u0003" + id + "\u0003\n"; });
+  t = t.replace(/===DOCUMENT title:\s*([^=\n]*)===\n?([\s\S]*?)\n?===END===/gi, (m, title, body) => { const id = "c" + (++cardSeq); cards[id] = { kind: "doc", title: title.trim() || "Document", body: body.trim() }; parts.push(id); return "\n\u0003" + id + "\u0003\n"; });
+  return t.split(/\n?\u0003(c\d+)\u0003\n?/).map((seg, i) => i % 2 ? cardHtml(seg) : blocks(seg)).join("");
+}
+function cardHtml(id) {
+  const c = cards[id]; if (!c) return "";
+  const label = c.kind === "doc" ? "Document: " + esc(c.title) : c.kind === "text" ? "Text message" : c.kind === "letter" ? "Letter" : "Email draft";
+  const acts = c.kind === "doc" ? '<button class="btn pri" data-pdf="' + id + '">Save as PDF</button><button class="btn" data-copy="' + id + '">Copy</button>'
+    : c.kind === "text" ? '<button class="btn pri" data-sms="' + id + '">Open in Messages</button><button class="btn" data-copy="' + id + '">Copy</button>'
+    : '<button class="btn pri" data-gmail="' + id + '">Open in Gmail</button><button class="btn" data-copy="' + id + '">Copy</button>';
+  return '<div class="card"><div class="h">' + label + '</div><div class="b">' + esc(c.body) + '</div><div class="a">' + acts + "</div></div>";
+}
+function printDoc(c) {
+  const w = window.open("", "_blank"); if (!w) { alert("Please allow pop-ups to save the PDF."); return; }
+  w.document.write("<!doctype html><title>" + esc(c.title) + "</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 18px;color:#17212b}h1{font-size:22px;color:#0b3a2e}pre{white-space:pre-wrap;font:inherit}footer{margin-top:24px;color:#637083;font-size:12px}</style><h1>" + esc(c.title) + "</h1><pre>" + esc(c.body) + "</pre><footer>Prepared with Katia for Franz Lambert II, Express Capital Associates</footer>");
+  w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch {} }, 400);
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-copy],button[data-gmail],button[data-sms],button[data-pdf]"); if (!b) return;
+  const id = b.dataset.copy || b.dataset.gmail || b.dataset.sms || b.dataset.pdf, c = cards[id]; if (!c) return;
+  if (b.dataset.pdf) return printDoc(c);
+  if (b.dataset.sms) return void (location.href = "sms:?&body=" + encodeURIComponent(c.body));
+  if (b.dataset.gmail) { const m = c.body.match(/^Subject:\s*(.*)\n+([\s\S]*)$/i); window.open("https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(m ? m[1] : "") + "&body=" + encodeURIComponent(m ? m[2] : c.body), "_blank"); return; }
+  try { await navigator.clipboard.writeText(c.body); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1500); } catch { b.textContent = "Press and hold to copy"; }
+});
+
+// ---- sign in ----
+$("signin").onclick = async () => { $("gateErr").textContent = ""; try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { try { await signInWithRedirect(auth, new GoogleAuthProvider()); } catch { $("gateErr").textContent = "Sign-in did not finish. Please try again."; } } };
+$("out").onclick = () => signOut(auth);
+getRedirectResult(auth).catch(() => {});
+onAuthStateChanged(auth, (u) => {
+  const ok = u && String(u.email || "").toLowerCase() === KATIA;
+  $("gate").hidden = !!ok; $("nav").hidden = !ok; $("app").hidden = !ok; $("out").hidden = !u;
+  if (u && !ok) { $("gateErr").textContent = "This assistant is private to Franz. You are signed in as " + (u.email || "another account") + "."; return; }
+  if (ok) start();
+});
+
+// ---- tabs ----
+document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => show(b.dataset.t)));
+function show(t) {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.t === t));
+  document.querySelectorAll("main > section").forEach((x) => x.classList.toggle("on", x.id === "s-" + t));
+  if (t === "tasks") loadTasks(); if (t === "book") loadBook(); if (t === "cal") loadCal(); if (t === "setup") loadSetup();
+}
+
+// ---- chat ----
+let chat = "", chats = [], busy = false, timer = 0, started = false;
+const CHIPS = ["Check my email", "What is on my calendar?", "Write a cold email", "Find owners to email", "Escribe un correo", "\u00c9cris un e-mail"];
+async function start() {
+  if (started) return; started = true;
+  $("chips").innerHTML = CHIPS.map((c) => '<button class="chip">' + esc(c) + "</button>").join("");
+  $("chips").onclick = (e) => { const c = e.target.closest(".chip"); if (c) { $("box").value = c.textContent; $("box").focus(); } };
+  await loadChats(); setInterval(poll, 15000);
+}
+async function loadChats() {
+  const d = await api("chats").catch(() => ({ chats: [] })); chats = d.chats || [];
+  $("chatSel").innerHTML = '<option value="">New chat</option>' + chats.map((c) => '<option value="' + esc(c.id) + '">' + esc(c.title || "Chat") + (c.unseen ? " \u2022" : "") + "</option>").join("");
+  $("dot").classList.toggle("show", (d.unseen || 0) > 0);
+  if (!chat && chats[0]) { chat = chats[0].id; }
+  $("chatSel").value = chat; await loadLog();
+}
+async function loadLog() {
+  const log = $("log"); if (!chat) { log.innerHTML = '<div class="empty">Ask me anything, Franz. I speak French, English and Spanish.</div>'; return; }
+  const d = await api("list", { chat }).catch(() => null); if (!d) return;
+  log.innerHTML = d.turns.map((t) => '<div class="msg me">' + esc(t.ask) + "</div>" + (t.status === "pending" ? '<div class="msg bot typing">Katia is working on it...</div>' : '<div class="msg bot">' + render(t.answer) + "</div>")).join("");
+  log.scrollTop = log.scrollHeight; $("dot").classList.remove("show");
+  if (d.unseen) api("seen", { chat }).catch(() => {});
+  clearTimeout(timer); if (d.pending) timer = setTimeout(loadLog, 3500);
+}
+async function poll() { const d = await api("status").catch(() => null); if (!d) return; const onChat = document.querySelector("nav button.on").dataset.t === "chat"; if (d.unseen && onChat) loadChats(); else $("dot").classList.toggle("show", d.unseen > 0 && !onChat); }
+$("chatSel").onchange = () => { chat = $("chatSel").value; loadLog(); };
+$("newChat").onclick = () => { chat = ""; $("chatSel").value = ""; loadLog(); $("box").focus(); };
+$("box").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; });
+async function send() {
+  const text = $("box").value.trim(); if (!text || busy) return; busy = true; $("send").disabled = true;
+  try { const d = await api("send", { text, chat }); chat = d.chat; $("box").value = ""; $("box").style.height = "auto"; await loadChats(); }
+  catch (e) { alert(e.message); } finally { busy = false; $("send").disabled = false; }
+}
+$("send").onclick = send;
+$("box").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !/Mobi|Android|iPhone/i.test(navigator.userAgent)) { e.preventDefault(); send(); } });
+
+// ---- live tasks ----
+let tasks = [];
+async function saveTasks() { const d = await api("tasks_set", { tasks }).catch(() => null); if (d) tasks = d.tasks; drawTasks(); }
+async function loadTasks() { const d = await api("tasks_get").catch(() => null); if (d) tasks = d.tasks; drawTasks(); }
+function drawTasks() {
+  const open = tasks.filter((t) => !t.done), done = tasks.filter((t) => t.done);
+  $("taskList").innerHTML = !tasks.length ? '<div class="empty">No tasks yet. Ask Katia to remember something, or add one above.</div>'
+    : [...open, ...done].map((t) => '<div class="row' + (t.done ? " done" : "") + '"><input type="checkbox" data-tid="' + esc(t.id) + '"' + (t.done ? " checked" : "") + '><div class="x"><span class="tt">' + esc(t.title) + "</span>" + (t.due ? "<small>Due " + esc(t.due) + "</small>" : "") + '</div><button class="btn red" data-tdel="' + esc(t.id) + '">Delete</button></div>').join("");
+}
+$("taskAdd").onclick = () => { const v = $("taskIn").value.trim(); if (!v) return; tasks = [...tasks, { title: v, done: false }]; $("taskIn").value = ""; saveTasks(); };
+$("taskIn").addEventListener("keydown", (e) => { if (e.key === "Enter") $("taskAdd").click(); });
+$("taskList").addEventListener("click", (e) => {
+  const c = e.target.closest("input[data-tid]"), d = e.target.closest("button[data-tdel]");
+  if (c) { tasks = tasks.map((t) => (t.id === c.dataset.tid ? { ...t, done: c.checked, doneAt: c.checked ? new Date().toISOString() : "" } : t)); saveTasks(); }
+  if (d) { tasks = tasks.filter((t) => t.id !== d.dataset.tdel); saveTasks(); }
+});
+
+// ---- phone book: people + leads ----
+let people = [], leads = [];
+async function loadBook() { const [a, b] = await Promise.all([api("contacts_get").catch(() => null), api("leads_get").catch(() => null)]); if (a) people = a.contacts; if (b) leads = b.leads; drawBook(); }
+function drawBook() {
+  const q = $("bookQ").value.trim().toLowerCase(); const hit = (o) => !q || JSON.stringify(o).toLowerCase().includes(q);
+  const L = leads.filter(hit).slice().reverse(), P = people.filter(hit);
+  $("leadList").innerHTML = !L.length ? '<div class="empty">No leads yet. Ask Katia to find owners to email, then send her the pages you open.</div>' : L.map((l) =>
+    '<div class="row"><div class="x"><b>' + esc(l.owner || "Owner not found") + "</b>" + (l.role ? " &middot; " + esc(l.role) : "") + "<small>" + esc(l.business) + "</small>"
+    + (l.phone ? '<small><a href="tel:' + esc(l.phone) + '">' + esc(l.phone) + "</a></small>" : "<small>Phone: not found</small>")
+    + (l.email ? '<small><a href="mailto:' + esc(l.email) + '">' + esc(l.email) + "</a></small>" : "<small>Email: not found</small>")
+    + (safeUrl(l.website) ? '<small><a href="' + esc(l.website) + '" target="_blank" rel="noopener">Website</a>' + (safeUrl(l.source) ? ' &middot; <a href="' + esc(l.source) + '" target="_blank" rel="noopener">Where Katia read it</a>' : "") + "</small>" : "")
+    + (l.confidence ? "<small>" + esc(l.confidence) + "</small>" : "") + '</div><button class="btn red" data-ldel="' + esc(l.id) + '">Delete</button></div>').join("");
+  $("peopleList").innerHTML = !P.length ? '<div class="empty">No people yet.</div>' : P.map((p) => '<div class="row"><div class="x"><b>' + esc(p.name) + '</b><small><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a></small></div><button class="btn red" data-pdel="' + esc(p.name) + '">Delete</button></div>').join("");
+}
+$("bookQ").oninput = drawBook;
+$("pAdd").onclick = async () => { const name = $("pName").value.trim(), phone = $("pPhone").value.trim(); if (!name || !phone) return; const d = await api("contacts_set", { contacts: [...people, { name, phone }] }).catch((e) => (alert(e.message), null)); if (d) { people = d.contacts; $("pName").value = ""; $("pPhone").value = ""; drawBook(); } };
+$("s-book").addEventListener("click", async (e) => {
+  const l = e.target.closest("button[data-ldel]"), p = e.target.closest("button[data-pdel]");
+  if (l) { const d = await api("leads_set", { leads: leads.filter((x) => x.id !== l.dataset.ldel) }).catch(() => null); if (d) { leads = d.leads; drawBook(); } }
+  if (p) { const d = await api("contacts_set", { contacts: people.filter((x) => x.name !== p.dataset.pdel) }).catch(() => null); if (d) { people = d.contacts; drawBook(); } }
+});
+
+// ---- calendar ----
+async function loadCal() {
+  const box = $("calBody"); box.className = "empty"; box.textContent = "Loading your calendar...";
+  const d = await api("calendar_get").catch((e) => ({ error: e.message }));
+  if (!d.connected) { box.innerHTML = 'Your Google is not connected yet. Open <b>Setup</b> and finish the three steps.'; return; }
+  if (d.error) { box.textContent = "Could not load your calendar: " + d.error; return; }
+  if (!d.events.length) { box.textContent = "Nothing on your calendar for the next 14 days."; return; }
+  box.className = ""; const byDay = {};
+  for (const ev of d.events) { const day = new Date(ev.start).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); (byDay[day] = byDay[day] || []).push(ev); }
+  const tm = (v) => new Date(v).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  box.innerHTML = Object.entries(byDay).map(([day, evs]) => '<div class="day">' + esc(day) + "</div>" + evs.map((ev) => '<div class="row"><div class="x"><b>' + esc(ev.title || "(no title)") + "</b><small>" + esc(tm(ev.start) + " to " + tm(ev.end)) + (ev.where ? " &middot; " + esc(ev.where) : "") + "</small></div></div>").join("")).join("");
+}
+
+// ---- setup ----
+async function loadSetup() {
+  const d = await api("bridge_get").catch((e) => ({ error: e.message }));
+  if (d.error) { $("setupState").className = "note"; $("setupState").textContent = d.error; return; }
+  $("script").value = d.script;
+  $("setupState").className = "note" + (d.connected ? " ok" : ""); $("setupState").textContent = d.connected ? "Connected to " + (d.account || "your Google") + ". Katia can read your inbox and calendar and save drafts." : "Not connected yet. Katia can still write, plan and search; finish the steps below so she can read your email and calendar.";
+}
+$("copyScript").onclick = async () => { try { await navigator.clipboard.writeText($("script").value); $("copyScript").textContent = "Copied"; } catch { $("script").select(); } setTimeout(() => ($("copyScript").textContent = "Copy the script"), 1500); };
+$("bridgeSave").onclick = async () => { $("bridgeErr").textContent = ""; const url = $("bridgeUrl").value.trim(); if (!url) return; $("bridgeSave").disabled = true;
+  try { await api("bridge_set", { url }); $("bridgeUrl").value = ""; await loadSetup(); } catch (e) { $("bridgeErr").textContent = e.message; } finally { $("bridgeSave").disabled = false; } };
+</script>
+</body>
+</html>
